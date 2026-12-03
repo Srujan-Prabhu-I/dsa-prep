@@ -1,6 +1,6 @@
 # The Problem Plan: a closed set, done deeply
 
-> This is the **complete** problem list for the handbook. Nothing outside it is required, except contests (see §1.3) and company-specific practice in the 2–3 weeks before each interview.
+> This is the **complete** problem list for the handbook. Nothing outside it is required, except contests (see §1.3) and company-specific practice before each interview.
 
 ---
 
@@ -17,21 +17,11 @@
 
 Problems you solve **independently** come to roughly **475**: about 35 ★ problems, ~285 practice problems and ~155 mixed-set problems. With stretch it's roughly **565**. That's about half a typical grinder's count. The difference is that every problem gets the full treatment: protocol, proof, insight log, and re-solves of your misses.
 
-### 1.2 Time budget (honest numbers)
+### 1.2 Contests
 
-| Track | Independent solves | Total hours (incl. reading, re-solves, contests) | At 2 h/day, 6 days/week |
-| :--- | :-: | :-: | :-: |
-| **Full** (all chapters, no stretch) | ~475 | ~500 h | ~9–10 months |
-| **Core** (skip S-tier chapters 25, 32–37 and Mixed Set VII) | ~400 | ~420 h | ~8 months |
-| **Compression** (placement in < 3 months; see curriculum §4.5) | ~250 | ~240 h | ~3 months at 3 h/day |
+From Part II onward, take **LeetCode weekly contests** (live or virtual). Each gives you 4 unseen, unlabeled problems. Log them like any other problem. If your contest solve rate stops improving in one area, go back to that chapter's stretch problems. Do that rather than looking for more problem lists.
 
-This leaves the larger share of your engineering time for backend work. If your interview is sooner than your track allows, use the compression track. Don't cut the re-solves; they are where the retention comes from.
-
-### 1.3 Contests are part of the plan
-
-From Part II onward, take **one LeetCode weekly contest per week** (live or virtual). That gives you about 4 unseen, unlabeled problems each week, around 150 over the plan. Log them like any other problem. If your contest solve rate stops improving in one area, go back to that chapter's stretch problems. Do that rather than looking for more problem lists.
-
-### 1.4 Notation
+### 1.3 Notation
 
 * ★ = attempt before reading the section.
 * ↺ = a problem from an earlier chapter, revisited with a new technique. It isn't counted twice.
@@ -45,7 +35,7 @@ They are *data types*, not techniques, so each array/string technique lives in t
 
 | Classic "arrays/strings" topic | Lives in |
 | :--- | :--- |
-| Kadane, best time to buy/sell, product except self, Boyer–Moore majority | Ch 1 (derivation moves), Ch 27 (Kadane as DP) |
+| Kadane, best time to buy/sell, product except self, Boyer–Moore majority | Appendix C (practice), Ch 27 (Kadane as DP) |
 | Handling fluency: traversal, in-place writes, rotation, spiral, matrix transforms, string building/parsing, `char` arithmetic | **Ch 5 · Arrays, Strings & Implementation** |
 | Anagrams, frequency arrays, index-as-hash (first missing positive) | Ch 7 |
 | Dutch national flag, partitioning | Ch 9 |
@@ -55,70 +45,49 @@ They are *data types*, not techniques, so each array/string technique lives in t
 
 ---
 
-## 2. Part 0 — The Method
+## 2. Part 0 — Foundations
 
-### Ch 01 · The Derivation Protocol  *(W 4 · P 6 · S 2)*
+### Ch 01 · Introduction: Data Structures, Algorithms and ADTs  *(no problems)*
 
-The patterns here are **derivation moves**, which later chapters turn into named techniques.
+Vocabulary and a map of the book: data structures, algorithms, ADTs and their Java interfaces, the design techniques, and what a DSA problem looks like. Self-check questions in the chapter.
 
-| # | Move | Worked |
-| :-- | :--- | :--- |
-| M1 | Fix one end, query the past | [Subarray Sum Equals K](https://leetcode.com/problems/subarray-sum-equals-k/) ★ |
-| M2 | Discard dominated candidates | [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) |
-| M3 | Define the answer by its last element | [Longest Arithmetic Subsequence of Given Difference](https://leetcode.com/problems/longest-arithmetic-subsequence-of-given-difference/) |
-| M4 | Turn "optimise" into "decide" | [Magnetic Force Between Two Balls](https://leetcode.com/problems/magnetic-force-between-two-balls/) |
+### Ch 02 · Complexity  *(drills only)*
 
-**Practice:** [Best Time to Buy and Sell Stock](https://leetcode.com/problems/best-time-to-buy-and-sell-stock/) · [Maximum Subarray](https://leetcode.com/problems/maximum-subarray/) · [Majority Element](https://leetcode.com/problems/majority-element/) · [Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) · [Jump Game](https://leetcode.com/problems/jump-game/) · [Gas Station](https://leetcode.com/problems/gas-station/)
-**Stretch:** [Next Permutation](https://leetcode.com/problems/next-permutation/) · [Candy](https://leetcode.com/problems/candy/)
+**Practice:** 20 code fragments to analyse on paper, then confirm with a doubling experiment; a constraints-to-budget drill *(both in chapter)*. No LeetCode problems; every later chapter exercises this.
 
-<details><summary>Key</summary>
-
-Buy/Sell → M1 (fix sell day, keep min of past) · Max Subarray → M3 (best ending here) · Majority → cancellation invariant (Ch 2) · Product Except Self → split around i (prefix × suffix) · Jump Game → M3 / reach invariant · Gas Station → prefix minimum + proof · Next Permutation → "what is the smallest change at the right end" · Candy → two one-sided constraints, two passes
-</details>
-
-### Ch 02 · Proofs and Counterexamples  *(W 6 · P 4 + 10 claims)*
-
-| # | Tool | Worked |
-| :-- | :--- | :--- |
-| T1 | Loop invariant | [Remove Duplicates from Sorted Array](https://leetcode.com/problems/remove-duplicates-from-sorted-array/) |
-| T2 | Exchange argument | [Largest Number](https://leetcode.com/problems/largest-number/) · [Two City Scheduling](https://leetcode.com/problems/two-city-scheduling/) |
-| T3 | Greedy stays ahead | [Jump Game II](https://leetcode.com/problems/jump-game-ii/) |
-| T4 | Counterexample hunting (by hand + brute-force search) | [*(custom)* Greedy coin change on {1, 3, 4}](https://leetcode.com/problems/greedy-coin-change-on-1-3-4/) |
-| T5 | Extremal / "moving" argument | *(custom)* Why the median minimises Σ\|x − aᵢ\| |
-
-**Practice:** 10 prove-or-refute claims *(in chapter)* · [Assign Cookies](https://leetcode.com/problems/assign-cookies/) · [Boats to Save People](https://leetcode.com/problems/boats-to-save-people/) · [Minimum Deletions to Make Character Frequencies Unique](https://leetcode.com/problems/minimum-deletions-to-make-character-frequencies-unique/) · [Queue Reconstruction by Height](https://leetcode.com/problems/queue-reconstruction-by-height/)
-
-<details><summary>Key</summary>
-
-Assign Cookies → T2 · Boats → T2 (heaviest with lightest) · Min Deletions → T5 (process frequencies high to low) · Queue Reconstruction → T2 + insertion invariant (tallest first)
-</details>
-
-### Ch 03 · Complexity, Honestly  *(drills only)*
-
-**Practice:** 20 code fragments to analyse on paper, then confirm with a doubling experiment *(in chapter)*. No LeetCode problems; every later chapter exercises this.
-
----
-
-## 3. Part I — Foundations: Java, Arrays & Strings, Recursion
-
-Every chapter that introduces a data structure opens with a **from-zero pattern (P0/I0/R0/T0/G0)**: what the structure is, how it works inside, the cost of each operation and why, and **you build it yourself** before using Java's version. From Ch 5 on, you never *rely* on a structure you couldn't implement. (Ch 4 introduces the Java collection APIs early, as tools, before their chapters build them.) See the coverage map in curriculum §3.1.
-
-### Ch 04 · Java for DSA: Essentials, Semantics & Collections  *(W 3 + lab · P 5 · S 2)*
+### Ch 03 · Java for DSA: Essentials and Traps  *(W 2 + lab · P 3 · S 2)*
 
 | # | Pattern | Worked |
 | :-- | :--- | :--- |
 | J0 | Language essentials: program shapes (LeetCode vs OA), fast input/output, types, arrays, strings, methods, generics | [CSES Weird Algorithm](https://cses.fi/problemset/task/1068) |
 | J1 | Overflow, widening, exact arithmetic | [Reverse Integer](https://leetcode.com/problems/reverse-integer/) |
-| J2 | Comparator contracts and tie-breaking + collection idioms | [Top K Frequent Words](https://leetcode.com/problems/top-k-frequent-words/) |
-| — | Predict-the-output lab: 25 snippets covering overflow, `%`, boxing, `==`, comparators, strings, collections | *(custom, in chapter)* |
+| — | Predict-the-output lab: 22 snippets covering overflow, `%`, boxing, `==`, comparators, strings, arrays | *(custom, in chapter)* |
 
-**Practice:** [Sqrt(x)](https://leetcode.com/problems/sqrtx/) · [Sort Characters By Frequency](https://leetcode.com/problems/sort-characters-by-frequency/) · [Pow(x, n)](https://leetcode.com/problems/powx-n/) · [String to Integer (atoi)](https://leetcode.com/problems/string-to-integer-atoi/) · *(custom)* TreeMap multiset lab
+**Practice:** [Sqrt(x)](https://leetcode.com/problems/sqrtx/) · [Pow(x, n)](https://leetcode.com/problems/powx-n/) · [String to Integer (atoi)](https://leetcode.com/problems/string-to-integer-atoi/)
 **Stretch:** [Divide Two Integers](https://leetcode.com/problems/divide-two-integers/) · [Fraction to Recurring Decimal](https://leetcode.com/problems/fraction-to-recurring-decimal/)
 
 <details><summary>Key</summary>
 
-Sqrt → `mid * mid` overflow (J1) · Sort by Frequency → J2 · Pow → `-n` overflows at `Integer.MIN_VALUE` (J1) · atoi → J1 clamping · Multiset lab → J2 idioms · Divide → J1 edge `MIN_VALUE / -1` · Fraction → J1 + hashing remainders
+Sqrt → `mid * mid` overflow (J1) · Pow → `-n` overflows at `Integer.MIN_VALUE` (J1) · atoi → J1 clamping · Divide → J1 edge `MIN_VALUE / -1` · Fraction → J1 + hashing remainders
 </details>
+
+### Ch 04 · Java Collections for DSA  *(W 1 + lab · P 1 + multiset lab)*
+
+| # | Pattern | Worked |
+| :-- | :--- | :--- |
+| J2 | Comparator contracts and tie-breaking + collection idioms | [Top K Frequent Words](https://leetcode.com/problems/top-k-frequent-words/) |
+| — | Predict-the-output lab: 9 snippets on lists, deques, heaps, `TreeMap`/`TreeSet`, iteration | *(custom, in chapter)* |
+
+**Practice:** [Sort Characters By Frequency](https://leetcode.com/problems/sort-characters-by-frequency/) · *(custom)* TreeMap multiset lab
+
+<details><summary>Key</summary>
+
+Sort by Frequency → J2 · Multiset lab → J2 idioms
+</details>
+
+## 3. Part I — Building Blocks: Arrays & Strings, Recursion
+
+Every chapter that introduces a data structure opens with a **from-zero pattern (P0/I0/R0/T0/G0)**: what the structure is, how it works inside, the cost of each operation and why, and **you build it yourself** before using Java's version. From Ch 5 on, you never *rely* on a structure you couldn't implement. (Ch 4 introduces the Java collection APIs early, as tools, before their chapters build them.) See the coverage map in curriculum §3.1.
 
 ### Ch 05 · Arrays, Strings & Implementation (+ Stress Testing)  *(W 6 · P 16 · S 1)*
 
@@ -358,6 +327,25 @@ Browser History → array + pointer · Underground → two maps · Snapshot → 
 
 ---
 
+### Appendix C · The Problem-Solving Method — after Ch 16  *(W 4 · P 6 · S 2)*
+
+The patterns here are **derivation moves**: the method rediscovering techniques from Ch 7–16, plus a DP preview.
+
+| # | Move | Worked |
+| :-- | :--- | :--- |
+| M1 | Fix one end, query the past | [Subarray Sum Equals K](https://leetcode.com/problems/subarray-sum-equals-k/) ★ |
+| M2 | Discard dominated candidates | [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) |
+| M3 | Define the answer by its last element | [Longest Arithmetic Subsequence of Given Difference](https://leetcode.com/problems/longest-arithmetic-subsequence-of-given-difference/) |
+| M4 | Turn "optimise" into "decide" | [Magnetic Force Between Two Balls](https://leetcode.com/problems/magnetic-force-between-two-balls/) |
+
+**Practice:** [Best Time to Buy and Sell Stock](https://leetcode.com/problems/best-time-to-buy-and-sell-stock/) · [Maximum Subarray](https://leetcode.com/problems/maximum-subarray/) · [Majority Element](https://leetcode.com/problems/majority-element/) · [Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) · [Jump Game](https://leetcode.com/problems/jump-game/) · [Gas Station](https://leetcode.com/problems/gas-station/)
+**Stretch:** [Next Permutation](https://leetcode.com/problems/next-permutation/) · [Candy](https://leetcode.com/problems/candy/)
+
+<details><summary>Key</summary>
+
+Buy/Sell → M1 (fix sell day, keep min of past) · Max Subarray → M3 (best ending here) · Majority → cancellation invariant (Appendix D) · Product Except Self → split around i (prefix × suffix) · Jump Game → M3 / reach invariant · Gas Station → prefix minimum + proof · Next Permutation → "what is the smallest change at the right end" · Candy → two one-sided constraints, two passes
+</details>
+
 ### Mixed Set II — after Ch 16  *(30 problems, unlabeled)*
 
 Mixed sets are ordered randomly on purpose. For each problem, write down your candidate techniques and why **before** you code.
@@ -395,7 +383,7 @@ Mixed sets are ordered randomly on purpose. For each problem, write down your ca
 
 <details><summary>Key</summary>
 
-1 prefix sums · 2 monotonic stack (decreasing candidates) + scan from right · 3 fixed window on "extra satisfied" · 4 binary search on answer + greedy adjacent pairing · 5 hashing · 6 triple reversal · 7 greedy on last occurrence · 8 sort + window · 9 stack of (char, count) · 10 fix the middle, count both sides · 11 precompute leaders + binary search on time · 12 single pass / up–down counts · 13 window + hash · 14 sort starts + binary search · 15 Boyer–Moore with two candidates · 16 sort + two pointers + powers of two · 17 TreeMap greedy from the smallest · 18 binary search on answer + arithmetic series · 19 fixed window frequency · 20 median (Ch 2 proof) · 21 frequency → stack map · 22 circular fixed window · 23 monotonic stack · 24 hash value → sorted index list + binary search · 25 window with ≤ 1 zero · 26 binary search on answer + greedy check · 27 sort copy + binary search for the best replacement · 28 window + set · 29 greedy + difference array · 30 sort + contribution of each element as max and min
+1 prefix sums · 2 monotonic stack (decreasing candidates) + scan from right · 3 fixed window on "extra satisfied" · 4 binary search on answer + greedy adjacent pairing · 5 hashing · 6 triple reversal · 7 greedy on last occurrence · 8 sort + window · 9 stack of (char, count) · 10 fix the middle, count both sides · 11 precompute leaders + binary search on time · 12 single pass / up–down counts · 13 window + hash · 14 sort starts + binary search · 15 Boyer–Moore with two candidates · 16 sort + two pointers + powers of two · 17 TreeMap greedy from the smallest · 18 binary search on answer + arithmetic series · 19 fixed window frequency · 20 median (Appendix D proof) · 21 frequency → stack map · 22 circular fixed window · 23 monotonic stack · 24 hash value → sorted index list + binary search · 25 window with ≤ 1 zero · 26 binary search on answer + greedy check · 27 sort copy + binary search for the best replacement · 28 window + set · 29 greedy + difference array · 30 sort + contribution of each element as max and min
 </details>
 
 ---
@@ -687,6 +675,23 @@ Flight Routes Check → reachability on G and reversed G · Mail Delivery → C4
 ---
 
 ## 8. Part VI — Greedy & Dynamic Programming
+
+### Appendix D · Proving and Breaking Ideas — before Ch 26  *(W 6 · P 4 + 10 claims)*
+
+| # | Tool | Worked |
+| :-- | :--- | :--- |
+| T1 | Loop invariant | [Remove Duplicates from Sorted Array](https://leetcode.com/problems/remove-duplicates-from-sorted-array/) |
+| T2 | Exchange argument | [Largest Number](https://leetcode.com/problems/largest-number/) · [Two City Scheduling](https://leetcode.com/problems/two-city-scheduling/) |
+| T3 | Greedy stays ahead | [Jump Game II](https://leetcode.com/problems/jump-game-ii/) |
+| T4 | Counterexample hunting (by hand + brute-force search) | [*(custom)* Greedy coin change on {1, 3, 4}](https://leetcode.com/problems/greedy-coin-change-on-1-3-4/) |
+| T5 | Extremal / "moving" argument | *(custom)* Why the median minimises Σ\|x − aᵢ\| |
+
+**Practice:** 10 prove-or-refute claims *(in chapter)* · [Assign Cookies](https://leetcode.com/problems/assign-cookies/) · [Boats to Save People](https://leetcode.com/problems/boats-to-save-people/) · [Minimum Deletions to Make Character Frequencies Unique](https://leetcode.com/problems/minimum-deletions-to-make-character-frequencies-unique/) · [Queue Reconstruction by Height](https://leetcode.com/problems/queue-reconstruction-by-height/)
+
+<details><summary>Key</summary>
+
+Assign Cookies → T2 · Boats → T2 (heaviest with lightest) · Min Deletions → T5 (process frequencies high to low) · Queue Reconstruction → T2 + insertion invariant (tallest first)
+</details>
 
 ### Ch 26 · Greedy: Prove It or Kill It  *(W 5 + museum · P 8 · S 3)*
 

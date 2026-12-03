@@ -1,7 +1,7 @@
 # Chapter 14 — Intervals & Sweep Line
 
-> **Part II · Week 11** · Prerequisites: Ch 2 (exchange arguments), Ch 4 §22 (`TreeMap`), Ch 8 (difference arrays), Ch 9, Ch 11
-> **Problems:** 6 worked (1 ★) · 7 practice · 3 stretch · **Time:** about 7 hours
+> **Part II** · Prerequisites: Ch 4 §6 (`TreeMap`), Ch 8 (difference arrays), Ch 9, Ch 11
+> **Problems:** 6 worked (1 ★) · 7 practice · 3 stretch
 
 Meetings, bookings, time ranges, segments on a line: interval problems are everywhere in interviews, and especially in backend-flavoured ones (calendars, rate limits, resource allocation). Almost all of them come down to **one decision: what do you sort by, and why?** Sorting by start time and sorting by end time solve *different* problems. Picking the wrong one gives a plausible algorithm that fails. This chapter gives each choice its proof, then adds the **sweep line**: walk along the timeline processing "starts" and "ends" as events, which turns many interval questions into a counting problem.
 
@@ -66,7 +66,7 @@ O(n log n) for the sort, then O(n). The `Math.max` handles an interval nested in
 
 > Return the minimum number of intervals to remove so that the rest don't overlap. Touching (`[1,2]` and `[2,3]`) is allowed.
 
-Removing as few as possible means **keeping as many as possible**, so find the largest set of pairwise non-overlapping intervals. Ch 2 §8.4 showed two plausible greedy rules that fail: earliest start (`[1,10]` blocks `[2,3]` and `[4,5]`) and shortest interval. The rule that works is:
+Removing as few as possible means **keeping as many as possible**, so find the largest set of pairwise non-overlapping intervals. Two plausible greedy rules fail (Appendix D §8.4 collects more): earliest start (`[1,10]` blocks `[2,3]` and `[4,5]`) and shortest interval. The rule that works is:
 
 > **Repeatedly keep the interval that ends earliest among those that don't overlap what's already kept.**
 
@@ -169,7 +169,7 @@ public int[][] intervalIntersection(int[][] first, int[][] second) {
 
 ## 6. Intervals that arrive one at a time: an ordered map
 
-When intervals arrive **online** (book this meeting, then answer the next request), you can't sort everything up front. Keep the accepted intervals in a `TreeMap` from start to end. The *neighbours* of a new interval are then one `floorEntry` and one `ceilingEntry` away (Ch 4 §22).
+When intervals arrive **online** (book this meeting, then answer the next request), you can't sort everything up front. Keep the accepted intervals in a `TreeMap` from start to end. The *neighbours* of a new interval are then one `floorEntry` and one `ceilingEntry` away (Ch 4 §6).
 
 ### Worked P5 · [My Calendar I](https://leetcode.com/problems/my-calendar-i/)
 
@@ -192,13 +192,13 @@ class MyCalendar {
 }
 ```
 
-O(log n) per booking. Note the `Integer` and `null` checks (Ch 4 §22's null trap). For "**at most two** overlaps allowed" (My Calendar II, practice), keep a `TreeMap` of +1/−1 events instead, and sweep it to check the maximum count. That's §4 done online.
+O(log n) per booking. Note the `Integer` and `null` checks (Ch 4 §6's null trap). For "**at most two** overlaps allowed" (My Calendar II, practice), keep a `TreeMap` of +1/−1 events instead, and sweep it to check the maximum count. That's §4 done online.
 
 ---
 
 ## 7. Sweeping with an active set
 
-Sometimes you need more than a *count* of the active intervals: you need their maximum, minimum or some other summary. Keep the active intervals in an **ordered multiset** (Ch 4 §22), adding at each start and removing at each end.
+Sometimes you need more than a *count* of the active intervals: you need their maximum, minimum or some other summary. Keep the active intervals in an **ordered multiset** (Ch 4 §6), adding at each start and removing at each end.
 
 ### Worked P6 · [The Skyline Problem](https://leetcode.com/problems/the-skyline-problem/)
 
@@ -278,7 +278,7 @@ O(n log n). **Processing every event at the same x before reading the height** i
 | :--- | :--- |
 | `<` versus `≤` for touching endpoints | Decide closed or half-open from the examples; comment it |
 | Forgetting `Math.max` when merging a nested interval | `last[1] = Math.max(last[1], cur[1])` |
-| A subtracting comparator on coordinates up to 10⁹ | `Integer.compare` (Ch 4 §14) |
+| A subtracting comparator on coordinates up to 10⁹ | `Integer.compare` (Ch 3 §14) |
 | Reading the sweep state between two events at the same x | Apply every event at x first |
 | Mutating the caller's interval arrays | Copy before changing them |
 | Unboxing a `null` from `floorKey` / `ceilingKey` | Use `Integer` and check for `null` |
@@ -303,7 +303,7 @@ O(n log n). **Processing every event at the same x before reading the height** i
 2. Days Without Meetings: merge (§2), add up the covered days, subtract from the total.
 3. Arrows: sort by end, and shoot at the end of the first un-burst balloon. Balloons touching at a point are burst by the same arrow.
 4. Covered: sort by start ascending and, for equal starts, end *descending*. Then an interval is covered exactly when its end ≤ the largest end seen so far.
-5. Video Stitching: from the current covered end, choose the clip starting at or before it that reaches furthest. This is greedy that stays ahead (Ch 2 §6), much like Jump Game II.
+5. Video Stitching: from the current covered end, choose the clip starting at or before it that reaches furthest. This is greedy that stays ahead (Appendix D §6), much like Jump Game II.
 6. Calendar II: a `TreeMap` of +1/−1 events. Tentatively add the new booking, sweep, and remove it again if the count ever reaches 3.
 7. Flowers: sort the starts and the ends; for person p, the answer is (starts ≤ p) − (ends < p), via two binary searches.
 8. Stretch, Disjoint Intervals: a `TreeMap` from start to end; on `addNum`, merge with the neighbours from `floorEntry` and `higherEntry`.

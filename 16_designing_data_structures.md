@@ -1,7 +1,7 @@
 # Chapter 16 — Designing Data Structures
 
-> **Part II · Week 13** · Prerequisites: Ch 7 (hash maps), Ch 10 (binary search), Ch 12 (queues), Ch 13 (doubly linked lists), Ch 15 (heaps, ordered sets)
-> **Problems:** 5 worked (1 ★) · 6 practice · 3 stretch · **Time:** about 8 hours
+> **Part II** · Prerequisites: Ch 7 (hash maps), Ch 10 (binary search), Ch 12 (queues), Ch 13 (doubly linked lists), Ch 15 (heaps, ordered sets)
+> **Problems:** 5 worked (1 ★) · 6 practice · 3 stretch
 
 "Design a cache", "design a rate limiter", "design a leaderboard": these questions are common in FAANG and startup loops, and they sit closest to real backend work. No new algorithm is involved. What's tested is whether you can **combine structures you already know** so that *every* operation meets its required cost, and **keep those structures consistent** with each other as data changes.
 
@@ -101,7 +101,7 @@ class LRUCache {
 
 Every operation does O(1) map work plus O(1) pointer changes. **Why each node stores its key:** eviction finds the victim through the *list*, but must also delete it from the *map*, and only the key can do that. Forgetting this is the most common LRU bug.
 
-Java's `LinkedHashMap` in access order (Ch 4 §23) is this exact design, built in. Mention it, but expect to be asked to write the real thing.
+Java's `LinkedHashMap` in access order (Ch 4 §7) is this exact design, built in. Mention it, but expect to be asked to write the real thing.
 
 ---
 

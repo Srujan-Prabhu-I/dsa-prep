@@ -1,7 +1,7 @@
 # Chapter 20 — BSTs & Tries
 
-> **Part IV · Week 18** · Prerequisites: Ch 6 (backtracking, Word Search), Ch 15 §0.4 (what `TreeMap` is), Ch 17 (bits), Ch 19
-> **Problems:** 6 worked (1 ★) · 9 practice · 3 stretch · **Time:** about 8 hours
+> **Part IV** · Prerequisites: Ch 6 (backtracking, Word Search), Ch 15 §0.4 (what `TreeMap` is), Ch 17 (bits), Ch 19
+> **Problems:** 6 worked (1 ★) · 9 practice · 3 stretch
 
 Two trees that **organise data by its content**, so that the shape of the tree itself answers questions:
 * A **binary search tree (BST)** orders keys so that every comparison discards a whole subtree. It's the structure behind `TreeMap`, and its invariant is a favourite interview topic, because the obvious check is wrong.
@@ -406,7 +406,7 @@ public int findMaximumXOR(int[] nums) {
 }
 ```
 
-That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much faster and lighter in Java when there are millions of nodes, **but only with the dimensions this way round.** `new int[2][size]` is two large arrays. `new int[size][2]` would be `size` separate two-element arrays, each a heap object with its own header (Ch 3 §7): for n = 2·10⁵ that's 6·10⁶ objects and well over 100 MB, worse than the `Node` version. With **counts** stored in each node, a binary trie also supports deletion, and counting the pairs with XOR below a bound. With queries **sorted offline**, it answers "maximum XOR with an element ≤ m" (stretch).
+That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much faster and lighter in Java when there are millions of nodes, **but only with the dimensions this way round.** `new int[2][size]` is two large arrays. `new int[size][2]` would be `size` separate two-element arrays, each a heap object with its own header (Ch 2 §7): for n = 2·10⁵ that's 6·10⁶ objects and well over 100 MB, worse than the `Node` version. With **counts** stored in each node, a binary trie also supports deletion, and counting the pairs with XOR below a bound. With queries **sorted offline**, it answers "maximum XOR with an element ≤ m" (stretch).
 
 ---
 
@@ -431,7 +431,7 @@ That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much
 * **Many words searched at once** (in a grid, a stream, a sentence) → **trie + one search**.
 * **"Maximum XOR"**, or XOR thresholds over pairs → **binary trie**.
 
-**False friends:** "a sorted dynamic set" with only floor/ceiling queries just needs `TreeMap` (Ch 4 §22), not a hand-written BST.
+**False friends:** "a sorted dynamic set" with only floor/ceiling queries just needs `TreeMap` (Ch 4 §6), not a hand-written BST.
 
 ---
 

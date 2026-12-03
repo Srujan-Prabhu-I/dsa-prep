@@ -1,11 +1,11 @@
 # Chapter 38 — The Recognition Map
 
-> **Part VIII · Week 30** · Prerequisites: Ch 1 (the protocol), Ch 1–33 for the drill; Ch 34–37 entries are marked *(S)* and become usable after those chapters
-> **Drill:** 40 custom statements, triage only · **Time:** about 5 hours, then 20 minutes a week until the exit
+> **Part VIII** · Prerequisites: Appendix C (the protocol), Ch 1–33 for the drill; Ch 34–37 entries are marked *(S)* and become usable after those chapters
+> **Drill:** 40 custom statements, triage only
 
 Every chapter ended with a recognition section for **its own** techniques. This chapter merges them into one map, organised the way problems actually arrive: **unlabeled**. It's built from three kinds of evidence, in the order you should read them:
 1. **the constraints**, which bound what can possibly fit;
-2. **the structure** of the problem, the properties of Ch 1 Step 6 (monotone, dominance, "the future depends only on…");
+2. **the structure** of the problem, the properties of Appendix C Step 6 (monotone, dominance, "the future depends only on…");
 3. **the shape of the output and operations** (count mod p, all solutions, k-th, online queries).
 
 Keywords come last, and only as a tiebreaker. "Subarray" fits half the chapters of this handbook; "monotone feasibility" fits one.
@@ -16,23 +16,23 @@ Keywords come last, and only as a tiebreaker. "Subarray" fits half the chapters 
 
 ## 1. The first five minutes
 
-This is Ch 1's protocol, Steps 1–6, compressed into a timed script. It's what you do **before** committing to any approach, in an OA or an interview.
+This is Appendix C's protocol, Steps 1–6, compressed into a timed script. It's what you do **before** committing to any approach, in an OA or an interview.
 
 | Minute | Do | Write down |
 | :-: | :--- | :--- |
 | 0–1 | Read the statement twice. Restate it in one sentence, in your own words, with the input and output types | The restatement |
-| 1–2 | Read the constraints. Find the budget (Ch 1 Step 2) | "n ≤ __ → at most O(__)" |
+| 1–2 | Read the constraints. Find the budget (Ch 2 §8) | "n ≤ __ → at most O(__)" |
 | 2–3 | Solve the example by hand, plus one tiny case | The hand answer, and anything that surprised you |
-| 3–4 | State the brute force and its cost, and **name its bottleneck** (Ch 1 Step 5: recomputation, re-scanning, hopeless candidates, overlapping subproblems, or independent exponential choices) | "Brute: __, O(__). Waste: __" |
-| 4–5 | Run the structural questions (Ch 1 Step 6) against the bottleneck. Pick **two candidates**; for each, one sentence on why it would work | "Candidate 1: __ because __. Candidate 2: __" |
+| 3–4 | State the brute force and its cost, and **name its bottleneck** (Appendix C Step 5: recomputation, re-scanning, hopeless candidates, overlapping subproblems, or independent exponential choices) | "Brute: __, O(__). Waste: __" |
+| 4–5 | Run the structural questions (Appendix C Step 6) against the bottleneck. Pick **two candidates**; for each, one sentence on why it would work | "Candidate 1: __ because __. Candidate 2: __" |
 
-**Then decide.** If one candidate has a one-sentence correctness argument, take it. If neither does, try to break the more promising one with a small counterexample (Ch 2) before coding. **If nothing fires by minute 5,** go to §6.
+**Then decide.** If one candidate has a one-sentence correctness argument, take it. If neither does, try to break the more promising one with a small counterexample (Appendix D) before coding. **If nothing fires by minute 5,** go to §6.
 
 ---
 
 ## 2. Constraints → the candidate set
 
-Ch 1 Step 2's table gives the slowest safe complexity. This one lists **what usually lives at each size**, which narrows the candidates before you've read the story.
+Ch 2 §8's table gives the slowest safe complexity. This one lists **what usually lives at each size**, which narrows the candidates before you've read the story.
 
 | Constraint | Usually means | Chapters |
 | :--- | :--- | :--- |
@@ -151,7 +151,7 @@ These are the confusions the Mixed Sets reveal most often. When your first candi
 | You think… | …but check | If so, it's actually |
 | :--- | :--- | :--- |
 | Sliding window | Are there **negative** numbers? | Prefix sums + hash map, or prefix + monotonic deque |
-| Greedy | Does a 3-element counterexample break it? (Ch 2) | DP |
+| Greedy | Does a 3-element counterexample break it? (Appendix D) | DP |
 | DP | Does an exchange argument prove a fixed order? | Greedy (faster and simpler) |
 | Binary search on the answer | Is feasibility **really** monotone? | Something else; test x and x + 1 by hand |
 | BFS | Are the edge weights different? | Dijkstra or 0-1 BFS |
@@ -171,7 +171,7 @@ These are the confusions the Mixed Sets reveal most often. When your first candi
 
 ## 6. When nothing fires
 
-You've spent five minutes and no candidate has a correctness sentence. Don't stare. Use Ch 1 §7's unstuck moves **in writing**. These six resolve most cases; try them in this order:
+You've spent five minutes and no candidate has a correctness sentence. Don't stare. Use Appendix C §7's unstuck moves **in writing**. These six resolve most cases; try them in this order:
 1. **Solve smaller cases by hand** (n = 1, 2, 3, 4) and look for a pattern in the answers.
 2. **Fix something:** the answer's value, the last element, the maximum, the middle.
 3. **Relax a constraint:** solve it without the hard condition, then add it back.
@@ -283,6 +283,6 @@ Statements marked *(S)* use S-tier chapters; skip them if you haven't done those
 Done when you can:
 
 * run the five-minute script on any unseen problem and produce two candidates with reasons;
-* score ≥ 34 / 40 on the drill, and ≥ 36 on the shuffled redo a week later;
+* score ≥ 34 / 40 on the drill, and ≥ 36 on a shuffled redo later;
 * name the check that separates each false-friend pair in §5;
 * add every recognition miss from your contests and Mixed Sets to your log as one "signal" line.

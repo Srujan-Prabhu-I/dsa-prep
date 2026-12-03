@@ -1,9 +1,9 @@
 # Chapter 5 — Arrays, Strings & Implementation
 
-> **Part I · Week 3** · Prerequisites: Ch 1, Ch 4
-> **Problems:** 6 worked (1 ★) · 16 practice · 1 stretch · **Time:** about 8 hours
+> **Part I** · Prerequisites: Ch 1–4
+> **Problems:** 6 worked (1 ★) · 16 practice · 1 stretch
 
-Arrays and strings aren't a technique. They're the material almost every problem is made of. This chapter makes handling them **automatic**: traversing, building, parsing and transforming them in place, without fumbling. It also introduces the most important tool in the book after the derivation protocol: the **stress-testing harness**, which finds the bugs your eyes can't.
+Arrays and strings aren't a technique. They're the material almost every problem is made of. This chapter makes handling them **automatic**: traversing, building, parsing and transforming them in place, without fumbling. It also introduces the most important tool in the book: the **stress-testing harness**, which finds the bugs your eyes can't.
 
 Three things you'll be able to do by the end:
 
@@ -33,7 +33,7 @@ address:  1000   1004   1008   1012   1016
 a[3] is at 1000 + 3 × 4 = 1012: computed directly, never searched for.
 ```
 
-The variable `a` doesn't hold the values. It holds a **reference** (the arrow) to the block. That's why passing an array to a method lets the method change your elements (Ch 4 §7).
+The variable `a` doesn't hold the values. It holds a **reference** (the arrow) to the block. That's why passing an array to a method lets the method change your elements (Ch 3 §7).
 
 **Inserting in the middle** is what's expensive. Inserting 5 at index 1 means opening a gap, so every later element moves one slot right, starting from the end:
 
@@ -72,6 +72,7 @@ g ──► +---+
 Two consequences:
 * Rows can have **different lengths** (jagged arrays), and `g[r].length` is the length of row `r`.
 * **Traverse row by row** (`for r … for c …`), not column by column. Reading along a row uses memory the CPU has just loaded; jumping between rows doesn't. On a 4000 × 4000 grid the column-first loop can be several times slower, with the same Big-O.
+* `int[][] g = new int[3][]` makes 3 **null** row references, not a grid. Each row must be created before use.
 
 ### 0.2 The dynamic array: building one yourself
 
@@ -97,7 +98,7 @@ Only the appends that hit a full array pay for a copy, and they get rarer as the
 
 > 1 + 2 + 4 + … + n < 2n
 
-(a geometric sum, Ch 3 §2.2). So n appends cost O(n) in total, which is **amortised O(1) per append**, even though an individual append is sometimes O(n). If you instead grew by a *fixed* amount (say, 10 more slots each time), the copies would cost 10 + 20 + 30 + … ≈ n²/20, which is quadratic. **Growing by a constant factor is what makes it work.** Java's `ArrayList` uses 1.5×; the argument is the same.
+(a geometric sum, Ch 2 §2.2). So n appends cost O(n) in total, which is **amortised O(1) per append**, even though an individual append is sometimes O(n). If you instead grew by a *fixed* amount (say, 10 more slots each time), the copies would cost 10 + 20 + 30 + … ≈ n²/20, which is quadratic. **Growing by a constant factor is what makes it work.** Java's `ArrayList` uses 1.5×; the argument is the same.
 
 Build it:
 
@@ -151,30 +152,13 @@ final class IntList {
 
 ### 0.3 Strings are arrays you can't change
 
-A Java `String` is an array of `char`s with one extra rule: it is **immutable**. Every "change" creates a new string.
-
-```text
-String s = "cat";        s ──► [ c | a | t ]
-s = s + "s";             s ──► [ c | a | t | s ]      a NEW array; the old one is copied, then dropped
-```
-
-So `s += c` inside a loop copies the whole string each time: O(n²) for n characters. Build strings with a `StringBuilder` (a dynamic array of chars, exactly like `IntList`), or work on a `char[]` and convert once at the end (Ch 4 §6).
+A `String` is an array of `char`s that can't be modified: every "change" builds a new string, so `s += c` in a loop is O(n²). Build strings with a `StringBuilder` (a dynamic array of chars, exactly like `IntList`) or a `char[]` (Ch 3 §6).
 
 **Characters are small numbers.** `'a'` is 97, `'b'` is 98, …, so `c - 'a'` turns a lowercase letter into an index 0–25, which is how a `count[26]` array works:
 
 ```text
 "banana"  →  count[ 'a'-'a' = 0 ] = 3,  count[ 'b'-'a' = 1 ] = 1,  count[ 'n'-'a' = 13 ] = 2
 ```
-
-### 0.4 Common misconceptions
-
-| Belief | Reality |
-| :--- | :--- |
-| "`ArrayList.add` is O(1)" | Amortised O(1): one add can cost O(n), but n adds cost O(n) in total |
-| "`list.remove(0)` is cheap" | O(n): everything shifts left. Use a deque for removals at the front (Ch 12) |
-| "`b = a` copies the array" | It copies the **reference**: `a` and `b` now point to the same block. Use `a.clone()` or `Arrays.copyOf` |
-| "`s1 == s2` compares strings" | It compares references. Use `s1.equals(s2)` (Ch 4 §13) |
-| "`int[][] g = new int[3][]` makes a 3 × something grid" | It makes 3 **null** row references; each row must be created |
 
 ---
 
@@ -197,7 +181,7 @@ Most implementation bugs come from a handful of habits. These rules remove them,
    }
    ```
 
-   Turning right is `d = (d + 1) % 4`; turning left is `d = (d + 3) % 4`. Never write `(d − 1) % 4`: in Java that's `-1` when `d = 0` (Ch 4 §10).
+   Turning right is `d = (d + 1) % 4`; turning left is `d = (d + 3) % 4`. Never write `(d − 1) % 4`: in Java that's `-1` when `d = 0` (Ch 3 §10).
 5. **Keep parse, solve and print separate.** The `solve` method takes values and returns values. That's what lets you stress-test it (§6).
 6. **Flattening a grid cell to one number:** `id = r * cols + c`, and back with `r = id / cols`, `c = id % cols`. Use `long` if `rows × cols` can exceed about 2·10⁹.
 
@@ -376,7 +360,7 @@ The same idea, *packing extra information into values the algorithm still reads 
 
 ## 6. The stress-testing harness
 
-You've already run two stress tests: the multiset in Ch 4 and the coin rule in Ch 2. Here is the general tool. It finds a bug in seconds that would take an hour to find by staring at the code, or that you'd never find, because it lives in a case you didn't think of.
+You've already run one stress test: the multiset lab in Ch 4. Here is the general tool. It finds a bug in seconds that would take an hour to find by staring at the code, or that you'd never find, because it lives in a case you didn't think of.
 
 ### 6.1 The idea
 
@@ -461,7 +445,7 @@ static boolean isValid(int[] input, int answer) {
 
 If the problem also needs the *best* value (say, the minimum cost), check both: the answer is valid, and its cost equals the brute force's optimal cost.
 
-### 6.3b Adapting the harness to any problem
+### 6.4 Adapting the harness to any problem
 
 The template's `int[] → int` shape is only an example. Change three things to match your problem: the **types** of `solve` and `brute`, the **comparison**, and the **generator**.
 
@@ -540,36 +524,11 @@ static int brute(int[] a) {
 
 Put both into the template and run it. Within a few dozen tests, it reports an input like **`[0, 0]`**: expected `Integer.MIN_VALUE`, actual `0`. Now the bug is obvious. A *second copy of the maximum* fails the `x > first` test and lands in `else if (x > second)`, so the maximum gets recorded as the second-largest. The fix is `else if (x > second && x != first)`. Rerun with the same seed to confirm.
 
-> **A design smell the harness also exposes:** using `Integer.MIN_VALUE` to mean "none" breaks if the input can *contain* `Integer.MIN_VALUE`. A clearer API returns an `Integer` (`null` for none) or a `boolean` flag. Keep this in mind when you design your own function signatures.
+Notice also that using `Integer.MIN_VALUE` to mean "none" breaks if the input can contain `Integer.MIN_VALUE`; returning an `Integer` (`null` for none) avoids that.
 
-### 6.4 Stress-testing programs that read standard input (optional)
+### 6.5 Programs that read standard input
 
-For OA programs, keep `solve` separate from the I/O (Ch 4 §3.1) and stress-test `solve` directly with §6.2. That's the easiest route. If you need to test a whole stdin program, compile once and loop in a script. On **Windows PowerShell**, do every redirection through `cmd /c`: PowerShell 5.1's own `>` writes UTF-16 text, and its pipes add a byte-order mark, and either one breaks Java's input parsing.
-
-```powershell
-# stress.ps1: Gen.java prints a random input for the seed it's given as an argument.
-javac Gen.java Sol.java Brute.java
-for ($seed = 1; $seed -le 500; $seed++) {
-    cmd /c "java Gen $seed > input.txt"
-    $mine  = cmd /c "java Sol < input.txt"
-    $truth = cmd /c "java Brute < input.txt"
-    if (($mine -join "`n") -ne ($truth -join "`n")) {
-        "Mismatch on seed $seed"; Get-Content input.txt; "sol:   $mine"; "brute: $truth"; break
-    }
-}
-```
-
-The bash equivalent, on Linux or macOS:
-
-```bash
-javac Gen.java Sol.java Brute.java
-for seed in $(seq 1 500); do
-  java Gen "$seed" > input.txt
-  if ! diff <(java Sol < input.txt) <(java Brute < input.txt) > /dev/null; then
-    echo "Mismatch on seed $seed"; cat input.txt; break
-  fi
-done
-```
+For OA programs, keep `solve` separate from the I/O (Ch 3 §3.1) and stress-test `solve` directly with §6.2. That covers almost every case; testing a whole stdin program needs a script around `java`, which is rarely worth it.
 
 ---
 
@@ -581,7 +540,7 @@ done
 | Reading a cell after overwriting it | Game of Life without encoding | Encode both states, or write into a copy |
 | Swapping a pair twice | Transpose loop starting at `c = 0` | Visit each unordered pair once (`c > r`) |
 | Negative modulo in a direction turn | `(d − 1) % 4` | `(d + 3) % 4` |
-| Shared state between calls | `static` fields on LeetCode (Ch 4 §7) | Instance fields or locals |
+| Shared state between calls | `static` fields on LeetCode (Ch 3 §7) | Instance fields or locals |
 | Mutated input in a test | `solve` sorts the array the brute force then reads | Clone the input for each call |
 | An empty string from `split` | `" a b".split(" ")` | `trim()` and `split("\\s+")`, or a manual scan |
 | Overflow in index arithmetic | `r * cols + c` with 10⁵ × 10⁵ | `long`, or keep `(r, c)` separate |
@@ -590,7 +549,7 @@ done
 
 ## 8. Practice
 
-The CSES problems are full stdin/stdout programs, so use the OA skeleton from Ch 4 §3.1. Everything else is LeetCode. **Stress-test at least three of these with the harness**, including one you're confident is correct.
+The CSES problems are full stdin/stdout programs, so use the OA skeleton from Ch 3 §3.1. Everything else is LeetCode. **Stress-test at least three of these with the harness**, including one you're confident is correct.
 
 1. **[Pascal's Triangle](https://leetcode.com/problems/pascals-triangle/)** *(Easy)*
 2. **[Valid Anagram](https://leetcode.com/problems/valid-anagram/)** *(Easy)*
@@ -634,7 +593,7 @@ The CSES problems are full stdin/stdout programs, so use the OA skeleton from Ch
 
 <details><summary>Key</summary>
 
-Pascal → 2D jagged building (§0.1) · Anagram → `int[26]` + `c − 'a'` (Ch 4 §4) · LCP → column scan with early exit · Increasing Array → running max, `long` total (fast I/O) · Add Binary → right-to-left carry with `StringBuilder` (§2) · Permutations → construction + stdout · Compression → reader/writer in place (§1, rule 1) · Set Zeroes → in-place markers (§5) · Sudoku → box-index transform (§4) · Diagonal Traverse → index sums (§3) · Zigzag → period arithmetic or a bouncing direction (§1, rule 4) · Robot Bounded → direction array + "after 4 runs" invariant · Walking Robot → direction array + hashed obstacles · Number Spiral → formula from small cases, `long` · Coin Piles → invariants: `(a + b) % 3 == 0` and `2·min ≥ max` · Multiply Strings → digit-position arithmetic · Text Justification → careful simulation with a stated invariant per line
+Pascal → 2D jagged building (§0.1) · Anagram → `int[26]` + `c − 'a'` (Ch 3 §4) · LCP → column scan with early exit · Increasing Array → running max, `long` total (fast I/O) · Add Binary → right-to-left carry with `StringBuilder` (§2) · Permutations → construction + stdout · Compression → reader/writer in place (§1, rule 1) · Set Zeroes → in-place markers (§5) · Sudoku → box-index transform (§4) · Diagonal Traverse → index sums (§3) · Zigzag → period arithmetic or a bouncing direction (§1, rule 4) · Robot Bounded → direction array + "after 4 runs" invariant · Walking Robot → direction array + hashed obstacles · Number Spiral → formula from small cases, `long` · Coin Piles → invariants: `(a + b) % 3 == 0` and `2·min ≥ max` · Multiply Strings → digit-position arithmetic · Text Justification → careful simulation with a stated invariant per line
 </details>
 
 ---

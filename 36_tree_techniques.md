@@ -1,13 +1,13 @@
 # Chapter 36 — Tree Techniques
 
-> **Part VII · Week 32** · **S-tier** · Prerequisites: Ch 4 §16 (recursion depth), Ch 17 (binary representation), Ch 19 (Worked T3: LCA for one query), Ch 21 (BFS on adjacency lists), Ch 31 (BFS order on trees), Ch 34 (Fenwick)
-> **Problems:** 5 worked (1 ★) · 5 practice · **Time:** about 7 hours
+> **Part VII** · **S-tier** · Prerequisites: Ch 3 §16 (recursion depth), Ch 17 (binary representation), Ch 19 (Worked T3: LCA for one query), Ch 21 (BFS on adjacency lists), Ch 31 (BFS order on trees), Ch 34 (Fenwick)
+> **Problems:** 5 worked (1 ★) · 5 practice
 
 Ch 19 answered **one** question about a tree in O(n): the LCA of two nodes, a path sum, a subtree total. This chapter is about **many** questions (q up to 2·10⁵) on the same tree, where O(n) each is 4·10¹⁰. Two ideas cover almost everything interviews and OAs ask here:
 * **Binary lifting:** precompute jumps of length 1, 2, 4, 8, … up the tree, so that any upward walk takes O(log n) jumps. That gives the k-th ancestor, the LCA, distances and path aggregates.
 * **Euler tour flattening:** number the nodes in DFS order, so that **every subtree is a contiguous range**. Subtree queries become Ch 34's range queries.
 
-**Recursion depth:** these trees can be paths of 2·10⁵ nodes, which overflows Java's default stack (Ch 4 §16). Every traversal here is iterative: BFS order (Ch 31) or an explicit stack.
+**Recursion depth:** these trees can be paths of 2·10⁵ nodes, which overflows Java's default stack (Ch 3 §16). Every traversal here is iterative: BFS order (Ch 31) or an explicit stack.
 
 ---
 
@@ -169,7 +169,7 @@ static void rootAt0(List<List<Integer>> adj, int[] parent, int[] depth) {
 }
 ```
 
-For Company Queries II, add each (employee, boss) pair as an undirected edge, convert to 0-based, call `rootAt0`, build the `Lca`, and print `lca(a − 1, b − 1) + 1` for each query. Use FastReader and a StringBuilder (Ch 4).
+For Company Queries II, add each (employee, boss) pair as an undirected edge, convert to 0-based, call `rootAt0`, build the `Lca`, and print `lca(a − 1, b − 1) + 1` for each query. Use FastReader and a StringBuilder (Ch 3).
 
 ### Worked L2b · [CSES Distance Queries](https://cses.fi/problemset/task/1135)
 
@@ -344,7 +344,7 @@ O((n + q) log n). **Each node is pushed at most once**, so the stack never holds
 | The tree itself changes (links and cuts) | Every table must be rebuilt | Link-cut trees: out of scope |
 | "Count paths with property X" over all pairs | Pairs are Θ(n²) | Centroid decomposition: out of scope (Ch 37); for small properties, a tree DP (Ch 31) |
 | Memory with n = 10⁶ | n log n ints ≈ 80 MB | The Euler tour + sparse table, or offline Tarjan LCA |
-| Recursive DFS on a 2·10⁵-node path | `StackOverflowError` | BFS order or an explicit stack, or a big-stack thread (Ch 4 §16) |
+| Recursive DFS on a 2·10⁵-node path | `StackOverflowError` | BFS order or an explicit stack, or a big-stack thread (Ch 3 §16) |
 
 ---
 

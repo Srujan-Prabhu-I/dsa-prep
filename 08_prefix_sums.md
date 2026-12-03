@@ -1,9 +1,9 @@
 # Chapter 8 — Prefix Sums & Prefix-State Counting
 
-> **Part II · Weeks 5–6** · Prerequisites: Ch 1 (Derivation A), Ch 7
-> **Problems:** 6 worked (1 ★) · 8 practice · 2 stretch · **Time:** about 7 hours
+> **Part II** · Prerequisites: Ch 7
+> **Problems:** 6 worked (1 ★) · 8 practice · 2 stretch
 
-**Attempt first ★ (25 minutes):** *Subarray Sums Divisible by K.* Count the non-empty contiguous subarrays whose sum is divisible by `k`. `nums = [4, 5, 0, −2, −3, 1], k = 5` → 7. You already know Ch 1 Derivation A; see how far it takes you before reading §3.
+**Attempt first ★ (25 minutes):** *Subarray Sums Divisible by K.* Count the non-empty contiguous subarrays whose sum is divisible by `k`. `nums = [4, 5, 0, −2, −3, 1], k = 5` → 7. Try it before reading the chapter; even a brute force counts.
 
 ---
 
@@ -11,7 +11,7 @@ This chapter is about one idea, used in five ways:
 
 > **Precompute the answer for every prefix, then answer any question about a range by combining two prefixes.**
 
-It removes the *recomputation* bottleneck from Ch 1 §2, where every range sum re-adds elements that an earlier range sum already added. And when you combine it with the hash map from Ch 7, it turns "count the subarrays with property X" from O(n²) into O(n). That second use is one of the most frequently tested ideas in interviews.
+It removes the *recomputation* bottleneck, where every range sum re-adds elements that an earlier range sum already added. And when you combine it with the hash map from Ch 7, it turns "count the subarrays with property X" from O(n²) into O(n). That second use is one of the most frequently tested ideas in interviews.
 
 ---
 
@@ -116,7 +116,7 @@ The signs are the only hard part. Re-derive them from the picture each time rath
 
 ## 2. Prefix + hash map: counting subarrays by a property of two prefixes
 
-Ch 1 Derivation A solved *Subarray Sum Equals K*. Here is that idea in its general form:
+One idea solves a whole family of subarray-counting problems:
 
 > A subarray `a[l, r)` corresponds to a **pair of prefixes** `(l, r)` with `l < r`. If the property you want depends only on `P[l]` and `P[r]`, then **fix `r` and ask how many earlier prefixes `l` match.** A hash map from prefix value to count (or to an index) answers that in O(1).
 
@@ -129,6 +129,34 @@ Everything in this section and the next two is an instance of that sentence. Wha
 | Shortest subarray with sum k | `P[l] = P[r] − k` | the **last** index it occurred at |
 | Count subarrays with sum divisible by k | `P[l] ≡ P[r] (mod k)` | count per remainder (§3) |
 | Longest substring with all vowel counts even | parity states equal (§4) | first index per state |
+
+### Worked P2a · [Subarray Sum Equals K](https://leetcode.com/problems/subarray-sum-equals-k/)
+
+> Given an integer array `nums` and an integer `k`, return the number of contiguous, non-empty subarrays whose sum equals `k`. (`1 ≤ n ≤ 2·10⁴`, `−1000 ≤ nums[i] ≤ 1000`.) Example: `[1, 2, 3], k = 3` → `2`.
+
+**Brute force:** try every `(l, r)`, extending each sum by one element: O(n²), about 2·10⁸ here. **Bottleneck:** for each right end, we re-scan every left end.
+
+**Fix the right end.** With `P[0] = 0` and `P[i] = nums[0] + … + nums[i−1]`, the subarray `nums[l..r]` sums to `P[r+1] − P[l]`, so it works exactly when **`P[l] = P[r+1] − k`**. For a fixed `r`, "how many left ends work?" becomes "how many earlier prefixes equal one specific value?": a hash-map lookup.
+
+```java
+public int subarraySum(int[] nums, int k) {
+    // countOfPrefix.get(p) = how many l in [0, r] have P[l] == p
+    Map<Integer, Integer> countOfPrefix = new HashMap<>();
+    countOfPrefix.put(0, 1);              // P[0] = 0: the empty prefix
+    int prefix = 0;                       // |prefix| <= 2*10^4 * 1000 = 2*10^7, fits in int
+    int count = 0;
+    for (int x : nums) {
+        prefix += x;                                          // prefix == P[r+1]
+        count += countOfPrefix.getOrDefault(prefix - k, 0);   // left ends with P[l] == P[r+1] - k
+        countOfPrefix.merge(prefix, 1, Integer::sum);         // only now does P[r+1] join the past
+    }
+    return count;
+}
+```
+
+**Query first, then insert.** When we process `r`, the map must hold exactly `P[0], …, P[r]`. Insert `P[r+1]` first and, when `k = 0`, every `r` matches `l = r + 1` (the empty subarray): the answer is inflated by n. On `[0, 0, 0], k = 0` the correct answer is 6.
+
+**Why not a sliding window?** Growing a window and shrinking it when the sum is too big assumes that adding an element raises the sum. Negative numbers break that: on `[1, −1], k = 0` the window empties at `r = 0` and never sees the whole array, so it counts 0 instead of 1. With all values positive the window does work (Ch 11).
 
 ### Worked P2 · [Contiguous Array](https://leetcode.com/problems/contiguous-array/)
 
@@ -183,7 +211,7 @@ public int subarraysDivByK(int[] nums, int k) {
 ```
 
 Two details make or break this:
-* **`Math.floorMod`, not `%`.** With negative numbers, `%` gives negative remainders (Ch 4 §10). Then −1 and 4 (mod 5), which are the *same* class, get counted separately, and `countOfRemainder[-1]` crashes anyway.
+* **`Math.floorMod`, not `%`.** With negative numbers, `%` gives negative remainders (Ch 3 §10). Then −1 and 4 (mod 5), which are the *same* class, get counted separately, and `countOfRemainder[-1]` crashes anyway.
 * **Storing only the remainder** keeps `prefix` small, so it can't overflow even when the true prefix sums are large.
 
 The trace for `[4, 5, 0, −2, −3, 1], k = 5`: the prefix remainders are `0, 4, 4, 4, 2, 4, 0`. The remainder 4 occurs 4 times, giving C(4, 2) = 6 pairs, and the remainder 0 occurs twice, giving 1 pair. Total **7** ✓. That shows a second way to compute the same count: tally each remainder, then add c(c − 1)/2 for each.
@@ -295,7 +323,7 @@ The last row is worth remembering. **Hashing finds prefixes *equal* to a target.
 | Count submatrices with sum k | Fix a pair of rows, collapse each column between them to one number, then run the 1D prefix-map count (stretch) |
 | Largest sum of a subarray with length ≥ L | `P[r]` minus the minimum `P[l]` over `l ≤ r − L` (a running minimum) |
 | A circular array | Duplicate the array, or reason about "total minus a middle part" |
-| Product of every element except `a[i]` | Prefix products × suffix products (Ch 1 practice) |
+| Product of every element except `a[i]` | Prefix products × suffix products |
 
 ---
 
@@ -309,7 +337,7 @@ The last row is worth remembering. **Hashing finds prefixes *equal* to a target.
 
 **False friends:**
 * "Subarray with sum ≥ k" or "≤ k": an *inequality* (§6). With positives only, use a window (Ch 11); with negatives, a deque (Ch 12).
-* "Maximum subarray sum": a prefix-based solution exists, but Kadane (Ch 1 practice, Ch 27) is simpler.
+* "Maximum subarray sum": a prefix-based solution exists, but Kadane (Ch 27) is simpler.
 
 ---
 
@@ -318,7 +346,7 @@ The last row is worth remembering. **Hashing finds prefixes *equal* to a target.
 | Trap | Fix |
 | :--- | :--- |
 | No `P[0] = 0`, so subarrays starting at index 0 are missed | Size `n + 1`, or seed the map with `{0 → 1}` / `{0 → index 0}` |
-| Inserting the current prefix before querying | Query first (Ch 1 A) |
+| Inserting the current prefix before querying | Query first (§2) |
 | Storing the latest index when you need the longest subarray | Longest → the first index; shortest → the last |
 | `%` with negatives | `Math.floorMod` |
 | Prefix sums overflow `int` | `long` |
@@ -365,7 +393,7 @@ Block Sum → P1 (2D) · Binary Subarrays → P2 · Car Pooling → P5 · Nice S
 
 <details><summary>1. Why does the prefix array have n + 1 entries?</summary>
 
-`P[0] = 0` represents the empty prefix, so ranges starting at index 0 follow the same formula `P[r] − P[0]`, and "the empty prefix" can be a matching partner (as in Derivation A).
+`P[0] = 0` represents the empty prefix, so ranges starting at index 0 follow the same formula `P[r] − P[0]`, and "the empty prefix" can be a matching partner (as in §2's Subarray Sum Equals K).
 </details>
 
 <details><summary>2. Why can't prefix maxima answer range-maximum queries?</summary>

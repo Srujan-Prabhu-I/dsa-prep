@@ -8,9 +8,8 @@
 >
 > **Scope.** Absolute mastery of interview DSA, *not* competitive programming. Everything a strong interviewer or a hard OA can reasonably ask is in scope. Things like max-flow, HLD, suffix automata and FFT are covered only well enough to recognise that a problem is out of scope (Ch 37).
 >
-> **A closed problem set, not a grind.** The [problem plan](00_problem_plan.md) is the complete list: about 475 problems you solve yourself, plus one contest a week. DSA is meant to take about 2 hours a day, so most of your engineering time stays on backend work.
+> **A closed problem set, not a grind.** The [problem plan](00_problem_plan.md) is the complete list: about 475 problems you solve yourself, plus LeetCode contests for unseen problems.
 >
-> **Deadline.** The week-by-week [schedule](00_schedule.md) runs from 19 Oct 2026 to 20 Jun 2027, the day before 4th year starts.
 
 ---
 
@@ -40,7 +39,7 @@ Codeforces ratings are deliberately not a target. A CF 1600–1800 level of *rea
 
 **Recognition comes from interleaving, not keyword tables.** Labeled chapter problems teach the tool. The **Mixed Sets** (one per Part, unlabeled, drawn from *every* chapter so far) teach you to choose. Ch 38 is the final recognition map, built from *structural signals* (e.g. "feasibility is monotone in the answer"), not from words in the statement.
 
-**Java is treated as an instrument.** Overflow, comparator contracts, boxing, collection costs, and recursion depth are drilled up front (Ch 4), and a stress-testing harness (Ch 5) is used in every chapter afterwards.
+**Java is treated as an instrument.** Overflow, comparator contracts, boxing, collection costs, and recursion depth are drilled up front (Ch 3–4), and a stress-testing harness (Ch 5) is used in every chapter afterwards.
 
 ---
 
@@ -48,19 +47,19 @@ Codeforces ratings are deliberately not a target. A CF 1600–1800 level of *rea
 
 Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Google/startup hard rounds), **R** = recognise only.
 
-### Part 0 — The Method *(Weeks 1–2, in parallel with Part I; reread monthly)*
+### Part 0 — Foundations
 
 | Ch | Title | Tier | Core content |
 | :-- | :--- | :-: | :--- |
-| 01 | [The Derivation Protocol](01_derivation_protocol.md) | M | Constraint → budget; brute force as a search space; bottleneck isolation; the structural questions; 13 unstuck moves; four full derivations |
-| 02 | [Proofs and Counterexamples](02_proofs_and_counterexamples.md) | M | Invariants, induction, exchange argument, stays-ahead, dominance, extremal arguments; systematic counterexample hunting by hand and by brute-force search |
-| 03 | [Complexity, Honestly](03_complexity.md) | M | Dependent loops, amortisation, harmonic sums, recursion trees, states × transitions, 3ⁿ submasks, hidden Java costs, memory budgets |
+| 01 | [Introduction: Data Structures, Algorithms and ADTs](01_introduction.md) | M | What a data structure and an algorithm are; ADTs versus implementations (Java interfaces versus classes); classifying structures; the design techniques of the book; what a DSA problem looks like |
+| 02 | [Complexity](02_complexity.md) | M | Big-O, Ω, Θ; counting loops, harmonic sums, amortisation, recursion trees, 3ⁿ submasks, hidden Java costs, memory budgets; turning constraints into a budget; the doubling experiment |
+| 03 | [Java for DSA: Essentials and Traps](03_java_for_dsa.md) | M | LeetCode vs OA program shapes, fast input/output (all common input formats), types, arrays, strings, methods, generics, lambdas, records; then where Java silently goes wrong (overflow, division/mod, floating point, boxing, equality, comparators, hash keys, recursion depth) |
+| 04 | [Java Collections for DSA](04_java_collections.md) | M | What each collection costs; lists, deques, priority queues, hash maps and sets, `TreeMap`/`TreeSet`; idioms and traps |
 
-### Part I — Foundations: Java, Arrays & Strings, Recursion
+### Part I — Building Blocks: Arrays & Strings, Recursion
 
 | Ch | Title | Tier | Core content |
 | :-- | :--- | :-: | :--- |
-| 04 | [Java for DSA: Essentials, Semantics & Collections](04_java_for_dsa.md) | M | **Every language feature DSA needs:** LeetCode vs OA program shapes, fast input/output (all common input formats), types, arrays, strings, methods, generics, lambdas, records; then where Java silently goes wrong (overflow, division/mod, floating point, boxing, equality, comparators, hash keys, recursion depth); the collections performance contract and idioms |
 | 05 | [Arrays, Strings & Implementation](05_arrays_strings_implementation.md) | M | **From zero:** how arrays and dynamic arrays work (build one); handling fluency: traversal, building/parsing strings, `char` arithmetic, in-place writes, matrix transforms, simulation; the stress harness (brute + generator + checker); I/O drills on CSES |
 | 06 | [Recursion & Backtracking](06_recursion_and_backtracking.md) | M | **From zero:** base case, call stack, recursion trees; recursion as induction; subsets/permutations/combinations with duplicates; constraint search (N-Queens, Sudoku, word search); pruning; search-tree size estimates |
 
@@ -78,7 +77,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | 14 | [Intervals & Sweep Line](14_intervals_and_sweep.md) | M | Sort by start vs by end and why; merge/insert/intersect; event sweep; min rooms; TreeMap sweeps |
 | 15 | [Heaps & Ordered Sets](15_heaps_and_ordered_sets.md) | M | **From zero:** binary heap (build one, O(n) heapify, heap sort), balanced BSTs behind TreeMap; top-k, k-way merge, two-heap median, lazy deletion, heap-driven simulation |
 | 16 | [Designing Data Structures](16_designing_data_structures.md) | M | LRU, LFU, AllOne, time-based KV, snapshot array, rate limiter, randomised set, iterators |
-| — | **[Mixed Set II](mixed_set_2.md)** | — | 30 unlabeled problems from Ch 1–16 |
+| — | **[Mixed Set II](16b_mixed_set_2.md)** | — | 30 unlabeled problems from Ch 1–16 |
 
 ### Part III — Bits & Math
 
@@ -86,7 +85,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | :-- | :--- | :-: | :--- |
 | 17 | [Bit Manipulation](17_bit_manipulation.md) | M | Binary representation and two's complement from zero; XOR algebra, masks as sets, submask enumeration, per-bit contribution, Gray code, bitwise tricks Java gets wrong |
 | 18 | [Math for Coding Rounds](18_math.md) | M/S | GCD/LCM, modular arithmetic, fast power, inverse, nCr tables, sieve + SPF, counting (stars & bars, inclusion–exclusion, Catalan), expectation by linearity, minimax games |
-| — | **[Mixed Set III](mixed_set_3.md)** | — | 25 unlabeled, Ch 1–18 |
+| — | **[Mixed Set III](18b_mixed_set_3.md)** | — | 25 unlabeled, Ch 1–18 |
 
 ### Part IV — Trees
 
@@ -94,7 +93,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | :-- | :--- | :-: | :--- |
 | 19 | [Binary Trees: Information Flow](19_binary_trees.md) | M | **From zero:** terminology, representation, all four traversals (recursive, plus iterative preorder and inorder); top-down vs bottom-up, return tuples, "return vs record globally" (diameter, max path sum), LCA, construction, serialisation |
 | 20 | [BSTs & Tries](20_bsts_and_tries.md) | M | **From zero:** BST operations, why balance matters; BST invariant as interval bounds, k-th/successor/delete; tries (build one), Word Search II, binary (XOR) trie |
-| — | **[Mixed Set IV](mixed_set_4.md)** | — | 22 unlabeled, Ch 1–20 |
+| — | **[Mixed Set IV](20b_mixed_set_4.md)** | — | 22 unlabeled, Ch 1–20 |
 
 ### Part V — Graphs
 
@@ -105,7 +104,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | 23 | [Shortest Paths](23_shortest_paths.md) | M | BFS proof, 0-1 BFS, Dijkstra (proof + negative-edge counterexample), state-augmented Dijkstra, k-edge Bellman–Ford, Floyd–Warshall for small n |
 | 24 | [Union-Find & Minimum Spanning Trees](24_union_find_mst.md) | M | **From zero:** DSU derived from naive relabelling; path compression + size; component metadata; offline reverse; cut property; Kruskal, Prim; minimax paths |
 | 25 | [Connectivity & Euler Paths](25_connectivity_euler.md) | S | Bridges & articulation points (low-link), SCCs + condensation DAG, Hierholzer (Reconstruct Itinerary) |
-| — | **[Mixed Set V](mixed_set_5.md)** | — | 25 unlabeled, Ch 1–25 |
+| — | **[Mixed Set V](25b_mixed_set_5.md)** | — | 25 unlabeled, Ch 1–25 |
 
 ### Part VI — Greedy & Dynamic Programming
 
@@ -119,7 +118,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | 31 | [DP V: Trees, DAGs & Rerooting](31_dp5_trees_dags_rerooting.md) | M/S | Include/exclude on trees, tree diameter as DP, rerooting (sum of distances) |
 | 32 | [DP VI: Bitmask & Digit DP](32_dp6_bitmask_digit.md) | S | dp[mask][last], assignment, partition into k subsets; digit DP (pos, tight, started, state) |
 | 33 | [DP VII: Faster Transitions](33_dp7_faster_transitions.md) | S | Prefix-sum transitions, monotonic-deque DP, binary search in DP (weighted interval scheduling), heap-optimised DP |
-| — | **[Mixed Set VI](mixed_set_6.md)** | — | 30 unlabeled, Ch 1–33 |
+| — | **[Mixed Set VI](33b_mixed_set_6.md)** | — | 30 unlabeled, Ch 1–33 |
 
 ### Part VII — The Advanced Toolkit
 
@@ -129,7 +128,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | 35 | [String Algorithms](35_string_algorithms.md) | S | Prefix function/KMP, Z-function, rolling hash with collision safety, hash + binary search |
 | 36 | [Tree Techniques](36_tree_techniques.md) | S | Binary lifting (k-th ancestor, LCA, path aggregates), Euler tour flattening |
 | 37 | [Synthesis Techniques & the Out-of-Scope Guide](37_synthesis_and_out_of_scope.md) | S/R | Contribution technique, meet in the middle, offline/reverse time, "answer is small", sqrt intuition; recognition briefs for flow, HLD, centroid, suffix structures, FFT, CHT, Mo's |
-| — | **[Mixed Set VII](mixed_set_7.md)** | — | 22 unlabeled, Ch 1–37, Hard-heavy |
+| — | **[Mixed Set VII](37b_mixed_set_7.md)** | — | 22 unlabeled, Ch 1–37, Hard-heavy |
 
 ### Part VIII — Performance
 
@@ -145,8 +144,10 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | :-- | :--- |
 | A | [Java Template Library](appendix_a_templates.md): every rebuild target in one file |
 | B | [Practice Log & Re-solve Schedule](appendix_b_practice_log.md) |
+| C | [The Problem-Solving Method](appendix_c_problem_solving_method.md): read after Ch 16, before Mixed Set II |
+| D | [Proving and Breaking Ideas](appendix_d_proofs_and_counterexamples.md): read before Ch 26 |
 
-Links point to each chapter's file name; chapters are written in order, to the template in §5. The exact worked, practice and stretch problems for every chapter are in the [problem plan](00_problem_plan.md), and the dates are in the [schedule](00_schedule.md).
+Links point to each chapter's file name; chapters are written in order, to the template in §5. The exact worked, practice and stretch problems for every chapter are in the [problem plan](00_problem_plan.md).
 
 ### 3.1 Starting from zero: the data-structure coverage map
 
@@ -155,7 +156,7 @@ Links point to each chapter's file name; chapters are written in order, to the t
 | Structure | Introduced from zero in | You build it yourself | Java's version you then use |
 | :--- | :--- | :--- | :--- |
 | Array, dynamic array | Ch 5 | Growable `IntList` | `int[]`, `ArrayList` |
-| String, string builder | Ch 4–5 | Manual `char[]` building | `String`, `StringBuilder` |
+| String, string builder | Ch 3–5 | Manual `char[]` building | `String`, `StringBuilder` |
 | Recursion / call stack | Ch 6 | Recursion trees by hand | — |
 | Hash table (set/map) | Ch 7 | Chaining hash map with resizing | `HashMap`, `HashSet` |
 | Sorting algorithms | Ch 9 | Insertion, merge, quick, counting sort | `Arrays.sort`, `Collections.sort` |
@@ -178,10 +179,10 @@ Links point to each chapter's file name; chapters are written in order, to the t
 
 | Mode | When | Rules |
 | :--- | :--- | :--- |
-| **Learn** | Chapter problems (labeled) | Timebox: Easy 15 min, Medium 40 min, Hard 75 min. When stuck, apply the unstuck moves (Ch 1 §7) *in writing* before reading any hint. |
+| **Learn** | Chapter problems (labeled) | Timebox: Easy 15 min, Medium 40 min, Hard 75 min. When stuck, apply the unstuck moves ([Appendix C](appendix_c_problem_solving_method.md) §7) *in writing* before reading any hint. |
 | **Perform** | Mixed Sets, random unseen problems | No tags, no hints. Timebox: Medium 25 min, Hard 45 min. Submit-or-abandon at the limit; then study the solution (see "When you fail" below). |
-| **Interview** | 1 mock every 2 weeks from Part II onward; weekly in Part VIII | 45 min, talk aloud, record yourself or use a partner. Plain editor, no autocomplete. |
-| **Contest** | 1 LeetCode weekly contest per week from Part II onward (live or virtual) | This is your stream of unseen, unlabeled problems; a closed set can't supply those once you've seen it. Log contest problems like any other. |
+| **Interview** | Mock interviews from Part II onward | 45 min, talk aloud, record yourself or use a partner. Plain editor, no autocomplete. |
+| **Contest** | LeetCode weekly contests from Part II onward (live or virtual) | This is your stream of unseen, unlabeled problems; a closed set can't supply those once you've seen it. Log contest problems like any other. |
 
 **When you fail a problem.** The book gives nudges and a one-line key, not full solutions. If those aren't enough, the sanctioned next step is the problem's LeetCode editorial (or the CSES discussion), used like this:
 1. Read only until you see the key idea, then close it.
@@ -214,17 +215,9 @@ Move on only when you can:
 2. **Explain** the key property and its proof out loud in under 2 minutes, *including* the counterexample that breaks it.
 3. **Solve** the chapter's practice set with ≥ 80% success unaided. The chapter's real test arrives later, in the next Mixed Set, where nothing tells you which chapter a problem is from.
 
-### 4.5 Weekly rhythm (≈ 2 h/day on 6 days, plus the contest)
+### 4.5 A shorter path
 
-| Block | Time | Content |
-| :--- | :--- | :--- |
-| Re-solves | 15 min | Whatever the schedule says is due |
-| Learn | 45 min | Read the chapter; attempt ★ problems before their sections |
-| Practice | 50 min | Chapter practice problems from a blank file |
-| Log | 10 min | Insight + signal lines |
-| Contest day | 1.5 h + 30 min review | Weekly contest, then upsolve one problem you missed |
-
-**Compression track (placement season in < 3 months, ~3 h/day):** Ch 1–6 → 7–13, 15 → 19–20, 21–24 → 26–29 → 38–40, with Mixed Sets II, IV, VI and practice problems only (no stretch). Skip all S-tier chapters. Do not skip Ch 2 or Ch 27; they carry everything else.
+**If placements are close:** Ch 1–6 → 7–13, 15 → 19–20, 21–24 → 26–29 → 38–40, with Mixed Sets II, IV, VI and practice problems only (no stretch). Skip all S-tier chapters. Do not skip Appendix D or Ch 27; they carry everything else.
 
 ---
 

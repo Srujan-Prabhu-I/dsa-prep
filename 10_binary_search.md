@@ -1,11 +1,11 @@
 # Chapter 10 — Binary Search: The Boundary Invariant
 
-> **Part II · Week 7** · Prerequisites: Ch 1 (Derivation D), Ch 2, Ch 9
-> **Problems:** 7 worked (1 ★) · 10 practice · 3 stretch · **Time:** about 8 hours
+> **Part II** · Prerequisites: Ch 9
+> **Problems:** 7 worked (1 ★) · 10 practice · 3 stretch
 
 Most people learn binary search as three or four loop variants (`<` or `<=`? `mid` or `mid + 1`? return `lo` or `hi`?) and then fight off-by-one bugs forever. This chapter replaces all of them with **one template and one invariant**. Every variant then becomes a question about the *problem*, not the loop: *what is the predicate, and where are its boundaries?*
 
-The second half is the part interviews actually test: **binary search on the answer.** You turn "find the minimum capacity / speed / largest sum" into "is this value good enough?", the move from Ch 1 Derivation D, now made general.
+The second half is the part interviews actually test: **binary search on the answer.** You turn "find the minimum capacity / speed / largest sum" into "is this value good enough?".
 
 ---
 
@@ -26,7 +26,7 @@ The second half is the part interviews actually test: **binary search on the ans
 > `canShip(c)`: can everything be shipped within `days` days with capacity `c`?
 
 * **Monotone:** if capacity `c` works, any `c′ > c` works too, because the same daily loads still fit. So over `c = max(w) … sum(w)` the answers look like **F F … F T T … T**, and we want the **first T**.
-* **Checkable in O(n):** load greedily, putting each package on the current day until it doesn't fit, then starting a new day. This uses the fewest days possible: by the same stays-ahead argument as Ch 1 Derivation D, after each day the greedy loader has shipped at least as many packages as any other valid schedule. So `canShip(c)` ⟺ greedy uses ≤ `days` days.
+* **Checkable in O(n):** load greedily, putting each package on the current day until it doesn't fit, then starting a new day. This uses the fewest days possible: by a *stays-ahead* argument (Appendix D §6), after each day the greedy loader has shipped at least as many packages as any other valid schedule. So `canShip(c)` ⟺ greedy uses ≤ `days` days.
 
 So the problem is now *find the boundary of a monotone predicate*. With a halving search, that takes about log₂(2.5·10⁷) ≈ 25 checks of O(n) each.
 
@@ -56,7 +56,7 @@ while (hi - lo > 1) {
 
 Choosing the sentinels is the only real decision, and it's a question about the *problem*: "what value is certainly bad?", "what value is certainly good?".
 
-**The mirror orientation.** For "the *largest* value that works" (T T … T F F …, as in Ch 1 Derivation D), keep `ok(lo)` true and `ok(hi)` false, and return `lo`. It's the same template with the roles swapped. Both are "binary search for the boundary between two answers".
+**The mirror orientation.** For "the *largest* value that works" (T T … T F F …), keep `ok(lo)` true and `ok(hi)` false, and return `lo`. It's the same template with the roles swapped. Both are "binary search for the boundary between two answers".
 
 ### Worked P3 · [Capacity To Ship Packages Within D Days](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/)
 
@@ -131,7 +131,7 @@ private int firstIndexWhere(int[] nums, int target, boolean orEqual) {
 }
 ```
 
-> **Don't use `Arrays.binarySearch` for boundaries.** With duplicates it returns *some* matching index, not the first; when the value is absent it returns `−(insertion point) − 1`. It's fine for "is it present?" on distinct values, and nothing else. `TreeMap.ceilingKey` / `floorKey` (Ch 4 §22) answer lower/upper-bound questions on a dynamic set.
+> **Don't use `Arrays.binarySearch` for boundaries.** With duplicates it returns *some* matching index, not the first; when the value is absent it returns `−(insertion point) − 1`. It's fine for "is it present?" on distinct values, and nothing else. `TreeMap.ceilingKey` / `floorKey` (Ch 4 §6) answer lower/upper-bound questions on a dynamic set.
 
 ---
 
@@ -387,7 +387,7 @@ The rotated-with-duplicates row is a common interview follow-up. The expected an
 8. Train speed: the time is a sum of `ceil` values plus the exact last leg. Compare against `hour` exactly, e.g. scale by 100. What upper bound on the speed is safe?
 9. Split Array: Ship Packages in disguise. The parts must be contiguous and there must be exactly k of them; why is "at most k" equivalent?
 10. Multiplication Table: count the entries ≤ v row by row: `min(v / i, n)` in row i.
-11. Stretch, Pair Distance: sort, then count the pairs with distance ≤ d using a pointer that only moves forward (Ch 3 §3).
+11. Stretch, Pair Distance: sort, then count the pairs with distance ≤ d using a pointer that only moves forward (Ch 2 §3).
 12. Stretch, Running Time: "can all n computers run for T minutes?" Each battery contributes `min(battery, T)`. Feasible iff the sum ≥ n · T. Use `long`.
 13. Stretch, Median: binary-search on how many elements `i` to take from the shorter array, so that the left halves of both arrays together hold half the elements, and every left element is ≤ every right element.
 </details>

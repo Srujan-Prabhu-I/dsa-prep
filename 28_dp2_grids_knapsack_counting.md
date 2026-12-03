@@ -1,7 +1,7 @@
 # Chapter 28 — DP II: Grids, Knapsack & Counting
 
-> **Part VI · Week 25** · Prerequisites: Ch 27 (the six steps and the bridge), Ch 18 §5 (counting principles)
-> **Problems:** 7 worked (1 ★) · 10 practice · 3 stretch · **Time:** about 9 hours
+> **Part VI** · Prerequisites: Ch 27 (the six steps and the bridge), Ch 18 §5 (counting principles)
+> **Problems:** 7 worked (1 ★) · 10 practice · 3 stretch
 
 Three families make up a large share of all DP questions:
 * **Grid paths:** the state is a cell, and the last move came from a neighbour.
@@ -77,7 +77,7 @@ Triangle and Maximal Square (practice) are grid DPs too. Maximal Square's transi
 
 **Why the forward direction fails.** Suppose you try to record "the best health on arriving at (r, c)". There are *two* competing goals, high current health and a high minimum along the way. One path can arrive richer, but after dipping dangerously low earlier. A single forward number can't rank paths, so **optimal substructure fails for that state**.
 
-**Reverse the question (Ch 1, move 5):** what's the **least health needed on *entering* (r, c)** to survive to the end? From (r, c) the knight goes right or down, and he'll choose whichever needs less. That's a clean single-criterion recurrence:
+**Reverse the question (Appendix C, move 5):** what's the **least health needed on *entering* (r, c)** to survive to the end? From (r, c) the knight goes right or down, and he'll choose whichever needs less. That's a clean single-criterion recurrence:
 
 > `need[r][c] = max(1, min(need[r+1][c], need[r][c+1]) − dungeon[r][c])`.
 
@@ -157,7 +157,7 @@ O(n · total). Target Sum and Last Stone Weight II (practice) are subset-sum pro
 
 > Return the fewest coins (each denomination unlimited) that make up `amount`, or −1.
 
-Ch 2 and Ch 26 showed that the greedy rule fails ({1, 3, 4}, amount 6). **State:** `fewest[a]` = the fewest coins making exactly a. **Last coin:** some coin c ≤ a, after which you need `fewest[a − c]`. Coins are unlimited, so there's no "item index" in the state at all.
+Appendix D and Ch 26 showed that the greedy rule fails ({1, 3, 4}, amount 6). **State:** `fewest[a]` = the fewest coins making exactly a. **Last coin:** some coin c ≤ a, after which you need `fewest[a − c]`. Coins are unlimited, so there's no "item index" in the state at all.
 
 ```java
 public int coinChange(int[] coins, int amount) {

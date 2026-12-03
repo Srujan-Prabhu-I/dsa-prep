@@ -1,6 +1,6 @@
 # Mixed Set II — after Chapter 16
 
-> **Week 14** · 30 problems, unlabeled, drawn from Ch 1–16 · **Time:** about 12 hours over the week
+> 30 problems, unlabeled, drawn from Ch 1–16
 
 This set is where you find out whether you can **choose** a technique, not just apply one you've been told to use. The problems are deliberately in random order. Nothing here tells you which chapter a problem belongs to, and several look like one chapter but belong to another.
 
@@ -8,8 +8,8 @@ This set is where you find out whether you can **choose** a technique, not just 
 
 For each problem, **before writing code**, spend 3–5 minutes and write down:
 
-1. **Restate + budget:** the object being chosen, the constraint, and the target complexity (Ch 1 Steps 1–2).
-2. **The bottleneck** of the brute force, named as one of the five kinds (Ch 1 §2, Step 5).
+1. **Restate + budget:** the object being chosen, the constraint, and the target complexity (Appendix C §2, Steps 1–2).
+2. **The bottleneck** of the brute force, named as one of the five kinds (Appendix C §2, Step 5).
 3. **Your top two candidate techniques**, each with the **structural reason** it might apply: "monotone feasibility", "dominance", "pair of prefixes", "sort by end", and so on.
 4. **The one-sentence proof** of the one you choose.
 
@@ -18,7 +18,7 @@ Then solve it in Perform mode: Medium 25 minutes, Hard 45 minutes, no hints. Aft
 * a failure tag if you missed it (`IDEA` / `PROOF` / `IMPL` / `EDGE` / `TIME`);
 * whether your top-two candidates contained the right technique.
 
-**Scoring.** Track two numbers: **solved** (out of 30) and **chose correctly** (the right technique was in your top two, out of 30). The checkpoint is ≥ 70% on both. If "chose correctly" is low but "solved" is fine, the gap is in recognition. Reread the Recognition sections of the chapters you missed, and redo those problems in two weeks.
+**Scoring.** Track two numbers: **solved** (out of 30) and **chose correctly** (the right technique was in your top two, out of 30). The checkpoint is ≥ 70% on both. If "chose correctly" is low but "solved" is fine, the gap is in recognition. Reread the Recognition sections of the chapters you missed, and redo those problems later.
 
 ---
 

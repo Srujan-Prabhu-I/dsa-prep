@@ -1,13 +1,13 @@
 # Chapter 11 — Two Pointers & Sliding Windows
 
-> **Part II · Week 8** · Prerequisites: Ch 1–10 (especially Ch 2 dominance, Ch 3 §3 amortisation)
-> **Problems:** 8 worked (1 ★) · 10 practice · 3 stretch · **Time:** about 9 hours
+> **Part II** · Prerequisites: Ch 1–10 (especially Ch 2 §3 amortisation)
+> **Problems:** 8 worked (1 ★) · 10 practice · 3 stretch
 
 "Two pointers" and "sliding window" are usually taught as two separate tricks with templates to memorise. They're really **one idea**:
 
 > Instead of examining every pair `(i, j)`, keep two indices that **only ever move in one direction**. Every move **discards a set of candidates you can prove are useless.**
 
-The pointers together move at most 2n times, so the work drops from O(n²) to O(n) (the amortisation argument from Ch 3 §3). That half is free. The other half, *why the discarded candidates really are useless*, is the part you must be able to prove, because it's also how you notice when the technique **doesn't** apply.
+The pointers together move at most 2n times, so the work drops from O(n²) to O(n) (the amortisation argument from Ch 2 §3). That half is free. The other half, *why the discarded candidates really are useless*, is the part you must be able to prove, because it's also how you notice when the technique **doesn't** apply.
 
 ---
 
@@ -30,7 +30,7 @@ Picture every candidate pair `(i, j)` with `i < j` as a cell in a triangular gri
 
 > **Invariant:** if an answer exists, both of its indices lie in `[l, r]`.
 
-Each step keeps the invariant and shrinks `[l, r]` by one, so after at most n − 1 steps the answer is found (or proven absent). That's Ch 2's *dominance* tool, discarding an index that can't take part in any future answer, applied over and over.
+Each step keeps the invariant and shrinks `[l, r]` by one, so after at most n − 1 steps the answer is found (or proven absent). That's a *dominance* argument (Appendix D §7), discarding an index that can't take part in any future answer, applied over and over.
 
 ```java
 public int[] twoSum(int[] numbers, int target) {
@@ -79,7 +79,7 @@ public int maxArea(int[] height) {
 
 > Return every distinct triple `[a, b, c]` from the array with `a + b + c = 0`.
 
-The brute force tries all triples: O(n³). **Fix the first element** (Ch 1, question 2). What's left is "find pairs summing to `−a[i]`" in the rest of the array, which after sorting is Two Sum II. Total O(n²). **Distinct** triples come from the duplicate-skip idea of Ch 6: skip a value already used in the same role.
+The brute force tries all triples: O(n³). **Fix the first element.** What's left is "find pairs summing to `−a[i]`" in the rest of the array, which after sorting is Two Sum II. Total O(n²). **Distinct** triples come from the duplicate-skip idea of Ch 6: skip a value already used in the same role.
 
 ```java
 public List<List<Integer>> threeSum(int[] nums) {
@@ -114,7 +114,7 @@ After a match, skipping repeats of the *second* value is enough. If `a[r]` also 
 
 ## 4. Same direction: the reader and the writer
 
-When you filter an array in place, use two pointers moving the **same** way: a **reader** that visits every element, and a **writer** that marks the end of the output kept so far. You met this in Ch 2 (Remove Duplicates) and Ch 5 (String Compression).
+When you filter an array in place, use two pointers moving the **same** way: a **reader** that visits every element, and a **writer** that marks the end of the output kept so far. You met this in Ch 5 (String Compression).
 
 ### Worked P3 · [Remove Duplicates from Sorted Array II](https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/)
 
@@ -210,7 +210,7 @@ public int minSubArrayLen(int target, int[] nums) {
 }
 ```
 
-**The proof used "positive"** to know that growing only raises the sum. With negatives, this is the counterexample from Ch 1 Derivation A, and you need prefix sums with a monotonic deque (Ch 12).
+**The proof used "positive"** to know that growing only raises the sum. With negatives, `[1, −1]` with target 0 breaks the window (Ch 8 §2), and you need prefix sums with a monotonic deque (Ch 12).
 
 ### Worked P5b · [Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/)
 
@@ -317,7 +317,7 @@ private int atMostDistinct(int[] nums, int k) {
 
 | Situation | Why | Instead |
 | :--- | :--- | :--- |
-| **Negative values** with a sum condition | Growing a window can *lower* its sum, so neither Kind A nor Kind B holds (Ch 1 A: `[1, −1], k = 0`) | Prefix + hash (Ch 8), prefix + deque (Ch 12) |
+| **Negative values** with a sum condition | Growing a window can *lower* its sum, so neither Kind A nor Kind B holds (`[1, −1], k = 0`, Ch 8 §2) | Prefix + hash (Ch 8), prefix + deque (Ch 12) |
 | "Exactly k" | Not closed under shrinking | atMost(k) − atMost(k − 1) (§6) |
 | A window statistic that isn't O(1) to update | Max, min, median, "k-th largest" | Deque (Ch 12), heaps / ordered sets (Ch 15) |
 | A pair problem on **unsorted** data with no elimination argument | Discarding `l` or `r` isn't justified | Sort first (if indices don't matter), or hash (Ch 7) |

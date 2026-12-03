@@ -1,7 +1,7 @@
 # Chapter 29 — DP III: Sequences & Strings
 
-> **Part VI · Week 26** · Prerequisites: Ch 10 (the binary-search template), Ch 27, Ch 28 (rolling arrays and loop direction)
-> **Problems:** 7 worked (1 ★) · 10 practice · 3 stretch · **Time:** about 10 hours
+> **Part VI** · Prerequisites: Ch 10 (the binary-search template), Ch 27, Ch 28 (rolling arrays and loop direction)
+> **Problems:** 7 worked (1 ★) · 10 practice · 3 stretch
 
 String and sequence DP is the most heavily tested DP family in interviews, and it's highly regular. Nearly every problem uses one of three state shapes:
 
@@ -25,9 +25,9 @@ Once you've recognised the shape, the transition always asks the same question: 
 
 ### Worked Q1 · [Longest Increasing Subsequence](https://leetcode.com/problems/longest-increasing-subsequence/) ★
 
-**The O(n²) DP** (Ch 1 Derivation C's move: define the answer by its last element). `len[i]` = the longest increasing subsequence **ending at index i**, which is 1 plus the best `len[j]` over earlier `j` with `nums[j] < nums[i]`. That's n states with O(n) transitions each.
+**The O(n²) DP** (Appendix C, Derivation C's move: define the answer by its last element). `len[i]` = the longest increasing subsequence **ending at index i**, which is 1 plus the best `len[j]` over earlier `j` with `nums[j] < nums[i]`. That's n states with O(n) transitions each.
 
-**Toward O(n log n): a better state.** For n = 2.5·10⁵, n² is too slow. The bottleneck is re-scanning every earlier j. Ask the dominance question (Ch 1, Q5): among all increasing subsequences of the **same length**, which one is the most useful for the future? **The one with the smallest last element**, because anything that extends a larger tail also extends the smaller one. So keep only that:
+**Toward O(n log n): a better state.** For n = 2.5·10⁵, n² is too slow. The bottleneck is re-scanning every earlier j. Ask the dominance question (Appendix C §2, question 5): among all increasing subsequences of the **same length**, which one is the most useful for the future? **The one with the smallest last element**, because anything that extends a larger tail also extends the smaller one. So keep only that:
 
 > **`tails[k]`** = the smallest possible last element of an increasing subsequence of length k + 1, among the elements processed so far.
 

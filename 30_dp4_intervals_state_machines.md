@@ -1,7 +1,7 @@
 # Chapter 30 — DP IV: Intervals & State Machines
 
-> **Part VI · Week 27** · Prerequisites: Ch 18 §7 (games), Ch 27, Ch 29 (substring states)
-> **Problems:** 6 worked (1 ★) · 7 practice · 2 stretch · **Time:** about 9 hours
+> **Part VI** · Prerequisites: Ch 18 §7 (games), Ch 27, Ch 29 (substring states)
+> **Problems:** 6 worked (1 ★) · 7 practice · 2 stretch
 
 Two more shapes of DP state:
 * **Intervals:** `dp[l][r]` describes a contiguous segment, and the transition picks a **split point** inside it. The hard part isn't the code, it's choosing the *right* decision to split on. Usually it's the **last** action taken in the segment, not the first, and §2 shows why.

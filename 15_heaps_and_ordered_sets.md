@@ -1,7 +1,7 @@
 # Chapter 15 — Heaps & Ordered Sets
 
-> **Part II · Week 12** · Prerequisites: Ch 3, Ch 4 §20–22, Ch 9, Ch 13 (for merging lists)
-> **Problems:** 7 worked (1 ★) · 8 practice · 3 stretch · **Time:** about 8 hours
+> **Part II** · Prerequisites: Ch 2, Ch 4 §4–6, Ch 9, Ch 13 (for merging lists)
+> **Problems:** 7 worked (1 ★) · 8 practice · 3 stretch
 
 Many problems repeatedly ask the same question of a changing collection: *what is the smallest (or largest) right now?* Sorting answers it once, but the collection keeps changing: new tasks arrive, finished ones leave, the window slides. Re-sorting every time is O(n log n) per question. A **heap** answers "the smallest" in O(1) and absorbs each change in O(log n). An **ordered set** (`TreeMap`/`TreeSet`) does more, adding arbitrary deletion and nearest-value queries, for a larger constant.
 
@@ -136,7 +136,7 @@ Verify it against `PriorityQueue<Integer>` with 100 000 random push/pop/peek ope
 
 **Heap sort** falls out for free: heapify (O(n)), then pop n times (O(n log n)). Done in place with a max-heap, it sorts in O(n log n) worst case with O(1) extra space. That's merge sort's guarantee without its buffer, at the cost of stability and cache-friendliness.
 
-**Java's `PriorityQueue`** is exactly this structure, generic over a comparator (Ch 4 §20). Remember its limits:
+**Java's `PriorityQueue`** is exactly this structure, generic over a comparator (Ch 4 §4). Remember its limits:
 * `remove(x)` and `contains(x)` are O(n) scans;
 * iteration order isn't sorted;
 * it has no "decrease the priority of x" operation. Insert a new entry and ignore the stale one (lazy deletion, §4).
@@ -161,7 +161,7 @@ A `TreeMap` / `TreeSet` is a **balanced binary search tree**. Its elements are a
 | Insert, remove the min | O(log n) | O(log n) |
 | Remove an **arbitrary** element | O(n) | **O(log n)** |
 | Nearest value (`floor`, `ceiling`) | ✗ | O(log n) |
-| Duplicates | ✓ | Need counts (multiset), or a tie-breaking comparator (Ch 4 §22) |
+| Duplicates | ✓ | Need counts (multiset), or a tie-breaking comparator (Ch 4 §6) |
 | Constant factor | small | larger |
 
 **Rule of thumb:** use a heap when you only ever need the extreme value. Use an ordered set when you also delete arbitrary elements, need both ends, or ask for neighbours.
@@ -328,7 +328,7 @@ final class LazyHeap {
 
 **Why it's correct:** a deleted copy that's still buried can't affect `peek` or `poll`; only the top matters, and `prune` cleans the top before anyone reads it. **Why it's fast:** each value enters the heap once and leaves it once (either as a real `poll` or in `prune`), so the total work is O(log n) per operation, amortised. **Keep `size` yourself:** `heap.size()` still counts the buried, deleted copies. Dijkstra's "skip stale entries" (Ch 23) is the same idea without the map: a stale entry is recognised by comparing it with `dist[]`.
 
-With ordered sets, store **indices**, and compare them by value, breaking ties by index. Then equal values stay distinct elements (Ch 4 §22's comparator-equality trap).
+With ordered sets, store **indices**, and compare them by value, breaking ties by index. Then equal values stay distinct elements (Ch 4 §6's comparator-equality trap).
 
 ```java
 public double[] medianSlidingWindow(int[] nums, int k) {
@@ -395,7 +395,7 @@ public int leastInterval(char[] tasks, int n) {
 | Need the **k-th** element, not the top | A heap only exposes its root | Two heaps (median), an ordered set, or a Fenwick tree over values (Ch 34) |
 | Need nearest values (floor / ceiling) | A heap has no order beyond the root | `TreeMap` / `TreeSet` |
 | Static top-k | The heap costs O(n log k) | Quickselect O(n) (Ch 9), or buckets if the keys are small (Ch 9 §4) |
-| A priority changes after insertion | Corrupts the heap silently (Ch 4 §20) | Reinsert and skip stale entries |
+| A priority changes after insertion | Corrupts the heap silently (Ch 4 §4) | Reinsert and skip stale entries |
 
 ---
 

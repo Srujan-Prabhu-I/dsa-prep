@@ -1,7 +1,7 @@
 # Chapter 21 — Graph Modelling, BFS & DFS
 
-> **Part V · Week 19** · Prerequisites: Ch 5 (grids, direction arrays), Ch 6 (recursion), Ch 7 (hashing), Ch 12 (queues, stacks), Ch 19
-> **Problems:** 9 worked (1 ★) · 11 practice · 4 stretch · **Time:** about 10 hours
+> **Part V** · Prerequisites: Ch 5 (grids, direction arrays), Ch 6 (recursion), Ch 7 (hashing), Ch 12 (queues, stacks), Ch 19
+> **Problems:** 9 worked (1 ★) · 11 practice · 4 stretch
 
 A graph is the most general structure in this book: **things, and connections between them.** Cities and roads, people and friendships, grid cells and their neighbours, puzzle states and legal moves. The two algorithms in this chapter, breadth-first search and depth-first search, are short. In graph problems, though, the algorithm is rarely the hard part. **The hard part is seeing the graph**: deciding what a node is and what an edge is, when the problem talks about locks, words or obstacles. This chapter builds the algorithms from zero, then trains the modelling.
 
@@ -83,7 +83,7 @@ static boolean[][] adjacencyMatrix(int n, int[][] edges, boolean directed) {
 }
 ```
 
-(Weighted graphs store `int[] {neighbour, weight}` in the lists. Input is often 1-indexed, so subtract 1 on reading, as in Ch 4 §2.3.)
+(Weighted graphs store `int[] {neighbour, weight}` in the lists. Input is often 1-indexed, so subtract 1 on reading, as in Ch 3 §2.3.)
 
 ### 0.3 Breadth-first search: layer by layer
 
@@ -145,7 +145,7 @@ static void dfs(int u, List<List<Integer>> adj, boolean[] seen) {
 }
 ```
 
-**Recursion depth equals the path length**, which can be V. On a path-shaped graph of 10⁵ vertices, that overflows Java's stack (Ch 4 §16). Here is an **iterative** version with an explicit stack. It reaches the same set of vertices, although in a different order:
+**Recursion depth equals the path length**, which can be V. On a path-shaped graph of 10⁵ vertices, that overflows Java's stack (Ch 3 §16). Here is an **iterative** version with an explicit stack. It reaches the same set of vertices, although in a different order:
 
 ```java
 static boolean[] reachable(List<List<Integer>> adj, int source) {
@@ -251,7 +251,7 @@ public int numIslands(char[][] grid) {
 
 O(R · C). Sinking cells **modifies the input**. In an interview, ask whether that's allowed, or use a separate `boolean[][] seen`. A recursive DFS flood fill is shorter, but a 300 × 300 all-land grid makes it 9·10⁴ calls deep, which is a stack-overflow risk.
 
-**Reverse thinking (Ch 1, move 5)** is common with grids. "Which cells can reach the border / both oceans?" becomes "**flood from the border / each ocean**, and see what gets reached". Surrounded Regions and Pacific Atlantic (practice) both work this way.
+**Reverse thinking (Appendix C, move 5)** is common with grids. "Which cells can reach the border / both oceans?" becomes "**flood from the border / each ocean**, and see what gets reached". Surrounded Regions and Pacific Atlantic (practice) both work this way.
 
 ---
 
@@ -548,7 +548,7 @@ The number of states is R · C · (k + 1), and each has 4 edges. The early exit 
 | Marking visited when dequeued | Mark when enqueued |
 | Forgetting disconnected parts (bipartite, counting components) | Loop over every vertex as a possible start |
 | Recursive flood fill on a large grid | BFS or an explicit stack |
-| `int[]` states in a `HashSet` | Encode as `int`/`long` (Ch 4 §15), or use a `boolean[][][]` |
+| `int[]` states in a `HashSet` | Encode as `int`/`long` (Ch 3 §15), or use a `boolean[][][]` |
 | 1-indexed input used directly as indices | Subtract 1 when reading |
 | Undirected edges added in one direction only | Add both directions |
 | Level counting off by one | Count in whole layers, using `queue.size()` |

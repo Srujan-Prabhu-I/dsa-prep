@@ -1,7 +1,7 @@
 # Chapter 18 — Math for Coding Rounds
 
-> **Part III · Weeks 15–16** · Prerequisites: Ch 2 (proofs), Ch 3 (harmonic sums), Ch 4 §9–10 (overflow, `%`), Ch 10 (binary search), Ch 17 (bits)
-> **Problems:** 9 worked (1 ★) · 14 practice · 3 stretch · **Time:** about 10 hours
+> **Part III** · Prerequisites: Ch 2 (harmonic sums), Ch 3 §9–10 (overflow, `%`), Ch 10 (binary search), Ch 17 (bits)
+> **Problems:** 9 worked (1 ★) · 14 practice · 3 stretch
 
 Interview math is a small, well-defined toolkit, not a degree's worth of number theory: **primes, gcd, modular arithmetic, counting, and expectation**. Each tool is tested because it turns a hopeless enumeration into a formula or a fast loop. OAs, especially in Indian placement rounds, use them heavily: "return the count modulo 10⁹ + 7" appears constantly.
 
@@ -21,7 +21,7 @@ This chapter covers each tool with the one proof you need to trust it, and nothi
 
 ### Worked N1 · [Count Primes](https://leetcode.com/problems/count-primes/)
 
-Trial division for every number below 5·10⁶ costs about n√n ≈ 10¹⁰. **Reverse the work** (Ch 1, move 5): instead of asking "does anything divide i?", let each prime **cross out its multiples**. This is the *sieve of Eratosthenes*.
+Trial division for every number below 5·10⁶ costs about n√n ≈ 10¹⁰. **Reverse the work** (Appendix C, move 5): instead of asking "does anything divide i?", let each prime **cross out its multiples**. This is the *sieve of Eratosthenes*.
 
 * When the loop reaches `i` and it hasn't been crossed out, no smaller prime divides it, so **i is prime**.
 * Start crossing out at `i · i`: any smaller multiple `i · k` with k < i has a prime factor smaller than i, which already crossed it out.
@@ -40,7 +40,7 @@ public int countPrimes(int n) {
 }
 ```
 
-**Cost:** the crossing-out work is n/2 + n/3 + n/5 + …, summed over the primes, which is **O(n log log n)**, essentially linear. (Summing n/i over *all* i would give the harmonic n ln n of Ch 3. Restricting it to primes makes it smaller still.)
+**Cost:** the crossing-out work is n/2 + n/3 + n/5 + …, summed over the primes, which is **O(n log log n)**, essentially linear. (Summing n/i over *all* i would give the harmonic n ln n of Ch 2. Restricting it to primes makes it smaller still.)
 
 **Factorising many numbers: the smallest-prime-factor sieve.** Store, for each number, its **smallest prime factor**. Then factorising x is repeated division, O(log x), because each step at least halves x:
 
@@ -78,7 +78,7 @@ static long lcm(long a, long b) { return a / gcd(a, b) * b; }     // divide FIRS
 
 > Jugs of capacity x and y, and unlimited water. You may fill a jug, empty a jug, or pour one into the other until it's empty or full. Can you end up with exactly `target` litres in total?
 
-**Invariant (Ch 1, move 9):** let g = gcd(x, y). **Each jug's content is always a multiple of g.** Filling sets a jug to x or y, emptying sets it to 0, and pouring moves an amount equal to one jug's content or the other's free space, and each of those is a multiple of g. So **the total is always a multiple of g**. Conversely, by Bézout, every multiple of the gcd up to x + y can be reached. (Repeatedly filling one jug and pouring it into the other walks through all of them.) And the total can never exceed x + y.
+**Invariant (Appendix C, move 9):** let g = gcd(x, y). **Each jug's content is always a multiple of g.** Filling sets a jug to x or y, emptying sets it to 0, and pouring moves an amount equal to one jug's content or the other's free space, and each of those is a multiple of g. So **the total is always a multiple of g**. Conversely, by Bézout, every multiple of the gcd up to x + y can be reached. (Repeatedly filling one jug and pouring it into the other walks through all of them.) And the total can never exceed x + y.
 
 ```java
 public boolean canMeasureWater(int x, int y, int target) {
@@ -95,7 +95,7 @@ O(log) instead of a breadth-first search over every (amount in x, amount in y) s
 
 **Why "modulo 10⁹ + 7".** Counting answers grow astronomically, and the problem lets you return the remainder instead. 10⁹ + 7 is prime (which matters for division, below), and the product of two remainders is less than 1.0000001·10¹⁸, so it fits in `long`.
 
-**The rules** (Ch 4 §10), with every value kept in `[0, MOD)`:
+**The rules** (Ch 3 §10), with every value kept in `[0, MOD)`:
 * addition: `(a + b) % MOD`;
 * subtraction: `((a − b) % MOD + MOD) % MOD`;
 * multiplication: `(a * b) % MOD`, with `long a, b`;
@@ -346,7 +346,7 @@ for (int x : stream) {
 | Products of two numbers near 10¹⁸ | They overflow even `long` | `Math.multiplyHigh` or `BigInteger`, which interviews rarely need |
 | C(n, k) for n around 10¹⁸ with a small prime | You can't build factorial tables | Lucas' theorem (recognition only) |
 | A sieve up to 10⁹ | 1 GB of booleans | A segmented sieve (recognition only); or trial division for single numbers |
-| Floating-point probabilities compared with `==` | Precision (Ch 4 §11) | Tolerances, or exact fractions modulo p |
+| Floating-point probabilities compared with `==` | Precision (Ch 3 §11) | Tolerances, or exact fractions modulo p |
 | A game without a clean invariant | — | Minimax DP over states (Ch 30) |
 
 ---

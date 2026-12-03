@@ -1,10 +1,10 @@
 # Mixed Set V — after Chapter 25
 
-> **Week 22** · 25 problems, unlabeled, drawn from Ch 1–25 · **Time:** about 11 hours
+> 25 problems, unlabeled, drawn from Ch 1–25
 
 Same rules as before. For graph-flavoured problems, the first line you write must be **the model**: what the vertices are, what the edges are, and whether edges are weighted or directed. Then choose the algorithm (Ch 23 §9 for paths). Perform mode: Medium 25 minutes, Hard 45 minutes. The target is ≥ 70% solved and ≥ 70% chosen correctly.
 
-**Checkpoint (21 Mar):** this set at ≥ 70%, and contests at 3 of 4 most weeks.
+**Checkpoint:** this set at ≥ 70%, and 3 of 4 solved in most contests.
 
 ---
 

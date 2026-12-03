@@ -1,6 +1,6 @@
 # Mixed Set IV — after Chapter 20
 
-> **Week 18** · 22 problems, unlabeled, drawn from Ch 1–20 · **Time:** about 9 hours
+> 22 problems, unlabeled, drawn from Ch 1–20
 
 Same rules as before. Before coding, write the restatement and budget, the bottleneck, the **top two candidates with their structural reasons**, and the proof sentence. For tree problems, also write **what flows down and what flows up** (Ch 19 §1). Perform mode: Medium 25 minutes, Hard 45 minutes. The target is ≥ 70% solved and ≥ 70% chosen correctly.
 

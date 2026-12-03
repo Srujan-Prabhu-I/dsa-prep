@@ -1,7 +1,7 @@
 # Chapter 23 — Shortest Paths
 
-> **Part V · Weeks 20–21** · Prerequisites: Ch 15 (heaps, lazy deletion), Ch 21 (BFS and its layer proof), Ch 22 (DP in topological order), Ch 4 §2 (fast I/O for CSES)
-> **Problems:** 7 worked (1 ★) · 8 practice · 3 stretch · **Time:** about 10 hours
+> **Part V** · Prerequisites: Ch 15 (heaps, lazy deletion), Ch 21 (BFS and its layer proof), Ch 22 (DP in topological order), Ch 3 §2 (fast I/O for CSES)
+> **Problems:** 7 worked (1 ★) · 8 practice · 3 stretch
 
 BFS finds shortest paths when every edge costs 1 (Ch 21 §0.3). Real problems have **costs**: travel times, prices, risks. This chapter derives the shortest-path algorithms from that one starting point. **Dijkstra** is BFS with a heap, **0-1 BFS** is BFS with a deque, and **Bellman–Ford** and **Floyd–Warshall** are DP. You'll learn exactly which condition each one needs, and the counterexample showing what goes wrong without it. Choosing the right algorithm from the problem's constraints is half the score in these questions.
 
@@ -191,7 +191,7 @@ import java.util.*;
 
 public class Main {
     public static void main(String[] args) throws IOException {
-        FastReader in = new FastReader(System.in);                   // Ch 4 §2.2
+        FastReader in = new FastReader(System.in);                   // Ch 3 §2.2
         int n = in.nextInt(), m = in.nextInt();
         List<List<int[]>> adj = new ArrayList<>();
         for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
@@ -224,7 +224,7 @@ public class Main {
         }
     }
 
-    // static final class FastReader { ... }   (Ch 4 §2.2)
+    // static final class FastReader { ... }   (Ch 3 §2.2)
 }
 ```
 
