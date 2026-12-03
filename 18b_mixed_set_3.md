@@ -1,6 +1,6 @@
 # Mixed Set III — after Chapter 18
 
-> **Week 16** · 25 problems, unlabeled, drawn from Ch 1–18 · **Time:** about 10 hours
+> 25 problems, unlabeled, drawn from Ch 1–18
 
 Same rules as Mixed Set II. Before coding each problem, write the restatement and budget, the brute-force bottleneck, your **top two candidate techniques with their structural reasons**, and the proof sentence. Perform mode: Medium 25 minutes, Hard 45 minutes. Score **solved** and **chose correctly**; the target is ≥ 70% on both.
 

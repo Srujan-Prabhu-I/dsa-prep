@@ -1,7 +1,7 @@
 # Chapter 31 — DP V: Trees, DAGs & Rerooting
 
-> **Part VI · Week 27** · Prerequisites: Ch 19 (information flow, "return one, record another"), Ch 21 (adjacency lists, BFS), Ch 22 (DP on DAGs), Ch 27
-> **Problems:** 4 worked (1 ★) · 7 practice · 2 stretch · **Time:** about 8 hours
+> **Part VI** · Prerequisites: Ch 19 (information flow, "return one, record another"), Ch 21 (adjacency lists, BFS), Ch 22 (DP on DAGs), Ch 27
+> **Problems:** 4 worked (1 ★) · 7 practice · 2 stretch
 
 Trees are the friendliest structure for DP. A subtree is a self-contained subproblem, and the children of a node are its "smaller instances". **Tree DP** = Ch 19's information flow + Ch 27's state: each node computes a small vector of values (one per state) from its children's vectors, in postorder. This chapter covers the three shapes interviews use (include/exclude, multi-state covering, and diameter-style combining), then **rerooting**, which computes the answer *for every node as the root* in O(n) instead of O(n²).
 
@@ -11,7 +11,7 @@ DP on general DAGs is Ch 22 §4. Everything there applies here too, because a ro
 
 ## 0. From zero: tree DP on general trees, without deep recursion
 
-Binary trees come as `TreeNode` objects, and recursion is natural (Ch 19). **General trees usually come as an edge list or a parent array**, with n up to 10⁵. Recursing on a path-shaped tree of that size overflows Java's stack (Ch 4 §16). The standard fix:
+Binary trees come as `TreeNode` objects, and recursion is natural (Ch 19). **General trees usually come as an edge list or a parent array**, with n up to 10⁵. Recursing on a path-shaped tree of that size overflows Java's stack (Ch 3 §16). The standard fix:
 
 1. **Root the tree** (usually at vertex 0) with a BFS, recording each vertex's `parent` and the **BFS order**.
 2. In BFS order, every vertex comes **after its parent**. So iterating the order **backwards** processes every child before its parent, which is all a postorder DP needs. Iterating it **forwards** processes parents first, which top-down passes need (§5).

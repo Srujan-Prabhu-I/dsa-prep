@@ -1,18 +1,18 @@
 # Chapter 26 — Greedy: Prove It or Kill It
 
-> **Part VI · Week 23** · Prerequisites: Ch 2 (all of it), Ch 9, Ch 14 (sort by end), Ch 15 (heaps)
-> **Problems:** 5 worked (1 ★) + an 8-exhibit counterexample museum · 8 practice · 3 stretch · **Time:** about 8 hours
+> **Part VI** · Prerequisites: Appendix D (all of it), Ch 9, Ch 14 (sort by end), Ch 15 (heaps)
+> **Problems:** 5 worked (1 ★) + an 8-exhibit counterexample museum · 8 practice · 3 stretch
 
 A greedy algorithm builds an answer by repeatedly making the choice that looks best **right now**, and never reconsiders it. When it's right, it's usually the shortest and fastest solution available. When it's wrong, it's still plausible, passes the examples, and fails hidden tests. That's why greedy is the most dangerous technique in interviews.
 
-You already have the tools for both outcomes: exchange arguments, stays-ahead and counterexample hunting (Ch 2). This chapter turns them into a **protocol**, adds the one idea that rescues many greedy rules that almost work (**regret**: undoing an earlier choice with a heap), and ends with a museum of greedy rules that look right and aren't.
+You already have the tools for both outcomes: exchange arguments, stays-ahead and counterexample hunting (Appendix D). This chapter turns them into a **protocol**, adds the one idea that rescues many greedy rules that almost work (**regret**: undoing an earlier choice with a heap), and ends with a museum of greedy rules that look right and aren't.
 
 ---
 
 ## 0. The greedy protocol
 
 1. **State the rule precisely.** "Sort by ___, then take each item if ___." A vague rule can't be proved or broken.
-2. **Attack it for two minutes** with Ch 2 §8's checklist: tiny cases, ties, one huge item, and above all **an input where the rule's first choice is wrong**.
+2. **Attack it for two minutes** with Appendix D §8's checklist: tiny cases, ties, one huge item, and above all **an input where the rule's first choice is wrong**.
 3. **Prove it**, usually in one of two ways:
    * **Exchange:** any optimal solution can be changed, step by step, into the greedy one without getting worse.
    * **Stays ahead:** after every step, greedy's progress is at least as good as any other solution's.
@@ -131,7 +131,7 @@ public int minRefuelStops(int target, int startFuel, int[][] stations) {
 
 > The garden is the segment `[0, n]`. Tap i, at position i, waters `[i − ranges[i], i + ranges[i]]`. Return the fewest taps that water the whole garden, or −1.
 
-**Reduce it to Jump Game II** (Ch 2 §6). For each left position l, record the **furthest right end** of any tap whose interval starts at l. Then scan from left to right, keeping the furthest point reachable from everything seen so far. When the scan reaches the end of the current coverage, you **must** open another tap, so open the one that reaches furthest.
+**Reduce it to Jump Game II** (Appendix D §6). For each left position l, record the **furthest right end** of any tap whose interval starts at l. Then scan from left to right, keeping the furthest point reachable from everything seen so far. When the scan reaches the end of the current coverage, you **must** open another tap, so open the one that reaches furthest.
 
 ```java
 public int minTaps(int n, int[] ranges) {
@@ -192,11 +192,11 @@ For each exhibit, cover the right-hand columns, try to break the rule yourself, 
 | 1 | Coin change: always take the largest coin that fits | Coins {1, 3, 4}, amount 6: greedy 4+1+1 (3 coins); optimal 3+3 (2) | DP over amounts (Ch 28) |
 | 2 | 0/1 knapsack: take items by value/weight ratio | Capacity 10; items (w 6, v 7), (5, 5), (5, 5): greedy gets 7; optimal 10 | 0/1 knapsack DP (Ch 28) |
 | 3 | Weighted intervals: choose by earliest end | `[1,3]` weight 1, `[2,10]` weight 100: greedy 1; optimal 100 | DP + binary search (Ch 33) |
-| 4 | Jump Game II: always jump as far as possible | `[2, 3, 1, 1, 4]`: 3 jumps; optimal 2 | Stays-ahead levels (Ch 2 §6) |
+| 4 | Jump Game II: always jump as far as possible | `[2, 3, 1, 1, 4]`: 3 jumps; optimal 2 | Stays-ahead levels (Appendix D §6) |
 | 5 | Longest path in a DAG: always follow the heaviest edge | A→B 10, B→D 1, A→C 1, C→D 100: greedy 11; optimal 101 | Topological DP (Ch 22) |
 | 6 | Deadlines: earliest deadline first, never dropping a course | `[(5,5), (1,6), (1,6), (1,6)]`: greedy 2; optimal 3 | The regret heap (G1) |
 | 7 | Merging sticks (cost = the sum of the pair): merge the two largest | `[1, 2, 3]`: largest-first costs 5 + 6 = 11; smallest-first costs 3 + 6 = 9 | Always merge the two **smallest** (a heap; Huffman's argument) |
-| 8 | Gas station: start where there's the most gas | gas `[1,2,3,4,5]`, cost `[3,4,5,1,2]`: starting at index 4 fails; index 3 works | Start right after the prefix minimum (Ch 1 practice) |
+| 8 | Gas station: start where there's the most gas | gas `[1,2,3,4,5]`, cost `[3,4,5,1,2]`: starting at index 4 fails; index 3 works | Start right after the prefix minimum (Appendix C practice) |
 
 **What the failures share:** in exhibits 1, 2, 3 and 5, an early choice **uses up something** (capacity, time, the remaining amount) that a later choice needed, and the local rule can't see that. When you find such an interaction, stop looking for a better greedy rule and start defining DP states.
 
@@ -221,7 +221,7 @@ For each exhibit, cover the right-hand columns, try to break the rule yourself, 
 
 | Trap | Fix |
 | :--- | :--- |
-| A greedy rule you never tried to break | Two minutes of the Ch 2 §8 checklist, plus a stress test |
+| A greedy rule you never tried to break | Two minutes of the Appendix D §8 checklist, plus a stress test |
 | Sorting by the wrong key (start versus end, ratio versus difference) | Prove the key with an exchange argument before coding |
 | A regret heap with the wrong orientation | "I'll want to undo the *worst* past choice, so the worst must be on top" |
 | Forgetting that the new item might itself be the one to drop | Push it first, then pop (G1) |

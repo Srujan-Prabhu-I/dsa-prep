@@ -1,9 +1,9 @@
 # Chapter 7 — Hashing: Remembering the Past
 
-> **Part II · Week 5** · Prerequisites: Ch 1–6
-> **Problems:** 6 worked (1 ★) · 7 practice · 2 stretch · **Time:** about 7 hours
+> **Part II** · Prerequisites: Ch 1–6
+> **Problems:** 6 worked (1 ★) · 7 practice · 2 stretch
 
-Ch 1 showed the most common bottleneck of all: **re-scanning**. For each element, you scan everything before it looking for a match. A hash table removes that scan. It remembers what you've seen and answers "have I seen *this*?", "how many times?" or "where?" in constant expected time. That one ability turns a large share of O(n²) brute forces into O(n) solutions.
+The most common bottleneck of all is **re-scanning**. For each element, you scan everything before it looking for a match. A hash table removes that scan. It remembers what you've seen and answers "have I seen *this*?", "how many times?" or "where?" in constant expected time. That one ability turns a large share of O(n²) brute forces into O(n) solutions.
 
 This chapter first builds a hash table from scratch, so you know exactly what "O(1) expected" means and when it fails. Then it covers the five ways problems use one.
 
@@ -15,7 +15,7 @@ This chapter first builds a hash table from scratch, so you know exactly what "O
 
 **The interface first.** A **map** (also called a dictionary) stores **key → value** pairs with unique keys and supports three operations: `put(key, value)` (insert, or overwrite an existing key), `get(key)` (the value, or "absent"), and `remove(key)`. A **set** is a map with no values: `add`, `contains`, `remove`. Neither promises any order. That's a *contract*. A hash table is one way to implement it; a balanced search tree (`TreeMap`, Ch 15) is another, with different costs and an ordering guarantee.
 
-Suppose the keys are small integers, say 0 to 10⁶. Then an array does everything: `seen[x] = true`, `count[x]++`. Each operation is O(1), because the key *is* the index. This is **direct addressing**, and you've already used it as `int[26]` letter counts (Ch 4 §6). Whenever the key range allows, it's the fastest option.
+Suppose the keys are small integers, say 0 to 10⁶. Then an array does everything: `seen[x] = true`, `count[x]++`. Each operation is O(1), because the key *is* the index. This is **direct addressing**, and you've already used it as `int[26]` letter counts (Ch 3 §6). Whenever the key range allows, it's the fastest option.
 
 But keys are often too spread out (any `int` up to 10⁹), or aren't numbers at all (strings, pairs). An array indexed by key would be far too large.
 
@@ -57,7 +57,7 @@ m = 5:   bucket 2 │ 12 → 7 → 17          m = 10:  bucket 2 │ 12
 
 ### 0.3 What Java needs from your keys
 
-Java computes `key.hashCode()` to choose the bucket and `key.equals(other)` to find the match inside it. That only works if **equal keys always produce equal hash codes**, and `Integer`, `String` and records all guarantee it. That's why Ch 4 §15 warned:
+Java computes `key.hashCode()` to choose the bucket and `key.equals(other)` to find the match inside it. That only works if **equal keys always produce equal hash codes**, and `Integer`, `String` and records all guarantee it. That's why Ch 3 §15 warned:
 * a class that overrides `equals` but not `hashCode` puts equal keys in different buckets, so lookups silently fail;
 * arrays (`int[]`) use identity, so two arrays with equal contents are different keys;
 * changing a key *after* inserting it strands it in the wrong bucket.
@@ -67,7 +67,7 @@ Java computes `key.hashCode()` to choose the bucket and `key.equals(other)` to f
 | Belief | Reality |
 | :--- | :--- |
 | "Hash operations are O(1), period" | O(1) **expected**, given a good hash and a bounded load factor; many collisions degrade them |
-| "A HashMap keeps insertion order" | No order at all. `LinkedHashMap` keeps insertion order; `TreeMap` keeps sorted order (Ch 4 §23, Ch 15) |
+| "A HashMap keeps insertion order" | No order at all. `LinkedHashMap` keeps insertion order; `TreeMap` keeps sorted order (Ch 4 §7, Ch 15) |
 | "Iterating over a HashMap is O(size)" | O(size + number of buckets); fine in practice, but a map that held many keys and then shrank still pays for its buckets |
 | "An `int[26]` count array is a different technique" | It's a hash table whose hash is `c − 'a'`, with no collisions: direct addressing |
 | "Two `int[]` with the same contents are the same key" | Arrays compare by identity; use a `String`, a `List<Integer>` or a record as the key |
@@ -134,7 +134,7 @@ class MyHashMap {
 ```
 
 Three design points, each a reason the operations stay O(1):
-* **`Math.floorMod`**, not `%`, because a negative key's `%` is negative (Ch 4 §10), which isn't a valid index.
+* **`Math.floorMod`**, not `%`, because a negative key's `%` is negative (Ch 3 §10), which isn't a valid index.
 * **Odd bucket counts.** With m = 16, the keys 16, 32, 48, … all have remainder 0 and share one bucket. An odd m spreads them out. (Java's `HashMap` uses powers of two and mixes the hash code's bits instead; the goal is the same.)
 * **Swap-with-last removal.** Order inside a bucket doesn't matter, so deletion needs no shifting. You'll use the same trick in Ch 16 for a set with random access.
 
@@ -148,7 +148,7 @@ Verify it like `IntList`: 100 000 random operations against `java.util.HashMap`,
 
 > Given `nums` and `target`, return indices `i ≠ j` with `nums[i] + nums[j] = target`. Exactly one answer exists. (`n ≤ 10⁴`, values and target in `[−10⁹, 10⁹]`.)
 
-**Brute force:** every pair, O(n²). **Bottleneck:** for each `j`, we re-scan the earlier elements looking for **one specific value**, `target − nums[j]`. Ch 1, question 3: *what must I remember about the past?* Just the values seen so far, each with an index, in a structure that answers "is this value present?" instantly.
+**Brute force:** every pair, O(n²). **Bottleneck:** for each `j`, we re-scan the earlier elements looking for **one specific value**, `target − nums[j]`. Ask: *what must I remember about the past?* Just the values seen so far, each with an index, in a structure that answers "is this value present?" instantly.
 
 ```java
 public int[] twoSum(int[] nums, int target) {
@@ -162,7 +162,7 @@ public int[] twoSum(int[] nums, int target) {
 }
 ```
 
-* **Query before insert,** exactly as in Ch 1 Derivation A. If you insert first, `nums[i]` can pair with itself (target 6, value 3).
+* **Query before insert.** If you insert first, `nums[i]` can pair with itself (target 6, value 3).
 * **Duplicates work:** for `[3, 3]`, target 6, the first 3 is stored, and the second finds it.
 * **Overflow check:** `target − nums[i]` lies in `[−2·10⁹, 2·10⁹]`, which fits in `int` (limit ±2.147·10⁹), barely. If the bounds were larger, use `long`.
 
@@ -224,7 +224,7 @@ Other canonical keys you'll meet:
 
 > **Attempt first (25 minutes).** Given an unsorted array, return the length of the longest run of consecutive integers that all appear in it, **in O(n) time**. `[100, 4, 200, 1, 3, 2]` → 4 (the run 1, 2, 3, 4).
 
-**Sorting** solves it in O(n log n): sort, then scan for runs. The O(n) requirement rules that out, so ask the Ch 1 questions. *Is the order of the input important?* No. *What do we need to know?* Only **which values are present**, so put them in a `HashSet`.
+**Sorting** solves it in O(n log n): sort, then scan for runs. The O(n) requirement rules that out, so ask two questions. *Is the order of the input important?* No. *What do we need to know?* Only **which values are present**, so put them in a `HashSet`.
 
 Now, from each value `x`, walk upwards (`x + 1`, `x + 2`, …) while values are present. Done naively, that's O(n²): for the run 1…n, you'd walk from 1, then again from 2, then from 3, ….
 
@@ -245,7 +245,7 @@ public int longestConsecutive(int[] nums) {
 }
 ```
 
-**Why O(n):** each value is the starting point for at most one walk, and each value is stepped over by at most one walk (the one for its own run). That's the amortisation argument from Ch 3 §3.
+**Why O(n):** each value is the starting point for at most one walk, and each value is stepped over by at most one walk (the one for its own run). That's the amortisation argument from Ch 2 §3.
 
 > **Trap: iterating over `nums` instead of `present`.** With input `[1, 1, 1, …, 1, 2, 3, …, k]`, every one of the duplicate 1s is "the start of a run" and walks the whole run again, which is O(n²). Iterating over the set removes the duplicates first.
 
@@ -319,9 +319,9 @@ O(total number of bricks). **The pattern: invent the key that the question is re
 
 | Situation | Why a hash table fails | Use instead |
 | :--- | :--- | :--- |
-| You need **order**: nearest key, k-th smallest, everything in a range | Hashing scatters keys deliberately, so it knows nothing about order | Sorting + binary search (Ch 9–10), `TreeMap` (Ch 4 §22, Ch 15) |
+| You need **order**: nearest key, k-th smallest, everything in a range | Hashing scatters keys deliberately, so it knows nothing about order | Sorting + binary search (Ch 9–10), `TreeMap` (Ch 4 §6, Ch 15) |
 | Keys are small integers | A map works, but costs 10–50× more than an array | Direct addressing: `int[]`, `boolean[]` |
-| Memory is tight with 10⁷ keys | ~40–50 bytes per entry (Ch 3 §7) | Arrays, or sort the data and scan it |
+| Memory is tight with 10⁷ keys | ~40–50 bytes per entry (Ch 2 §7) | Arrays, or sort the data and scan it |
 | Keys are `double` | 0.1 + 0.2 ≠ 0.3, so "equal" keys hash differently | Canonical integer forms (reduced fractions, scaled integers) |
 | Adversarial input | Crafted keys can share buckets | Accept O(log n) per operation via Java's tree buckets; on hackable judges, randomise the hash |
 
@@ -333,7 +333,7 @@ O(total number of bricks). **The pattern: invent the key that the question is re
 | :--- | :--- |
 | Two Sum, but count *all* pairs | Store counts instead of indices, adding `count[target − x]` before inserting x |
 | Two Sum on a sorted array, O(1) space | Two pointers from both ends (Ch 11) |
-| Subarray with sum k | Hash the *prefix sums* (Ch 8; Ch 1 Derivation A) |
+| Subarray with sum k | Hash the *prefix sums* (Ch 8) |
 | Longest Consecutive with a stream of insertions | Union-find over neighbouring values (Ch 24), or a `TreeMap` of intervals (Ch 14) |
 | Group strings by a more complex equivalence | Design the canonical key; check both directions |
 
@@ -358,12 +358,12 @@ O(total number of bricks). **The pattern: invent the key that the question is re
 
 | Trap | Fix |
 | :--- | :--- |
-| Inserting before querying, so an element pairs with itself | Query, then insert (Two Sum, Ch 1 A) |
+| Inserting before querying, so an element pairs with itself | Query, then insert (Two Sum) |
 | A canonical key that merges different groups | Separators between counts; check both directions |
 | Iterating over the input instead of the set (Longest Consecutive) | Iterate over the set |
 | `map.get(k)` unboxed into `int` when the key is absent | `getOrDefault`, or check for `null` |
-| `map.get(a) == map.get(b)` with counts above 127 | `.equals` or `intValue()` (Ch 4 §13) |
-| Using `int[]` as a key | `String`, `List<Integer>`, a record, or a packed `long` (Ch 4 §15) |
+| `map.get(a) == map.get(b)` with counts above 127 | `.equals` or `intValue()` (Ch 3 §13) |
+| Using `int[]` as a key | `String`, `List<Integer>`, a record, or a packed `long` (Ch 3 §15) |
 | A `Map<Character, Integer>` for lowercase letters | `int[26]` |
 
 ---

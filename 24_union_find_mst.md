@@ -1,7 +1,7 @@
 # Chapter 24 — Union-Find & Minimum Spanning Trees
 
-> **Part V · Week 21** · Prerequisites: Ch 2 (exchange arguments), Ch 3 §3 (amortisation), Ch 9 (sorting), Ch 21
-> **Problems:** 4 worked (1 ★) · 8 practice · 4 stretch · **Time:** about 7 hours
+> **Part V** · Prerequisites: Ch 2 §3 (amortisation), Ch 9 (sorting), Ch 21
+> **Problems:** 4 worked (1 ★) · 8 practice · 4 stretch
 
 Some graph questions only ever **add** connections and then ask "are these two in the same group?". Running BFS for every question costs O(V + E) each time. **Union-find** (also called a *disjoint set union*, or DSU) answers each one in **almost O(1)**. It's among the simplest data structures in the book and among the most useful: dynamic connectivity, grouping by an equivalence, cycle detection, and the heart of **Kruskal's minimum spanning tree** algorithm.
 
@@ -186,7 +186,7 @@ A **spanning tree** of a connected, undirected, weighted graph is a subset of it
 
 > **Cut property.** Split the vertices into any two non-empty groups S and V − S. **The lightest edge crossing between them belongs to some MST.**
 >
-> *Proof (exchange, Ch 2 §5).* Let e be that lightest crossing edge, and take an MST T without e. Adding e to T creates a cycle. That cycle crosses from S to V − S along e, so it must cross back along some other edge e′, and e′ weighs at least as much as e (e was the lightest crossing edge). Removing e′ breaks the cycle and leaves a spanning tree whose weight is no greater. So some MST contains e. ∎
+> *Proof (exchange, Appendix D §5).* Let e be that lightest crossing edge, and take an MST T without e. Adding e to T creates a cycle. That cycle crosses from S to V − S along e, so it must cross back along some other edge e′, and e′ weighs at least as much as e (e was the lightest crossing edge). Removing e′ breaks the cycle and leaves a spanning tree whose weight is no greater. So some MST contains e. ∎
 
 Both classic algorithms just keep applying the cut property.
 

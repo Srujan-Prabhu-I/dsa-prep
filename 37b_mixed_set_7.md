@@ -1,12 +1,12 @@
 # Mixed Set VII — after Chapter 37
 
-> **Week 33** · 22 problems, unlabeled, Hard-heavy, drawn from Ch 1–37 · **Time:** about 14 hours
+> 22 problems, unlabeled, Hard-heavy, drawn from Ch 1–37
 
-The last Mixed Set, and the closest to a hard OA or a FAANG final round. Same rules as before, with one addition: **before writing any code, write one line naming the bottleneck of the brute force** (Ch 1). Most of these problems are a known technique plus one twist, and the twist is almost always found by asking what the brute force does repeatedly.
+The last Mixed Set, and the closest to a hard OA or a FAANG final round. Same rules as before, with one addition: **before writing any code, write one line naming the bottleneck of the brute force** (Appendix C). Most of these problems are a known technique plus one twist, and the twist is almost always found by asking what the brute force does repeatedly.
 
 Perform mode: Medium 25 minutes, Hard 45 minutes. **The target is ≥ 60% solved and ≥ 75% chosen correctly.** The bar for "chosen correctly" is higher than for "solved" on purpose: on unseen Hards, choosing the right approach is the skill that transfers to interviews, and it's graded even when the code runs out of time.
 
-**Next:** Ch 39 and the mock OAs (Week 34). The exit on 20 Jun is measured against the benchmarks in curriculum §1, on problems you have never seen; this set is the last full rehearsal before them.
+**Next:** Ch 39 and the mock OAs. The final exit is measured against the benchmarks in curriculum §1, on problems you have never seen; this set is the last full rehearsal before them.
 
 ---
 

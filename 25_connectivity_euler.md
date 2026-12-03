@@ -1,7 +1,7 @@
 # Chapter 25 — Connectivity & Euler Paths
 
-> **Part V · Week 22** · **S-tier**: hard OAs and harder onsite rounds · Prerequisites: Ch 4 §16 (deep recursion in OAs), Ch 15 (heaps), Ch 21 (DFS), Ch 22 (topological DP)
-> **Problems:** 6 worked (1 ★) · 5 practice · 2 stretch · **Time:** about 8 hours
+> **Part V** · **S-tier**: hard OAs and harder onsite rounds · Prerequisites: Ch 3 §16 (deep recursion in OAs), Ch 15 (heaps), Ch 21 (DFS), Ch 22 (topological DP)
+> **Problems:** 6 worked (1 ★) · 5 practice · 2 stretch
 
 Ch 21 asked whether two vertices are connected. This chapter asks how **robustly** they're connected, and how to exploit structure that plain BFS ignores:
 * **Bridges and articulation points:** the single edges and single vertices whose failure disconnects a network. This is the "single point of failure" question in its exact form.
@@ -103,7 +103,7 @@ private void dfs(int u, int parentEdge) {
 
 That's **O(V + E)**. Skip the parent **edge** by id, not the parent **vertex**: if there are two parallel edges between u and its parent, the second one is a genuine back edge, and neither edge is a bridge.
 
-**Recursion depth** can reach V, which is 10⁵ here. LeetCode's environment usually copes. In an OA, run the solver in a thread with a big stack (Ch 4 §16), or rewrite the DFS with an explicit stack of (vertex, next-edge index).
+**Recursion depth** can reach V, which is 10⁵ here. LeetCode's environment usually copes. In an OA, run the solver in a thread with a big stack (Ch 3 §16), or rewrite the DFS with an explicit stack of (vertex, next-edge index).
 
 ---
 
@@ -169,7 +169,7 @@ public class Main {
     static int[] comp;
 
     public static void main(String[] args) throws Exception {
-        Thread t = new Thread(null, () -> {                          // deep recursion: big stack (Ch 4 §16)
+        Thread t = new Thread(null, () -> {                          // deep recursion: big stack (Ch 3 §16)
             try { run(); } catch (IOException e) { throw new UncheckedIOException(e); }
         }, "solver", 1 << 27);
         t.start();
@@ -177,7 +177,7 @@ public class Main {
     }
 
     static void run() throws IOException {
-        FastReader in = new FastReader(System.in);                   // Ch 4 §2.2
+        FastReader in = new FastReader(System.in);                   // Ch 3 §2.2
         int n = in.nextInt(), m = in.nextInt();
         g = new ArrayList<>();
         rg = new ArrayList<>();
@@ -212,7 +212,7 @@ public class Main {
         for (int v : rg.get(u)) if (comp[v] == -1) assign(v, c);
     }
 
-    // static final class FastReader { ... }   (Ch 4 §2.2)
+    // static final class FastReader { ... }   (Ch 3 §2.2)
 }
 ```
 

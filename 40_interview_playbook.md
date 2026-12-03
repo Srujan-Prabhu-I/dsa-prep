@@ -1,7 +1,7 @@
 # Chapter 40 — The Live Interview Playbook
 
-> **Read §1–9 in Week 8, before your first mock; use §10–11 for every mock; reread everything in Weeks 34–35** · Prerequisites: Ch 1 (the protocol), Ch 2 (proofs and counterexamples); Ch 38 for the final mocks
-> **Drill:** 8 recorded mock interviews, graded on the §10 rubric · **Time:** about 10 hours
+> **Read §1–9 before your first mock; use §10–11 for every mock; reread everything before real interviews** · Prerequisites: Appendix C (the protocol), Appendix D (proofs and counterexamples); Ch 38 for the final mocks
+> **Drill:** 8 recorded mock interviews, graded on the §10 rubric
 
 A live coding interview tests the same skills as an OA, plus one more: **making your reasoning visible**. The interviewer is not only checking whether your code works. They are collecting evidence about how you understand a problem, how you get from a brute force to something better, whether you can justify it, and whether you write and test code like an engineer. Silent, perfect code gives them less evidence than a clearly reasoned solution with one bug you find yourself.
 
@@ -65,7 +65,7 @@ Then **work one example by hand, out loud**, and confirm the answer. Choose a sm
 
 **Narrate decisions, not keystrokes.** "I'll loop over i" is noise. "I need, for each element, the nearest smaller one to its left; a monotonic stack gives that in O(n) total" is evidence.
 
-A script that follows Ch 1's protocol:
+A script that follows Appendix C's protocol:
 1. **"The brute force is…"** One sentence, plus its complexity. "Try every pair, O(n²), which at n = 10⁵ is 10¹⁰: too slow."
 2. **"The waste is…"** Name the bottleneck. "For each right end, I rescan all left ends looking for a matching prefix sum."
 3. **"So I want…"** The query the bottleneck needs answered fast. "A way to ask: have I seen prefix sum P − k before, and how many times? A hash map of counts does it in O(1)."
@@ -83,7 +83,7 @@ A script that follows Ch 1's protocol:
 * **Structure first.** Write the method signature and the main loop, then fill in the helpers. Name the helpers by what they compute (`firstGreater`, `isFeasible`).
 * **Names that carry meaning:** `left`, `windowSum`, `best`, `prefixCount`. Not `a`, `t`, `tmp2`.
 * **Edge cases** you listed in §3: handle them at the top, or explain why the general code already handles them.
-* **Idiomatic Java:** `ArrayDeque` for stacks and queues, `Map.getOrDefault` and `merge`, `Integer.compare` in comparators (Ch 4). Interviewers notice `Stack` and `a - b` comparators.
+* **Idiomatic Java:** `ArrayDeque` for stacks and queues, `Map.getOrDefault` and `merge`, `Integer.compare` in comparators (Ch 3–4). Interviewers notice `Stack` and `a - b` comparators.
 * **Keep talking, briefly.** Say what each block is for as you start it: "Now the shrinking step: while the window is invalid, move left."
 * **Don't optimise prematurely.** Clean O(n log n) beats a tangled O(n) unless O(n) was asked for.
 * **If you realise mid-code that the approach is wrong,** stop and say so. Explain the counterexample, and go back to the approach phase. Discovering it yourself is good evidence; hiding it isn't.
@@ -121,7 +121,7 @@ A hint is the interviewer helping you produce evidence. Using it well is a skill
 
 Silence is the worst outcome: it gives no evidence at all. When stuck:
 1. **Say where you are.** "I have the O(n²) solution. I'm trying to avoid rescanning the left part, but I don't see what to store yet."
-2. **Use the unstuck moves aloud** (Ch 1 §7, Ch 38 §6): small cases, fix something, reverse the problem, change the representation.
+2. **Use the unstuck moves aloud** (Appendix C §7, Ch 38 §6): small cases, fix something, reverse the problem, change the representation.
 3. **Offer the fallback.** "I could code the O(n²) version now and optimise after. Would that be useful?"
 4. **Ask a targeted question,** not "can I have a hint?" but "is the key to process the elements in some particular order?"
 
@@ -167,7 +167,7 @@ Score each recorded mock 1–4 on each dimension, from the recording, not from m
 
 ## 11. The eight recorded mocks
 
-**Format.** 45 minutes each, one or two per week in Phase 6 (and every two weeks before that, per the curriculum). Record your screen and voice. Use a plain editor (curriculum §4.1, Interview mode).
+**Format.** 45 minutes each. Record your screen and voice. Use a plain editor (curriculum §4.1, Interview mode).
 
 **Choosing problems.** A partner picks them, or you take them from your **unseen contest backlog** (problems from contests you haven't done, so you don't recognise them). Aim for one Easy-Medium warm-up and three Mediums across the first four mocks, and Medium-Hard with follow-ups in the last four.
 

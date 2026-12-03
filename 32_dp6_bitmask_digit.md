@@ -1,7 +1,7 @@
 # Chapter 32 — DP VI: Bitmask & Digit DP
 
-> **Part VI · Week 28** · **S-tier** · Prerequisites: Ch 6 (backtracking over subsets), Ch 17 (masks as sets), Ch 18 (counting), Ch 27
-> **Problems:** 5 worked (1 ★) + 1 revisit · 8 practice · 3 stretch · **Time:** about 9 hours
+> **Part VI** · **S-tier** · Prerequisites: Ch 6 (backtracking over subsets), Ch 17 (masks as sets), Ch 18 (counting), Ch 27
+> **Problems:** 5 worked (1 ★) + 1 revisit · 8 practice · 3 stretch
 
 Two DP families whose states look unusual at first, but follow the same method as every other DP:
 * **Bitmask DP:** when n ≤ ~20 and the brute force tries every **ordering** or **assignment** (n!), the future often depends only on **which** items have been used, not on the order they were used in. So the state is a **set**, stored as a mask: 2ⁿ states instead of n!. At n = 15 that's 3·10⁴ instead of 1.3·10¹².

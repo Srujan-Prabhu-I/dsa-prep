@@ -1,7 +1,7 @@
 # Chapter 19 — Binary Trees: Information Flow
 
-> **Part IV · Week 17** · Prerequisites: Ch 6 (recursion contracts), Ch 8 (prefix + hash map), Ch 12 (stacks, queues)
-> **Problems:** 10 worked (1 ★) · 11 practice · 2 stretch · **Time:** about 9 hours
+> **Part IV** · Prerequisites: Ch 6 (recursion contracts), Ch 8 (prefix + hash map), Ch 12 (stacks, queues)
+> **Problems:** 10 worked (1 ★) · 11 practice · 2 stretch
 
 Trees are the most heavily tested structure in interviews after arrays and strings. The good news is that nearly every tree problem is the **same recursion** with a different answer to one question:
 
@@ -136,7 +136,7 @@ A way to check them by hand: walk round the outside of the tree, starting left o
 | "Inorder of any binary tree is sorted" | Only for a binary **search** tree (Ch 20) |
 | "One traversal determines the tree" | Not in general: you need two, e.g. preorder + inorder (Construct Binary Tree, §4), or a format with nulls marked |
 | "Depth and height are the same thing" | Depth is measured from the root down to the node; height from the node down to its deepest leaf |
-| "Recursion on trees is always safe" | Depth = height, so a path-shaped tree of 10⁵ nodes overflows Java's stack (Ch 4 §16) |
+| "Recursion on trees is always safe" | Depth = height, so a path-shaped tree of 10⁵ nodes overflows Java's stack (Ch 3 §16) |
 
 **Iteratively,** with an explicit stack (Ch 6 §5 warned that deep recursion can overflow; a path-shaped tree of 10⁵ nodes does exactly that):
 
@@ -276,7 +276,7 @@ private int down(TreeNode node) {
 
 **Why this considers every path:** every path has exactly one highest node, and the recursion visits every node as a candidate highest node, with the best possible extensions on each side. At most 3·10⁴ nodes of absolute value ≤ 1000 means sums stay within `int`.
 
-**The reset matters on LeetCode:** set `best` inside the public method. Instance fields are fresh per test case, but resetting them is the habit that keeps you safe if the same object is ever reused (Ch 4 §7).
+**The reset matters on LeetCode:** set `best` inside the public method. Instance fields are fresh per test case, but resetting them is the habit that keeps you safe if the same object is ever reused (Ch 3 §7).
 
 ---
 
@@ -375,7 +375,7 @@ private TreeNode read(Deque<String> tokens) {
 }
 ```
 
-`deserialize` mirrors `serialize` exactly, which is the easiest way to keep them consistent. Both are O(n). (`split(",")` drops the trailing empty string, as Ch 4 §6 noted.)
+`deserialize` mirrors `serialize` exactly, which is the easiest way to keep them consistent. Both are O(n). (`split(",")` drops the trailing empty string, as Ch 3 §6 noted.)
 
 ---
 
@@ -442,7 +442,7 @@ Zigzag order, maximum width and vertical order (all in the practice set) are lev
 
 | Situation | Problem | Instead |
 | :--- | :--- | :--- |
-| A skewed tree with 10⁵ nodes | The recursion depth overflows the stack | An explicit stack (§0.2), or a bigger thread stack in OAs (Ch 4 §16) |
+| A skewed tree with 10⁵ nodes | The recursion depth overflows the stack | An explicit stack (§0.2), or a bigger thread stack in OAs (Ch 3 §16) |
 | A node needs information from its **parent's side**, not just its subtree | One pass can't see it | Two passes (down, then up), i.e. *rerooting* (Ch 31); or convert the tree to a graph |
 | Distances that go up *and* down ("all nodes at distance k from a target") | Parent links aren't stored | Record each node's parent, then BFS as if it were a graph (Ch 21; practice) |
 | Global fields carried across calls | Wrong answers on reuse | Reset them in the public method, or return tuples |

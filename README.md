@@ -20,16 +20,16 @@ Most DSA resources show you an algorithm and ask you to practice variations. Thi
 
 ## 🗺️ Curriculum Overview
 
-The handbook is divided into **40 comprehensive chapters**, plus **6 Mixed Practice Sets** and reference appendices:
+The handbook is divided into **40 chapters**, plus **6 Mixed Practice Sets** and four appendices:
 
-* **Part 0 — The Meta-Curriculum**
-  * [00: Curriculum Map](00_curriculum.md) | [Problem Plan](00_problem_plan.md) | [Schedule](00_schedule.md)
-  * [01: The Derivation Protocol](01_derivation_protocol.md)
-  * [02: Proofs and Counterexamples](02_proofs_and_counterexamples.md)
-  * [03: Complexity, Honestly](03_complexity.md)
+* **Part 0 — Foundations**
+  * [00: Curriculum Map](00_curriculum.md) | [Problem Plan](00_problem_plan.md)
+  * [01: Introduction: Data Structures, Algorithms and ADTs](01_introduction.md)
+  * [02: Complexity](02_complexity.md)
+  * [03: Java for DSA: Essentials and Traps](03_java_for_dsa.md)
+  * [04: Java Collections for DSA](04_java_collections.md)
 
-* **Part I — Foundations: Java, Arrays & Strings, Recursion**
-  * [04: Java for DSA: Essentials, Semantics & Collections](04_java_for_dsa.md)
+* **Part I — Building Blocks: Arrays & Strings, Recursion**
   * [05: Arrays, Strings & Implementation](05_arrays_strings_implementation.md)
   * [06: Recursion & Backtracking](06_recursion_and_backtracking.md)
 
@@ -78,9 +78,11 @@ The handbook is divided into **40 comprehensive chapters**, plus **6 Mixed Pract
   * [40: The Interview Playbook: Live Whiteboarding & Communication](40_interview_playbook.md)
 
 * **Mixed Sets & Reference**
-  * [Mixed Set 2](mixed_set_2.md) | [Mixed Set 3](mixed_set_3.md) | [Mixed Set 4](mixed_set_4.md) | [Mixed Set 5](mixed_set_5.md) | [Mixed Set 6](mixed_set_6.md) | [Mixed Set 7](mixed_set_7.md)
+  * [Mixed Set 2](16b_mixed_set_2.md) | [Mixed Set 3](18b_mixed_set_3.md) | [Mixed Set 4](20b_mixed_set_4.md) | [Mixed Set 5](25b_mixed_set_5.md) | [Mixed Set 6](33b_mixed_set_6.md) | [Mixed Set 7](37b_mixed_set_7.md)
   * [Appendix A: Production Ready Java Templates](appendix_a_templates.md)
   * [Appendix B: Practice Log](appendix_b_practice_log.md)
+  * [Appendix C: The Problem-Solving Method](appendix_c_problem_solving_method.md) (read after Ch 16, before Mixed Set II)
+  * [Appendix D: Proving and Breaking Ideas](appendix_d_proofs_and_counterexamples.md) (read before Ch 26)
 
 ---
 

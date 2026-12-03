@@ -1,11 +1,11 @@
 # Chapter 9 — Sorting as Structure
 
-> **Part II · Week 6** · Prerequisites: Ch 1–8 (especially Ch 2 exchange arguments, Ch 6 recursion)
-> **Problems:** 5 worked (1 ★) · 7 practice · 2 stretch · **Time:** about 8 hours
+> **Part II** · Prerequisites: Ch 1–8 (especially Ch 6 recursion)
+> **Problems:** 5 worked (1 ★) · 7 practice · 2 stretch
 
 Sorting matters in two ways. First, as an **algorithm**: the ideas behind merge sort and quicksort (divide and conquer, partitioning, invariants) reappear across the whole book, and interviewers still ask you to implement them. Second, and more often, as a **tool**: sorting *creates structure* that the original order hid. Equal values sit together, the closest pairs become neighbours, greedy choices become provable, and two pointers and binary search become possible.
 
-Ch 1, question 1, was *"does the order of the input matter?"* When the answer is no, sorting is usually the first move. This chapter shows what that move buys you, and what it costs.
+A good first question about any problem is *"does the order of the input matter?"* When the answer is no, sorting is usually the first move. This chapter shows what that move buys you, and what it costs.
 
 ---
 
@@ -67,8 +67,8 @@ It's Θ(n²) in the worst case (reversed input). But each shift fixes exactly on
 | :--- | :--- |
 | "O(n log n) always beats O(n²)" | Asymptotically. On 10–20 elements, insertion sort is faster, which is why libraries use it for small pieces |
 | "Sorting first is free" | It costs O(n log n). If the rest is O(n), the sort dominates, and an O(n) hashing solution may exist |
-| "Sorting a `List<Integer>` costs the same as an `int[]`" | Same Big-O, but boxed values are several times slower (Ch 4 §13) |
-| "The comparator `(a, b) -> a - b` is fine" | It overflows for large values of opposite sign; use `Integer.compare` (Ch 4 §14) |
+| "Sorting a `List<Integer>` costs the same as an `int[]`" | Same Big-O, but boxed values are several times slower (Ch 3 §13) |
+| "The comparator `(a, b) -> a - b` is fine" | It overflows for large values of opposite sign; use `Integer.compare` (Ch 3 §14) |
 | "Quicksort is O(n log n)" | **Expected** O(n log n) with a random pivot; a fixed pivot on sorted or all-equal input is Θ(n²) (§3) |
 
 ---
@@ -79,7 +79,7 @@ It's Θ(n²) in the worst case (reversed input). But each shift fixes exactly on
 
 * **Base case:** ranges of length 0 or 1 are already sorted.
 * **Recursive case:** sort each half (trust the contract), then merge.
-* **Cost:** T(n) = 2T(n/2) + O(n), so **Θ(n log n)** in every case (Ch 3 §4). It needs O(n) scratch space.
+* **Cost:** T(n) = 2T(n/2) + O(n), so **Θ(n log n)** in every case (Ch 2 §4). It needs O(n) scratch space.
 
 On `[5, 2, 4, 6, 1, 3]`, the calls split the array down to single elements, then the merges rebuild it on the way back up:
 
@@ -135,7 +135,7 @@ private void merge(int[] a, int[] buf, int lo, int mid, int hi) {
 
 **Merge invariant:** `buf[lo, k)` holds the k smallest elements of the two runs, in order, and `i` and `j` point at the smallest elements not yet taken. Taking the smaller front element keeps that true. Taking the *left* element on ties is what makes merge sort stable.
 
-Allocating one shared buffer, rather than a new array in each call, avoids the hidden O(n)-per-call cost from Ch 3 §6. Quicksort (§3) is the other classic answer to this problem.
+Allocating one shared buffer, rather than a new array in each call, avoids the hidden O(n)-per-call cost from Ch 2 §6. Quicksort (§3) is the other classic answer to this problem.
 
 ---
 
@@ -345,14 +345,14 @@ Most sorting in interviews isn't "implement a sort". It's *sort, and then the pr
 | **Equal values are adjacent** | They're all equal, so nothing else can sit between them | Deduplication, grouping, run counting |
 | **The closest pair of values is adjacent** | For `i < j` that aren't neighbours, `a[j] − a[i] ≥ a[i+1] − a[i]` | Minimum difference in O(n) after the sort |
 | **The k smallest form a prefix** | By definition | Greedy choices of "cheapest first" |
-| **Smallest-with-smallest matching is optimal** for many pairing problems | Exchange argument (Ch 2 §5) | Assign Cookies, Boats, Advantage Shuffle |
+| **Smallest-with-smallest matching is optimal** for many pairing problems | Exchange argument (Appendix D §5) | Assign Cookies, Boats, Advantage Shuffle |
 | **Monotone pointer moves become valid** | Moving right only ever increases values | Two pointers (Ch 11) |
 | **"Is x present?" and "how many are ≤ x?" become O(log n)** | Halving a sorted range | Binary search (Ch 10) |
 
 **Designing the order.** Often the right sort key isn't a raw field but **something derived from the problem**:
 * Sort cars by position, then compare their *arrival times* (Car Fleet).
 * Sort intervals by *end* rather than start (Ch 14).
-* Sort numbers by a custom comparison like Largest Number's `a + b` vs `b + a` (Ch 2 §5). Any such order needs both the exchange argument *and* a consistency (transitivity) check.
+* Sort numbers by a custom comparison like Largest Number's `a + b` vs `b + a` (Appendix D §5). Any such order needs both the exchange argument *and* a consistency (transitivity) check.
 
 **Sorting loses the original positions.** If you'll need them, sort **indices** by value (`Integer[] idx` with comparator `(x, y) -> Integer.compare(a[x], a[y])`), or sort `int[] {value, index}` pairs.
 
@@ -379,10 +379,10 @@ Rank Transform of an Array in the practice set is exactly this, using 1-based ra
 | The data arrives as a stream, and you need the current minimum or median | You can't re-sort after every arrival | Heaps (Ch 15) |
 | Values are small integers | n log n is unnecessary | Counting / bucket sort, O(n + V) |
 | The answer depends on the **original order** (contiguous subarrays, "the next greater element") | Sorting destroys exactly that information | Keep the order: prefix sums (Ch 8), stacks (Ch 12), windows (Ch 11) |
-| The comparator isn't consistent | Garbage order or an exception (Ch 4 §14) | Prove transitivity, or sort by a numeric key |
+| The comparator isn't consistent | Garbage order or an exception (Ch 3 §14) | Prove transitivity, or sort by a numeric key |
 | Many duplicates in quicksort | A two-way partition degrades to Θ(n²) | The three-way partition (§3) |
 
-The fourth row is the classic beginner mistake: sorting an array in a problem about **subarrays**. Before sorting, ask Ch 1's question 1 out loud: *does the order matter?*
+The fourth row is the classic beginner mistake: sorting an array in a problem about **subarrays**. Before sorting, ask out loud: *does the order matter?*
 
 ---
 
@@ -423,7 +423,7 @@ The fourth row is the classic beginner mistake: sorting an array in a problem ab
 | A two-way partition with many duplicates | The three-way partition |
 | Allocating a new array in every merge call | One shared buffer |
 | `int` inversion counts | `long` |
-| A subtracting comparator | `Integer.compare` (Ch 4 §14) |
+| A subtracting comparator | `Integer.compare` (Ch 3 §14) |
 | Sorting the caller's array when they still need it | `clone()` first, or sort indices |
 | Using ties-right in merge when stability matters | Ties take the left element |
 

@@ -1,7 +1,7 @@
 # Chapter 22 — DAGs & Topological Order
 
-> **Part V · Week 20** · Prerequisites: Ch 21 (BFS, DFS, the three-state cycle check), Ch 9 (sorting)
-> **Problems:** 6 worked (1 ★) · 6 practice · 2 stretch · **Time:** about 6 hours
+> **Part V** · Prerequisites: Ch 21 (BFS, DFS, the three-state cycle check), Ch 9 (sorting)
+> **Problems:** 6 worked (1 ★) · 6 practice · 2 stretch
 
 Dependencies are everywhere: courses and prerequisites, build steps, tasks in a pipeline, package installs. They form a **directed graph**, and two questions come up again and again. **Is there a valid order to do everything?** And if there is, **what is it?** Both are answered by a *topological sort*. Once you have that order, a third, more powerful idea follows: **any quantity that depends only on predecessors can be computed in one pass along it**, which is your first taste of dynamic programming.
 
@@ -231,7 +231,7 @@ O(RC log(RC)) for the sort. The common alternative is a DFS that **remembers eac
 
 > An undirected tree with n vertices. Choosing a root gives a rooted tree of some height. Return every root that gives the minimum height.
 
-Running a BFS from every vertex is O(n²). **Reverse the view (Ch 1, move 5):** the best roots are the **centre** of the tree, the middle of its longest path. Find it by **peeling leaves layer by layer**, the undirected cousin of Kahn's algorithm. Each round removes every current leaf, and the vertices that become leaves form the next layer. The tree shrinks from all of its ends at the same speed, so **the last 1 or 2 vertices are the middle of every longest path**, which are the roots of minimum height.
+Running a BFS from every vertex is O(n²). **Reverse the view (Appendix C, move 5):** the best roots are the **centre** of the tree, the middle of its longest path. Find it by **peeling leaves layer by layer**, the undirected cousin of Kahn's algorithm. Each round removes every current leaf, and the vertices that become leaves form the next layer. The tree shrinks from all of its ends at the same speed, so **the last 1 or 2 vertices are the middle of every longest path**, which are the roots of minimum height.
 
 ```java
 public List<Integer> findMinHeightTrees(int n, int[][] edges) {

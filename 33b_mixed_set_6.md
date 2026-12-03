@@ -1,6 +1,6 @@
 # Mixed Set VI — after Chapter 33
 
-> **Week 30** · 30 problems, unlabeled, drawn from Ch 1–33 · **Time:** about 14 hours
+> 30 problems, unlabeled, drawn from Ch 1–33
 
 Same rules as before. This set leans on DP, but **not every problem in it is DP**: deciding that a problem is greedy, sliding-window or plain counting is part of the test. For any DP you choose, the first thing you write is **the state in English** (Ch 27 step 1), then the transition, before any code. If the transition loops over many earlier states, look up its shape in Ch 33 §6. Perform mode: Medium 25 minutes, Hard 45 minutes. The target is ≥ 70% solved and ≥ 70% chosen correctly.
 

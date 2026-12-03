@@ -1,9 +1,9 @@
 # Chapter 12 — Stacks, Queues & Dominance
 
-> **Part II · Week 10** · Prerequisites: Ch 1 (Derivation B), Ch 2, Ch 3 §3, Ch 5, Ch 11
-> **Problems:** 9 worked (1 ★) · 10 practice · 3 stretch · **Time:** about 9 hours
+> **Part II** · Prerequisites: Ch 2 §3, Ch 5, Ch 11
+> **Problems:** 9 worked (1 ★) · 10 practice · 3 stretch
 
-A stack is the simplest structure in this book, and one of the most powerful. Its power comes from a single idea you first met in Ch 1 Derivation B: **dominance**. When a new element arrives, some older elements become useless for every future question, so you throw them away. If they're always thrown away from the same end, the survivors form a stack (or a deque), kept in sorted order *for free*. This chapter turns that idea into a family of O(n) algorithms for "nearest greater/smaller", areas, contributions and window maxima. Interviewers love these, because the brute force is obvious and the O(n) solution needs a real insight.
+A stack is the simplest structure in this book, and one of the most powerful. Its power comes from a single idea: **dominance**. When a new element arrives, some older elements become useless for every future question, so you throw them away. If they're always thrown away from the same end, the survivors form a stack (or a deque), kept in sorted order *for free*. This chapter turns that idea into a family of O(n) algorithms for "nearest greater/smaller", areas, contributions and window maxima. Interviewers love these, because the brute force is obvious and the O(n) solution needs a real insight.
 
 ---
 
@@ -59,7 +59,7 @@ pop      [4 9 _ _ _ _ _ _]  size 2      returns 2; nothing is erased, size just 
 push 7   [4 9 7 _ _ _ _ _]  size 3      overwrites the old slot
 ```
 
-When you know the maximum size in advance (at most n indices, as in most problems here), skip the class and use a raw `int[] stack` plus `int size`, as Ch 1 did. It's the fastest stack in Java. Otherwise use `ArrayDeque` (Ch 4 §19); never the legacy `Stack` class.
+When you know the maximum size in advance (at most n indices, as in most problems here), skip the class and use a raw `int[] stack` plus `int size`. It's the fastest stack in Java. Otherwise use `ArrayDeque` (Ch 4 §3); never the legacy `Stack` class.
 
 ### Worked P0 · [Design Circular Queue](https://leetcode.com/problems/design-circular-queue/)
 
@@ -182,7 +182,7 @@ Only the top of the stack is ever modified, so you could keep just the running t
 
 ## 2. Nearest greater / smaller: the monotonic stack
 
-Ch 1 Derivation B (Daily Temperatures) found, for every day, the *next* warmer day. The argument generalises to four questions that come up constantly:
+[Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) asks, for every day, how long until a *warmer* day. It's one of four questions that come up constantly:
 
 > For each element, find the **nearest** element to its **left/right** that is **greater/smaller**.
 
@@ -217,7 +217,7 @@ Notice that the values on the stack always read non-increasing from bottom to to
 
 > In a **circular** array, return for each element the next greater element (wrapping around), or −1.
 
-The only change from Daily Temperatures: elements near the end must be able to "see" the beginning. **Scan twice**, using `i % n`, and push each index only during the first lap.
+The only change from the plain next-greater scan: elements near the end must be able to "see" the beginning. **Scan twice**, using `i % n`, and push each index only during the first lap.
 
 ```java
 public int[] nextGreaterElements(int[] nums) {
@@ -245,7 +245,7 @@ Always **store indices** on the stack, not values. The index gives you the value
 
 > **Attempt first (30 minutes).** `heights[i]` is the height of a bar of width 1. Return the area of the largest rectangle that fits under the histogram. `[2, 1, 5, 6, 2, 3]` → 10 (the bars 5 and 6, height 5, width 2).
 
-**Brute force:** for every pair `(l, r)`, the area is `min(heights[l..r]) × (r − l + 1)`: O(n²) with a running minimum. **Change what you iterate over** (Ch 1 move 7): instead of iterating over ranges, iterate over **which bar is the shortest in the rectangle**. If bar `i` is the shortest, the rectangle has height `heights[i]` and stretches as far as it can in both directions while the bars are at least as tall. That's up to the **previous smaller** bar on the left and the **next smaller** bar on the right:
+**Brute force:** for every pair `(l, r)`, the area is `min(heights[l..r]) × (r − l + 1)`: O(n²) with a running minimum. **Change what you iterate over** (Appendix C §7, move 7): instead of iterating over ranges, iterate over **which bar is the shortest in the rectangle**. If bar `i` is the shortest, the rectangle has height `heights[i]` and stretches as far as it can in both directions while the bars are at least as tall. That's up to the **previous smaller** bar on the left and the **next smaller** bar on the right:
 
 > area(i) = `heights[i] × (nextSmaller(i) − previousSmaller(i) − 1)`. The best rectangle is the maximum over all `i`.
 
@@ -299,7 +299,7 @@ Maximal Rectangle (practice) applies this row by row to a binary matrix: each ro
 
 > Return the sum of `min(subarray)` over **all** contiguous subarrays, modulo 10⁹ + 7. (`n ≤ 3·10⁴`.)
 
-There are about n²/2 subarrays. Even with a running minimum that's O(n²), roughly 4.5·10⁸. **Turn the sum around** (Ch 1 move 7, and the per-element counting of Ch 3 §5): instead of "for each subarray, its minimum", ask **"for each element, in how many subarrays is it the minimum?"**. Then
+There are about n²/2 subarrays. Even with a running minimum that's O(n²), roughly 4.5·10⁸. **Turn the sum around** (the per-element counting of Ch 2 §5): instead of "for each subarray, its minimum", ask **"for each element, in how many subarrays is it the minimum?"**. Then
 
 > answer = Σ over i of `arr[i] × (number of subarrays whose minimum is arr[i])`.
 
@@ -498,7 +498,7 @@ Queue via Stacks → P0 (amortised transfer) · Min Stack → auxiliary stack of
 
 <details><summary>1. Why is a monotonic-stack scan O(n) even though one step can pop many elements?</summary>
 
-Each index is pushed once and popped at most once, so the total number of pops over the whole scan is at most n (Ch 3 §3).
+Each index is pushed once and popped at most once, so the total number of pops over the whole scan is at most n (Ch 2 §3).
 </details>
 
 <details><summary>2. In the histogram, why is the rectangle for bar i bounded by its previous and next smaller bars?</summary>

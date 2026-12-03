@@ -45,9 +45,9 @@ Re-solve: 2026-12-12, 2026-12-23, 2027-01-20
 
 | Tag | It means | The fix | Where |
 | :--- | :--- | :--- | :--- |
-| `IDEA` | You didn't find the approach | Re-derive it with the protocol; add the signal to your Ch 38 notes; re-solve on schedule | Ch 1, Ch 38 |
-| `PROOF` | You believed a wrong approach (usually a greedy) | Find the smallest counterexample and write it down next to the entry | Ch 2 |
-| `IMPL` | The approach was right, the code wasn't | Note the exact bug; if it's a template, rebuild the template three times this week | Appendix A |
+| `IDEA` | You didn't find the approach | Re-derive it with the protocol; add the signal to your Ch 38 notes; re-solve on schedule | Appendix C, Ch 38 |
+| `PROOF` | You believed a wrong approach (usually a greedy) | Find the smallest counterexample and write it down next to the entry | Appendix D |
+| `IMPL` | The approach was right, the code wasn't | Note the exact bug; if it's a template, rebuild the template three times | Appendix A |
 | `EDGE` | You missed a case (empty, equal values, overflow, a boundary) | Add the case to your personal audit list (start from Ch 39 §5) | Ch 5, Ch 39 |
 | `TIME` | You ran out of time | Note which phase took too long: reading, idea, coding or debugging | Ch 39 §3, Ch 40 §2 |
 
@@ -87,23 +87,23 @@ Takeaway: spent 15 min on Q3's wrong greedy before the counterexample; run the 3
 
 ---
 
-## 5. The weekly review (Day 7, 20 minutes)
+## 5. The review (20 minutes)
 
-1. **Read the week's insight and signal lines,** all of them. This is the most valuable 10 minutes of the week: it's spaced repetition for recognition.
+1. **Read the insight and signal lines since your last review,** all of them. This is the most valuable 10 minutes: it's spaced repetition for recognition.
 2. **Count the tags.** Two or more of the same tag is a pattern:
    * `IDEA` clustered in one chapter → redo that chapter's self-test and two practice problems;
    * `IMPL` → rebuild the relevant templates;
    * `EDGE` → extend your audit list;
    * `TIME` → do one session in strict Perform mode with checkpoints.
-3. **Check the queue:** how many re-solves are due next week? Plan them first.
-4. **One line for the week:** what improved, and what to change.
+3. **Check the queue:** how many re-solves are due? Do them first.
+4. **One line:** what improved, and what to change.
 
 ```
-## Week of 2026-12-07 · review
+## Review · 2026-12-07
 Problems: 14 (11 solved, 2 hinted, 1 failed). Contest: 3/4.
 Tags: IDEA ×2 (both Ch 11, "window validity not monotone" missed), IMPL ×1.
 Action: redo Ch 11 self-test; add "check monotone validity before using a window" to the audit list.
-Re-solves due next week: 4.
+Re-solves due: 4.
 ```
 
 ---
@@ -114,17 +114,16 @@ Tick each item when its **exit gate** is met, not when the chapter has been read
 
 | Part | Items |
 | :--- | :--- |
-| 0 · Method | ☐ Ch 1 · ☐ Ch 2 · ☐ Ch 3 |
-| I · Foundations | ☐ Ch 4 · ☐ Ch 5 · ☐ Ch 6 |
-| II · Linear | ☐ Ch 7 · ☐ Ch 8 · ☐ Ch 9 · ☐ Ch 10 · ☐ Ch 11 · ☐ Ch 12 · ☐ Ch 13 · ☐ Ch 14 · ☐ Ch 15 · ☐ Ch 16 · ☐ Mixed Set II |
+| 0 · Foundations | ☐ Ch 1 · ☐ Ch 2 · ☐ Ch 3 · ☐ Ch 4 |
+| I · Building blocks | ☐ Ch 5 · ☐ Ch 6 |
+| II · Linear | ☐ Ch 7 · ☐ Ch 8 · ☐ Ch 9 · ☐ Ch 10 · ☐ Ch 11 · ☐ Ch 12 · ☐ Ch 13 · ☐ Ch 14 · ☐ Ch 15 · ☐ Ch 16 · ☐ Appendix C · ☐ Mixed Set II |
 | III · Bits & Math | ☐ Ch 17 · ☐ Ch 18 · ☐ Mixed Set III |
 | IV · Trees | ☐ Ch 19 · ☐ Ch 20 · ☐ Mixed Set IV |
 | V · Graphs | ☐ Ch 21 · ☐ Ch 22 · ☐ Ch 23 · ☐ Ch 24 · ☐ Ch 25 · ☐ Mixed Set V |
-| VI · Greedy & DP | ☐ Ch 26 · ☐ Ch 27 · ☐ Ch 28 · ☐ Ch 29 · ☐ Ch 30 · ☐ Ch 31 · ☐ Ch 32 · ☐ Ch 33 · ☐ Mixed Set VI |
+| VI · Greedy & DP | ☐ Appendix D · ☐ Ch 26 · ☐ Ch 27 · ☐ Ch 28 · ☐ Ch 29 · ☐ Ch 30 · ☐ Ch 31 · ☐ Ch 32 · ☐ Ch 33 · ☐ Mixed Set VI |
 | VII · Advanced | ☐ Ch 34 · ☐ Ch 35 · ☐ Ch 36 · ☐ Ch 37 · ☐ Mixed Set VII |
 | VIII · Performance | ☐ Ch 38 drill ≥ 34/40 · ☐ Mock OAs (4 of 6 at target) · ☐ Mock interviews (last 4 at ≥ 3 everywhere) · ☐ Appendix A rebuild, all templates |
 
-**Checkpoints** (00_schedule.md): ☐ 24 Jan (Mixed Set II ≥ 70%) · ☐ 21 Mar (Mixed Set V ≥ 70%, contests 3/4 most weeks) · ☐ 20 Jun (curriculum §1 benchmarks).
 
 ---
 

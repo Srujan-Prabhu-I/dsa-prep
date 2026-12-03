@@ -1,15 +1,16 @@
-# Chapter 4 — Java for DSA: Essentials, Semantics & Collections
+# Chapter 3 — Java for DSA: Essentials and Traps
 
-> **Part I · Weeks 1–2** (Part A in Week 1; Parts B and C in Week 2) · Prerequisites: basic Java (variables, loops, `if`, methods, classes)
-> **Problems:** 3 worked · 25-item predict-the-output lab · 5 practice · 2 stretch · **Time:** about 8 hours
+> **Part 0** · Prerequisites: basic Java (variables, loops, `if`, methods, classes) · Used by: every chapter
+> **Problems:** 2 worked · 22-item predict-the-output lab · 3 practice · 2 stretch
 
-This chapter covers **every Java feature you need for DSA, and nothing you don't.** It also covers the exact places where Java *silently* gives a wrong answer: no exception, no warning, just a wrong number that fails one hidden test case out of fifty. Those bugs cost more OA points than wrong algorithms do. The goal is that, from Chapter 5 onwards, every mistake you make is a mistake of reasoning, never of language.
+This chapter covers the Java you need for DSA, and the places where Java **silently** gives a wrong answer: no exception, no warning, just a wrong number that fails one hidden test out of fifty. Those bugs cost more OA points than wrong algorithms do. The aim is that from Ch 5 on, every mistake you make is a mistake of reasoning, never of language.
 
-* **Part A — Essentials:** program shapes, input/output, types, arrays, strings, methods, generics.
-* **Part B — Where Java goes wrong:** overflow, division, floating point, bits, equality, comparators, hash keys, recursion depth.
-* **Part C — The collections contract:** what each collection costs, and the idioms you'll use in every chapter.
+* **Part A — Essentials (§1–§8):** program shapes, input/output, types, arrays, strings, methods, generics.
+* **Part B — Where Java silently goes wrong (§9–§16):** overflow, division, floating point, bits, equality, comparators, hash keys, recursion depth.
 
-A note on versions: LeetCode runs a recent JDK. Some OA platforms still run Java 8, 11 or 17. The table in §26 lists the features to check before you rely on them.
+The collection classes (`ArrayList`, `HashMap`, `TreeMap`, …) get their own chapter, Ch 4.
+
+LeetCode runs a recent JDK, but some OA platforms still run Java 8, 11 or 17. §18 lists the features to check before you rely on them.
 
 ---
 
@@ -59,9 +60,9 @@ String line = sc.nextLine();    // the rest of the current line
 
 > **The `nextInt()` + `nextLine()` trap.** `nextInt()` reads the number but leaves the newline after it. The next `nextLine()` returns that leftover empty string. If you must mix them, call `sc.nextLine()` once to throw away the rest of the line.
 
-### 2.2 `FastReader`: use this for every OA
+### 2.2 `FastReader`: use it whenever you read input yourself
 
-Memorise this class. You'll rebuild it from a blank file as an exit-gate item.
+Function-style problems (LeetCode) pass the input in as parameters, so there's nothing to read. In full-program OAs you read standard input yourself, and `Scanner` can time out on large inputs (§2.1). Memorise this class; rebuilding it from a blank file is an exit-gate item.
 
 ```java
 static final class FastReader {
@@ -589,197 +590,11 @@ The technique here, **guarding the next operation instead of detecting overflow 
 
 ---
 
-# Part C — The collections contract
-
-## 17. What everything costs
-
-| Structure | Fast operations | Slow operations, and traps |
-| :--- | :--- | :--- |
-| `ArrayList<E>` | `get(i)`, `set(i, x)`: O(1) · `add(x)` at the end: amortised O(1) | `add(i, x)`, `remove(i)`: O(n − i) · `contains`, `indexOf`, `remove(Object)`: O(n) |
-| `ArrayDeque<E>` | add/remove/peek at **both** ends: O(1) | No index access · `contains`: O(n) · **rejects `null`** |
-| `PriorityQueue<E>` | `offer`, `poll`: O(log n) · `peek`: O(1) · building from a collection: O(n) | `remove(Object)`, `contains`: **O(n)** · iteration order is **not** sorted |
-| `HashMap<K,V>` / `HashSet<E>` | `get`, `put`, `remove`, `containsKey`: O(1) expected | Iteration order is unspecified · each entry costs ~40–50 bytes |
-| `LinkedHashMap<K,V>` | Same as `HashMap` | Iterates in insertion (or access) order |
-| `TreeMap<K,V>` / `TreeSet<E>` | `get`, `put`, `remove`, `floor`/`ceiling`/`lower`/`higher`, `first`/`last`, `pollFirst`/`pollLast`: O(log n) · iteration is sorted | `headMap(x).size()` is **O(k), not O(log n)**: counting elements below x needs a Fenwick tree (Ch 34) |
-| `String` | `charAt`, `length`: O(1) | `substring`, `+`, `equals`, `hashCode` (first call): O(length) |
-| `StringBuilder` | `append`, `setCharAt`, delete at the end: O(1) amortised | `insert`, `deleteCharAt(i)` in the middle: O(n) |
-
-**What *not* to use:** `Stack` (a legacy synchronized `Vector`; use `ArrayDeque`), `LinkedList` as a list or queue (one heap node per element, slow; use `ArrayList`/`ArrayDeque`), `Vector`, `Hashtable`.
-
-## 18. Lists
-
-```java
-List<Integer> list = new ArrayList<>();
-list.add(5);                     // append
-list.get(0); list.set(0, 7);
-list.remove(list.size() - 1);    // remove the last element: O(1)
-list.remove(Integer.valueOf(7)); // remove by VALUE; list.remove(7) removes INDEX 7
-Collections.sort(list);          // or list.sort(null) for natural order
-Collections.reverse(list);
-List<List<Integer>> result = new ArrayList<>();
-result.add(new ArrayList<>(current));    // COPY when saving a list you'll keep modifying (backtracking!)
-```
-
-`List.of(1, 2, 3)` is **immutable**: `add` throws `UnsupportedOperationException`. `Arrays.asList(...)` is fixed-size: `set` works, `add` throws. Wrap either in `new ArrayList<>(...)` if you need to modify it.
-
-## 19. `ArrayDeque`: stack, queue and deque
-
-```java
-// as a STACK (LIFO): all operations at the head
-Deque<Integer> stack = new ArrayDeque<>();
-stack.push(1); stack.push(2);
-int top = stack.peek();          // 2
-int popped = stack.pop();        // 2
-
-// as a QUEUE (FIFO): add at the tail, remove at the head
-Deque<Integer> queue = new ArrayDeque<>();
-queue.offer(1); queue.offer(2);
-int front = queue.peek();        // 1
-int served = queue.poll();       // 1
-
-// as a DEQUE: explicit ends
-Deque<Integer> dq = new ArrayDeque<>();
-dq.offerFirst(1); dq.offerLast(2);
-dq.peekFirst(); dq.peekLast(); dq.pollFirst(); dq.pollLast();
-```
-
-`peek()` and `poll()` return `null` when the deque is empty; `pop()` throws. `int x = queue.poll();` on an empty queue therefore throws `NullPointerException`. Check `isEmpty()` first.
-
-## 20. `PriorityQueue`
-
-```java
-PriorityQueue<Integer> minHeap = new PriorityQueue<>();                          // smallest first
-PriorityQueue<Integer> maxHeap = new PriorityQueue<>(Collections.reverseOrder());  // largest first
-
-// arrays as entries, e.g. {distance, node} for Dijkstra (distances can be long)
-PriorityQueue<long[]> pq = new PriorityQueue<>((x, y) -> Long.compare(x[0], y[0]));
-pq.offer(new long[] {0, source});
-long[] best = pq.poll();
-```
-
-* **Changing an element after inserting it corrupts the heap.** If its priority changes, insert a new entry and skip stale ones when you poll them ("lazy deletion", Ch 15 and Ch 23).
-* `remove(x)` and `contains(x)` are linear scans, so don't use them in a loop.
-* Printing or iterating a heap shows its internal array order, not sorted order. To get the elements sorted, `poll` repeatedly.
-
-## 21. `HashMap` and `HashSet` idioms
-
-```java
-Map<String, Integer> count = new HashMap<>();
-count.merge(word, 1, Integer::sum);                      // count[word]++  (inserts 1 if absent)
-int c = count.getOrDefault(word, 0);                     // read with a default
-if (count.merge(word, -1, Integer::sum) == 0) count.remove(word);   // decrement; drop zeros
-
-Map<Integer, List<Integer>> groups = new HashMap<>();
-groups.computeIfAbsent(key, k -> new ArrayList<>()).add(value);     // map of lists
-
-for (Map.Entry<String, Integer> e : count.entrySet()) {  // iterate keys and values together
-    String key = e.getKey();
-    int value = e.getValue();
-}
-count.entrySet().removeIf(e -> e.getValue() == 0);       // remove while iterating, safely
-
-Set<Integer> seen = new HashSet<>();
-if (!seen.add(x)) { /* x was already present: add() returns false */ }
-```
-
-When keys are small integers or characters, a plain array (`int[26]`, `int[n + 1]`, `boolean[]`) beats a map by a large constant factor. Prefer it whenever the key range allows.
-
-## 22. `TreeMap` and `TreeSet`: ordered maps and sets
-
-These keep keys **sorted** and answer "nearest key" questions in O(log n). They're the most underused tool in interview Java.
-
-| `TreeMap` method | Returns | `TreeSet` equivalent |
-| :--- | :--- | :--- |
-| `firstKey()`, `lastKey()` | Smallest / largest key (throws if empty) | `first()`, `last()` |
-| `floorKey(x)` | Largest key **≤ x**, or `null` | `floor(x)` |
-| `ceilingKey(x)` | Smallest key **≥ x**, or `null` | `ceiling(x)` |
-| `lowerKey(x)` | Largest key **< x**, or `null` | `lower(x)` |
-| `higherKey(x)` | Smallest key **> x**, or `null` | `higher(x)` |
-| `floorEntry(x)` etc. | The same, as a key–value entry | — |
-| `pollFirstEntry()`, `pollLastEntry()` | Remove and return the min / max entry (`null` if empty) | `pollFirst()`, `pollLast()` |
-| `headMap(x)`, `tailMap(x)`, `subMap(a, b)` | Live views of keys `< x`, `≥ x`, `[a, b)` | `headSet`, `tailSet`, `subSet` |
-| `descendingMap()` | Reverse-order view | `descendingSet()` |
-
-> **Null trap.** The navigation methods return `Integer`, which can be `null`. `int k = map.floorKey(x);` throws `NullPointerException` when nothing is ≤ x. Assign to `Integer` and check for `null`.
-
-**A multiset** (a sorted collection that allows duplicates) is a `TreeMap` from value to count:
-
-```java
-TreeMap<Integer, Integer> bag = new TreeMap<>();
-bag.merge(x, 1, Integer::sum);                              // add one copy of x
-if (bag.merge(x, -1, Integer::sum) == 0) bag.remove(x);    // remove one copy (x MUST be present,
-                                                           //  or this inserts a count of -1)
-int smallest = bag.firstKey(), largest = bag.lastKey();
-```
-
-> **Comparator-equality trap.** A `TreeSet` treats two elements as *the same* whenever its comparator returns 0. A `TreeSet<int[]>` ordered only by `a[0]` silently **drops** every element whose `a[0]` is already present. Break ties with a unique field, such as an index: `(p, q) -> p[0] != q[0] ? Integer.compare(p[0], q[0]) : Integer.compare(p[1], q[1])`.
-
-## 23. `LinkedHashMap`, `Collections` and immutable collections
-
-* `new LinkedHashMap<>()` iterates in insertion order. `new LinkedHashMap<>(16, 0.75f, true)` iterates in *access* order, and overriding `removeEldestEntry` turns it into a ten-line LRU cache. Interviews usually want you to build that cache yourself (Ch 16), but it's worth knowing this exists.
-* `Collections`: `sort`, `reverse`, `swap(list, i, j)`, `max`, `min`, `frequency(list, x)`, `nCopies(k, x)`, `emptyList()`.
-* `List.of`, `Set.of`, `Map.of` (up to 10 pairs) create immutable collections, handy for constants and tests.
-
-## 24. Changing a collection while iterating over it
-
-Adding or removing elements inside a for-each loop over the same collection throws `ConcurrentModificationException`. Instead:
-
-* use `iterator.remove()`, or `collection.removeIf(...)`; or
-* collect the changes in a separate list and apply them after the loop.
-
-Calling `map.put(k, newValue)` for a key that **already exists** during iteration is fine, because it isn't a structural change. Adding a *new* key isn't.
-
-### Worked J2 · [Top K Frequent Words](https://leetcode.com/problems/top-k-frequent-words/)
-
-> Given `words` and `k`, return the `k` most frequent words, sorted by frequency (highest first). Break ties alphabetically.
-
-This tests three things from this chapter: counting with `merge`, a **two-key comparator** written correctly, and choosing between sorting everything and keeping a bounded heap.
-
-**Version 1: sort all distinct words.** O(n + d log d) for d distinct words.
-
-```java
-public List<String> topKFrequent(String[] words, int k) {
-    Map<String, Integer> count = new HashMap<>();
-    for (String w : words) count.merge(w, 1, Integer::sum);
-
-    List<String> distinct = new ArrayList<>(count.keySet());
-    distinct.sort((a, b) -> {
-        int byFrequency = Integer.compare(count.get(b), count.get(a));   // higher frequency first
-        return byFrequency != 0 ? byFrequency : a.compareTo(b);          // then alphabetical
-    });
-    return new ArrayList<>(distinct.subList(0, k));   // subList is a view; copy it
-}
-```
-
-**Version 2 *(a preview of Ch 15 §2: skim it now, master it there)*: a heap of size k.** O(n + d log k). This is the follow-up interviewers ask for. The heap's top must be the **worst** of the current k, so the comparator is the *reverse* of the answer order: lower frequency is worse, and for equal frequency the alphabetically *later* word is worse.
-
-```java
-public List<String> topKFrequent(String[] words, int k) {
-    Map<String, Integer> count = new HashMap<>();
-    for (String w : words) count.merge(w, 1, Integer::sum);
-
-    PriorityQueue<String> heap = new PriorityQueue<>((a, b) -> {
-        int byFrequency = Integer.compare(count.get(a), count.get(b));  // less frequent = worse = on top
-        return byFrequency != 0 ? byFrequency : b.compareTo(a);         // alphabetically later = worse
-    });
-    for (String w : count.keySet()) {
-        heap.offer(w);
-        if (heap.size() > k) heap.poll();      // evict the current worst
-    }
-    List<String> result = new ArrayList<>();
-    while (!heap.isEmpty()) result.add(heap.poll());   // comes out worst-first
-    Collections.reverse(result);
-    return result;
-}
-```
-
-Getting the tie-break direction wrong in Version 2 is the single most common bug in this problem. **Test it with a tie:** `["a", "b", "a", "b", "c"], k = 2` must give `["a", "b"]`.
-
 ---
 
-## 25. Predict-the-output lab
+## 17. Predict-the-output lab
 
-For each snippet, write down the exact output (or "compile error" / the exception) **before** running it. Score yourself; the exit gate requires 22/25. Assume `import java.util.*;`.
+For each snippet, write down the exact output (or "compile error" / the exception) **before** running it. Assume `import java.util.*;`.
 
 ```java
 /* 1 */  int a = 1_000_000; long b = a * a; System.out.println(b);
@@ -798,16 +613,12 @@ For each snippet, write down the exact output (or "compile error" / the exceptio
 /* 14 */ Integer x = 127, y = 127, p = 128, q = 128; System.out.println((x == y) + " " + (p == q));
 /* 15 */ String s = "hi", t = new String("hi"); System.out.println((s == t) + " " + s.equals(t));
 /* 16 */ Map<Long, String> m = new HashMap<>(); m.put(1L, "one"); System.out.println(m.containsKey(1));
-/* 17 */ List<Integer> list = new ArrayList<>(List.of(5, 1, 3)); list.remove(1); System.out.println(list);
-/* 18 */ int[] arr = {3, 1, 2}; System.out.println(Arrays.asList(arr).size());
-/* 19 */ int[] a1 = {1, 2}; int[] b1 = a1; b1[0] = 9; System.out.println(a1[0]);
-/* 20 */ int[][] g = {{1}, {2}}; int[][] h = g.clone(); h[0][0] = 7; System.out.println(g[0][0]);
-/* 21 */ PriorityQueue<Integer> pq = new PriorityQueue<>(List.of(3, 1, 2)); System.out.println(pq.peek() + " " + pq);
-/* 22 */ TreeMap<Integer, String> tm = new TreeMap<>(Map.of(10, "x", 20, "y"));
-         System.out.println(tm.floorKey(15) + " " + tm.ceilingKey(25));   // and: int k = tm.floorKey(5); ?
-/* 23 */ System.out.println("a,b,,c,,".split(",").length + " " + " a b".split(" ").length);
-/* 24 */ int[] big = {1_500_000_000, 1_500_000_000}; System.out.println(Arrays.stream(big).sum());
-/* 25 */ Integer[] v = {Integer.MIN_VALUE, 1}; Arrays.sort(v, (u, w) -> u - w); System.out.println(Arrays.toString(v));
+/* 17 */ int[] arr = {3, 1, 2}; System.out.println(Arrays.asList(arr).size());
+/* 18 */ int[] a1 = {1, 2}; int[] b1 = a1; b1[0] = 9; System.out.println(a1[0]);
+/* 19 */ int[][] g = {{1}, {2}}; int[][] h = g.clone(); h[0][0] = 7; System.out.println(g[0][0]);
+/* 20 */ System.out.println("a,b,,c,,".split(",").length + " " + " a b".split(" ").length);
+/* 21 */ int[] big = {1_500_000_000, 1_500_000_000}; System.out.println(Arrays.stream(big).sum());
+/* 22 */ Integer[] v = {Integer.MIN_VALUE, 1}; Arrays.sort(v, (u, w) -> u - w); System.out.println(Arrays.toString(v));
 ```
 
 <details><summary>Answers</summary>
@@ -830,20 +641,17 @@ For each snippet, write down the exact output (or "compile error" / the exceptio
 | 14 | `true false` | `Integer` cache −128…127 (§13) |
 | 15 | `false true` | `==` compares references |
 | 16 | `false` | `1` boxes to `Integer`; an `Integer` never equals a `Long` (§13) |
-| 17 | `[5, 3]` | `remove(int)` removes by **index** (§18) |
-| 18 | `1` | `Arrays.asList(int[])` is a `List<int[]>` holding one element (§5) |
-| 19 | `9` | Same array, two references (§7) |
-| 20 | `7` | `clone()` of a 2D array is shallow: the rows are shared (§5) |
-| 21 | `1 [1, 3, 2]` | `peek` gives the minimum; printing shows heap order, not sorted order (§20) |
-| 22 | `10 null`; then `NullPointerException` | `ceilingKey(25)` has no answer; unboxing `null` throws (§22) |
-| 23 | `4 3` | Trailing empty strings are dropped; a leading separator gives an empty first token (§6) |
-| 24 | `-1294967296` | `IntStream.sum()` returns an `int` and wraps (§5) |
-| 25 | `[1, -2147483648]` | The subtracting comparator overflows, so `MIN_VALUE` sorts as the larger one (§14) |
+| 17 | `1` | `Arrays.asList(int[])` is a `List<int[]>` holding one element (§5) |
+| 18 | `9` | Same array, two references (§7) |
+| 19 | `7` | `clone()` of a 2D array is shallow: the rows are shared (§5) |
+| 20 | `4 3` | Trailing empty strings are dropped; a leading separator gives an empty first token (§6) |
+| 21 | `-1294967296` | `IntStream.sum()` returns an `int` and wraps (§5) |
+| 22 | `[1, -2147483648]` | The subtracting comparator overflows, so `MIN_VALUE` sorts as the larger one (§14) |
 </details>
 
 ---
 
-## 26. Version check for OA platforms
+## 18. Version check for OA platforms
 
 | Feature | Needs Java |
 | :--- | :-: |
@@ -856,111 +664,37 @@ For each snippet, write down the exact output (or "compile error" / the exceptio
 
 If an OA platform shows Java 8, avoid everything in this table. Use a small `static final class` with your own `equals`/`hashCode` instead of a record.
 
+
 ---
 
-## 27. Practice
+## 19. Practice
 
-Easiest first. Each problem exercises a specific trap from this chapter, and the key names it.
+Easiest first. Each problem exercises a trap from this chapter, and the key names it.
 
 1. **[Sqrt(x)](https://leetcode.com/problems/sqrtx/)** *(Easy)*
-2. **[Sort Characters By Frequency](https://leetcode.com/problems/sort-characters-by-frequency/)** *(Medium)*
-3. **[Pow(x, n)](https://leetcode.com/problems/powx-n/)** *(Medium)*
-4. **[String to Integer (atoi)](https://leetcode.com/problems/string-to-integer-atoi/)** *(Medium)*
-5. ***(custom)* TreeMap multiset lab** (spec below)
+2. **[Pow(x, n)](https://leetcode.com/problems/powx-n/)** *(Medium)*
+3. **[String to Integer (atoi)](https://leetcode.com/problems/string-to-integer-atoi/)** *(Medium)*
 
 **Stretch:** **[Divide Two Integers](https://leetcode.com/problems/divide-two-integers/)** *(Medium)* · **[Fraction to Recurring Decimal](https://leetcode.com/problems/fraction-to-recurring-decimal/)** *(Medium)*
-
-### The multiset lab
-
-Implement this class with every operation in O(log n), except `size()`, which must be O(1). Use a `TreeMap<Integer, Integer>` from value to count.
-
-```java
-final class IntMultiset {
-    void add(int x)              // add one copy of x
-    boolean removeOne(int x)     // remove one copy; return false if x isn't present
-    int count(int x)             // copies of x
-    int size()                   // total copies of everything
-    Integer min()                // smallest element, or null if empty
-    Integer max()                // largest element, or null if empty
-    Integer floor(int x)         // largest element <= x, or null
-    Integer higher(int x)        // smallest element > x, or null
-}
-```
-
-Then check it against this obviously-correct slow version with 100 000 random operations. This is your first stress test; Ch 5 generalises it.
-
-```java
-final class BruteMultiset {
-    private final List<Integer> items = new ArrayList<>();
-    void add(int x) { items.add(x); }
-    boolean removeOne(int x) { return items.remove(Integer.valueOf(x)); }
-    int count(int x) { int c = 0; for (int v : items) if (v == x) c++; return c; }
-    int size() { return items.size(); }
-    Integer min() { return items.isEmpty() ? null : Collections.min(items); }
-    Integer max() { return items.isEmpty() ? null : Collections.max(items); }
-    Integer floor(int x) {
-        Integer best = null;
-        for (int v : items) if (v <= x && (best == null || v > best)) best = v;
-        return best;
-    }
-    Integer higher(int x) {
-        Integer best = null;
-        for (int v : items) if (v > x && (best == null || v < best)) best = v;
-        return best;
-    }
-}
-
-// in main:
-Random rng = new Random(42);
-IntMultiset fast = new IntMultiset();
-BruteMultiset slow = new BruteMultiset();
-for (int step = 0; step < 100_000; step++) {
-    int op = rng.nextInt(8);
-    int x = rng.nextInt(21);                   // small value range, so duplicates are common
-    Object expected;
-    Object actual;
-    switch (op) {
-        case 0: fast.add(x); slow.add(x); expected = actual = "ok"; break;
-        case 1: expected = slow.removeOne(x); actual = fast.removeOne(x); break;
-        case 2: expected = slow.count(x); actual = fast.count(x); break;
-        case 3: expected = slow.size(); actual = fast.size(); break;
-        case 4: expected = slow.min(); actual = fast.min(); break;
-        case 5: expected = slow.max(); actual = fast.max(); break;
-        case 6: expected = slow.floor(x); actual = fast.floor(x); break;
-        default: expected = slow.higher(x); actual = fast.higher(x); break;
-    }
-    if (!Objects.equals(expected, actual)) {
-        System.out.println("step " + step + ", op " + op + ", x " + x
-                + ": expected " + expected + ", got " + actual);
-        return;
-    }
-}
-System.out.println("all 100000 operations agree");
-```
 
 <details><summary>Nudges</summary>
 
 1. Sqrt: binary search on the answer. What happens to `mid * mid` when `mid` is about 46 341?
-2. Sort by Frequency: count, then sort the *distinct* characters by count with a correct comparator, then build the result with `StringBuilder`.
-3. Pow: multiplying |n| times is too slow (|n| can be 2·10⁹). Halve the exponent instead: xⁿ = (x · x)^(n/2) when n is even, and x · (x · x)^(n/2) when n is odd, so about log₂ |n| ≈ 31 steps (Ch 18 §4 proves and generalises this "fast power"). For negative n, compute x^|n| and take 1 / result. What happens when you negate `n = Integer.MIN_VALUE`?
-4. atoi: skip spaces, read an optional sign, read digits, and clamp *before* overflow, as in Worked J1.
-5. Multiset: the null trap and the "remove a value that isn't present" trap are exactly what the stress test is there to catch.
-6. Stretch, Divide: the only overflowing case is `MIN_VALUE / -1`. Then subtract doubled multiples of the divisor (in `long`, or working in negatives).
-7. Stretch, Fraction: use `long` (why? `Math.abs(Integer.MIN_VALUE)`). Store each remainder's position in the output so you can tell where the repetition starts.
+2. Pow: multiplying |n| times is too slow (|n| can be 2·10⁹). Halve the exponent instead: xⁿ = (x · x)^(n/2) when n is even, and x · (x · x)^(n/2) when n is odd, so about log₂ |n| ≈ 31 steps (Ch 18 §4 proves and generalises this "fast power"). For negative n, compute x^|n| and take 1 / result. What happens when you negate `n = Integer.MIN_VALUE`?
+3. atoi: skip spaces, read an optional sign, read digits, and clamp *before* overflow, as in Worked J1.
+4. Stretch, Divide: the only overflowing case is `MIN_VALUE / -1`. Then subtract doubled multiples of the divisor (in `long`, or working in negatives).
+5. Stretch, Fraction: use `long` (why? `Math.abs(Integer.MIN_VALUE)`). Store each remainder's position in the output in a `HashMap` (Ch 4 §5) so you can tell where the repetition starts.
 </details>
 
 <details><summary>Key</summary>
 
-Sqrt → J1 overflow: use `long mid` or compare `mid <= x / mid` · Sort by Frequency → J2 comparator + `StringBuilder` · Pow → J1: copy `n` into a `long` before negating · atoi → J1 guarded accumulation · Multiset lab → J2 TreeMap idioms (§22) · Divide → J1 edge case `MIN_VALUE / -1` · Fraction → J1 `long` + hashing remainders (§21)
+Sqrt → J1 overflow: use `long mid` or compare `mid <= x / mid` · Pow → J1: copy `n` into a `long` before negating · atoi → J1 guarded accumulation · Divide → J1 edge case `MIN_VALUE / -1` · Fraction → J1 `long` + hashing remainders
 </details>
 
 ---
 
-## 28. Exit gate
+## 20. Ready to move on when
 
-Move on when you can:
-
-* score **≥ 22/25** on the lab without running anything;
-* write the **OA skeleton with `FastReader` and `PrintWriter`** (§2.2, §3.1) from a blank file in under 5 minutes, compiling first try;
-* explain, without notes, why each of these is wrong: `long r = a * b;` · `(a, b) -> a - b` · `map.get(x) == map.get(y)` · `int k = treeMap.floorKey(x);` · `x % 2 == 1` for odd · `static` memo tables on LeetCode;
-* show your multiset passing 100 000 random operations against the brute force.
+- [ ] I score at least 20 of 22 on the lab (§17) without running anything.
+- [ ] I can write the **OA skeleton with `FastReader` and `PrintWriter`** (§2.2, §3.1) from a blank file in under 5 minutes, compiling first try.
+- [ ] I can explain, without notes, why each of these is wrong: `long r = a * b;` · `(a, b) -> a - b` · `map.get(x) == map.get(y)` · `x % 2 == 1` for odd · `static` memo tables on LeetCode.

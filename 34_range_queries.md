@@ -1,7 +1,7 @@
 # Chapter 34 — Range Queries: Fenwick, Segment Tree, Sparse Table
 
-> **Part VII · Week 31** · **S-tier** · Prerequisites: Ch 8 (prefix sums), Ch 9 §5 (coordinate compression), Ch 10, Ch 17 (`x & -x`), Ch 19 (recursion on a binary tree), Ch 33 §6
-> **Problems:** 6 worked (1 ★) · 8 practice · 3 stretch · **Time:** about 10 hours
+> **Part VII** · **S-tier** · Prerequisites: Ch 8 (prefix sums), Ch 9 §5 (coordinate compression), Ch 10, Ch 17 (`x & -x`), Ch 19 (recursion on a binary tree), Ch 33 §6
+> **Problems:** 6 worked (1 ★) · 8 practice · 3 stretch
 
 Ch 8 answered "sum of `a[l..r]`" in O(1) after an O(n) precomputation. That works only while the array **never changes**. This chapter covers what to do when updates and queries are interleaved, which is where interviews put "design a structure" and OAs put their last problem.
 
@@ -292,7 +292,7 @@ static int assign(int node, int l, int r, int need) {
 }
 
 public static void main(String[] args) throws IOException {
-    FastReader in = new FastReader(System.in);           // Ch 4 §2.2
+    FastReader in = new FastReader(System.in);           // Ch 3 §2.2
     int n = in.nextInt(), m = in.nextInt();
     int[] h = new int[n];
     for (int i = 0; i < n; i++) h[i] = in.nextInt();

@@ -1,7 +1,7 @@
 # Chapter 33 — DP VII: Faster Transitions
 
-> **Part VI · Week 28** · **S-tier** · Prerequisites: Ch 8 (prefix sums), Ch 10 (boundary binary search), Ch 12 (monotonic deque), Ch 18 (modular arithmetic), Ch 27–29
-> **Problems:** 5 worked (1 ★) · 5 practice · 2 stretch · **Time:** about 7 hours
+> **Part VI** · **S-tier** · Prerequisites: Ch 8 (prefix sums), Ch 10 (boundary binary search), Ch 12 (monotonic deque), Ch 18 (modular arithmetic), Ch 27–29
+> **Problems:** 5 worked (1 ★) · 5 practice · 2 stretch
 
 Ch 27 step 6 says a DP costs **(number of states) × (cost of one transition)**. Every DP so far had cheap transitions: two or three options, or a short loop. This chapter is about the DPs whose state count is fine but whose transition is **a loop over many earlier states**, giving O(n²) or O(n·k) when only O(n log n) passes.
 
@@ -116,7 +116,7 @@ public int maxResult(int[] nums, int k) {
 
 > `best[i] = nums[i] + max(0, max best[i − k .. i − 1])`
 
-The answer is `max(best[i])` over all i, because the subsequence can end anywhere. This is Jump Game VI with two changes: the `max(0, …)` lets a subsequence start fresh (Kadane's idea, Ch 1 practice), and the answer is a max over all ends.
+The answer is `max(best[i])` over all i, because the subsequence can end anywhere. This is Jump Game VI with two changes: the `max(0, …)` lets a subsequence start fresh (Kadane's idea, Ch 27), and the answer is a max over all ends.
 
 ```java
 public int constrainedSubsetSum(int[] nums, int k) {
@@ -253,7 +253,7 @@ public int kInversePairs(int n, int k) {
 **False friends:**
 * **Unweighted** interval selection (Non-overlapping Intervals, Ch 14): greedy by end time, no DP.
 * Window max where values only increase: a running max is enough.
-* "Jump at most nums[i] steps" (Jump Game I/II): the jump range varies per index *forward*, and a greedy farthest-reach (Ch 2 §6) beats any DP.
+* "Jump at most nums[i] steps" (Jump Game I/II): the jump range varies per index *forward*, and a greedy farthest-reach (Appendix D §6) beats any DP.
 
 ---
 
@@ -266,7 +266,7 @@ public int kInversePairs(int n, int k) {
 | Storing **values** in the deque | Store **indices**; you need them to expire the front |
 | Off-by-one in prefix arrays | `prefix[x]` = the sum of the first x entries; the range `[lo, hi]` is `prefix[hi + 1] − prefix[lo]` |
 | Clamping a window start below 0 | `Math.max(lo, 0)`, and skip windows with `hi < 0` |
-| Sorting job indices with `int[]` and a comparator | Use `Integer[]` (Ch 4), or sort `int[][]` rows |
+| Sorting job indices with `int[]` and a comparator | Use `Integer[]` (Ch 3), or sort `int[][]` rows |
 
 ---
 

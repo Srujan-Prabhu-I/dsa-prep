@@ -1,7 +1,7 @@
 # Chapter 17 — Bit Manipulation
 
-> **Part III · Week 15** · Prerequisites: Ch 3 §5 (counting subsets), Ch 4 §12 (Java's shift rules), Ch 7, Ch 12 §4 (contribution)
-> **Problems:** 6 worked (1 ★) · 8 practice · 3 stretch · **Time:** about 6 hours
+> **Part III** · Prerequisites: Ch 2 §5 (counting subsets), Ch 3 §12 (Java's shift rules), Ch 7, Ch 12 §4 (contribution)
+> **Problems:** 6 worked (1 ★) · 8 practice · 3 stretch
 
 An `int` is 32 yes/no switches. Bit manipulation means working on those switches directly. That gives you three things: **compact sets** (a set of up to 64 small items fits in one `long`, and union or intersection is one instruction), **algebraic tricks** (XOR cancels pairs; `x & −x` isolates the lowest set bit), and a powerful way of thinking, which is to **handle each bit position independently**. The last one is the important one, because many problems about sums, ANDs, ORs or XORs of numbers fall apart into 32 easy problems once you look at one bit at a time.
 
@@ -38,7 +38,7 @@ check:      0000 0101 + 1111 1011 = 1 0000 0000 → the 9th bit falls off, leavi
 
 Two consequences:
 * **Bit 31 is the sign bit.** It's 1 for every negative number.
-* `int` ranges from −2³¹ to 2³¹ − 1, so **`Integer.MIN_VALUE` has no positive twin** (Ch 4 §9). Its negation is itself.
+* `int` ranges from −2³¹ to 2³¹ − 1, so **`Integer.MIN_VALUE` has no positive twin** (Ch 3 §9). Its negation is itself.
 
 ### 0.3 The operators
 
@@ -52,7 +52,7 @@ Two consequences:
 | `a >> k` | shift right, copying the sign bit = divide by 2ᵏ, rounding *down* | — |
 | `a >>> k` | shift right, filling with 0 (treats the bits as unsigned) | — |
 
-Java-specific rules from Ch 4 §12 still apply. Shift distances are taken mod 32 (`1 << 32 == 1`), so use `1L << k` for k ≥ 31. Comparisons bind tighter than `&`, so **parenthesise every bitwise expression**: `(x & 1) == 0`.
+Java-specific rules from Ch 3 §12 still apply. Shift distances are taken mod 32 (`1 << 32 == 1`), so use `1L << k` for k ≥ 31. Comparisons bind tighter than `&`, so **parenthesise every bitwise expression**: `(x & 1) == 0`.
 
 ### 0.4 The idioms
 
@@ -107,7 +107,7 @@ s = 1011 (11)  →  s - 1 = 1010, & m = 1010 (10)  →  s - 1 = 1001, & m = 1001
   →  0001 & m = 0001 (1)  →  0000: stop          submasks: 11, 10, 9, 8, 3, 2, 1 (and 0)
 ```
 
-Subtracting 1 borrows through the low bits, and `& m` throws away every bit outside m, so the loop steps through exactly the 2³ = 8 subsets of m's three bits, in decreasing order. Over all masks m, the submask loops run **3ⁿ** times in total (Ch 3 §5: each item is outside m, in m but not in s, or in both). Bitmask DP (Ch 32) is built on these loops.
+Subtracting 1 borrows through the low bits, and `& m` throws away every bit outside m, so the loop steps through exactly the 2³ = 8 subsets of m's three bits, in decreasing order. Over all masks m, the submask loops run **3ⁿ** times in total (Ch 2 §5: each item is outside m, in m but not in s, or in both). Bitmask DP (Ch 32) is built on these loops.
 
 **XOR algebra.** These three facts power half the tricks in this chapter:
 

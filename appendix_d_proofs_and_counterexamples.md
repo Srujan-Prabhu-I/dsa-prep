@@ -1,7 +1,7 @@
-# Chapter 2 — Proofs and Counterexamples
+# Appendix D — Proving and Breaking Ideas
 
-> **Part 0 · Week 2** · Prerequisites: Ch 1, Ch 4 Part A, and Ch 4 §8 and §14 (lambdas and sorting with a comparator)
-> **Problems:** 6 worked (1 ★) · 10 prove-or-refute claims · 4 practice · **Time:** about 6 hours
+> **Read before Ch 26 (Greedy)** · Prerequisites: Ch 1–25, [Appendix C](appendix_c_problem_solving_method.md) · Used by: Ch 26–33, the Mixed Sets
+> **Problems:** 6 worked (1 ★) · 10 prove-or-refute claims · 4 practice
 
 In easy rounds, people fail because they find no idea. In hard rounds, they fail because they **believe a wrong one**. They code a plausible rule, it passes the examples, and it fails hidden test 37. In a live interview it's worse, because the interviewer usually knows the counterexample and is waiting to see whether you'll find it.
 
@@ -10,7 +10,7 @@ This chapter gives you two complementary skills:
 * **Proving:** a short argument, a few sentences rather than a formal paper, that would convince a sceptical interviewer who is actively looking for an input where you're wrong.
 * **Breaking:** a systematic way to find the input that kills a wrong idea, by hand in two minutes or by machine in two seconds.
 
-You'll use five proof tools throughout the book. Each one has a one-sentence form you can say out loud (§9).
+You've already met several of these arguments informally (invariants in Ch 11 and Ch 12, dominance in Ch 12, exchange arguments in Ch 9 and Ch 14). This appendix names the five proof tools and makes them deliberate. Each has a one-sentence form you can say out loud (§9).
 
 ---
 
@@ -76,7 +76,7 @@ public int removeDuplicates(int[] nums) {
 
 ### Worked: [why Boyer–Moore majority voting works](https://leetcode.com/problems/why-boyer-moore-majority-voting-works/)
 
-Ch 1's practice set included **Majority Element**: an element occurs more than n/2 times, so find it in O(1) space. The standard solution is short, but it's believable only once you see the invariant:
+Appendix C's practice included **Majority Element**: an element occurs more than n/2 times, so find it in O(1) space. The standard solution is short, but it's believable only once you see the invariant:
 
 ```java
 public int majorityElement(int[] nums) {
@@ -103,7 +103,7 @@ The proof used "more than n/2" exactly once, at the end. Without a guaranteed ma
 
 **Induction** proves a statement `P(n)` for every `n`: prove `P` for the smallest case (the *base*), then prove that `P` for smaller cases implies `P(n)` (the *step*). You've already seen it twice:
 
-* Ch 1, Derivation D: "greedy's t-th ball is no further right than any valid placement's t-th ball" was proved for `t = 1`, then for `t + 1` from `t`.
+* Appendix C, Derivation D: "greedy's t-th ball is no further right than any valid placement's t-th ball" was proved for `t = 1`, then for `t + 1` from `t`.
 * Every loop invariant above is induction on the iteration count.
 
 **The recursive contract** is the same idea applied to recursive functions. To trust a recursive function, check two things:
@@ -111,7 +111,7 @@ The proof used "more than n/2" exactly once, at the end. Without a guaranteed ma
 1. its base cases return the right answer;
 2. *assuming* every recursive call on a smaller input returns the right answer, this call combines those answers correctly.
 
-You never trace the whole recursion in your head. You trust the contract on smaller inputs, exactly as induction trusts `P` for smaller `n`. Ch 6 makes this the main way you write recursion.
+You never trace the whole recursion in your head. You trust the contract on smaller inputs, exactly as induction trusts `P` for smaller `n`. Ch 6 made this the main way you write recursion.
 
 ---
 
@@ -159,7 +159,7 @@ Sorting numerically in descending order fails: `[30, 3]` would give `"303"`, but
 
 **Adjacent swap.** In any arrangement, suppose block `a` sits right before block `b` and `b + a > a + b`. Swapping the two blocks leaves everything before and after unchanged, and the middle section, which has a fixed length, gets larger. So the whole number gets larger. An optimal arrangement therefore has no such adjacent pair, which means it's sorted by this rule.
 
-**But is the rule a consistent ordering?** This is the step people skip. Comparators must be **transitive** (if `a` before `b` and `b` before `c`, then `a` before `c`), or sorting produces garbage, as Ch 4 §14 warned. Here's the proof. Write `|x|` for the number of digits of `x`. As numbers, `a + b` (concatenated) = `a · 10^|b| + b`. So
+**But is the rule a consistent ordering?** This is the step people skip. Comparators must be **transitive** (if `a` before `b` and `b` before `c`, then `a` before `c`), or sorting produces garbage, as Ch 3 §14 warned. Here's the proof. Write `|x|` for the number of digits of `x`. As numbers, `a + b` (concatenated) = `a · 10^|b| + b`. So
 
 > `a + b > b + a` ⟺ `a · 10^|b| + b > b · 10^|a| + a` ⟺ `a · (10^|b| − 1) > b · (10^|a| − 1)` ⟺ `a / (10^|a| − 1) > b / (10^|b| − 1)`.
 
@@ -185,7 +185,7 @@ public String largestNumber(int[] nums) {
 
 Use this when a greedy algorithm builds its solution step by step. Define a **measure of progress**. Then show by induction that **after every step, greedy's progress is at least as good as any other solution's progress after the same number of steps**. If greedy is never behind, it can't finish behind.
 
-Ch 1's Magnetic Force proof was this argument (greedy's t-th ball is never further right). Here is another.
+Appendix C's Magnetic Force proof was this argument (greedy's t-th ball is never further right). Here is another.
 
 ### Worked: [Jump Game II](https://leetcode.com/problems/jump-game-ii/)
 
@@ -233,7 +233,7 @@ This is a greedy that *stays ahead*: after `j` jumps, nobody can be further righ
 
 ## 7. Tool 5: dominance and "moving" arguments
 
-**Dominance** (from Ch 1, Derivation B): candidate `j` can be thrown away forever because some other candidate `k` is **at least as good for every future question**. To prove it, name the future question and compare `j` and `k` on it.
+**Dominance** (Ch 12; Appendix C, Derivation B): candidate `j` can be thrown away forever because some other candidate `k` is **at least as good for every future question**. To prove it, name the future question and compare `j` and `k` on it.
 
 **Moving argument:** to show the optimum is at some point `x*`, start from any other point `x` and show that **moving toward `x*` never increases the cost**.
 
@@ -342,7 +342,7 @@ Two facts about machine search:
 * **A single mismatch is a disproof.** You're done: the rule is wrong.
 * **No mismatch is evidence, not proof.** "It held up to 50" doesn't mean it holds at 51. Greedy really is optimal for coins `{1, 5, 10, 25}`, but you'd still need a proof to be sure.
 
-Ch 5 turns this into a general **stress-testing harness** that you'll use on every problem.
+It's the same idea as the stress harness from Ch 5, pointed at a rule instead of a finished solution.
 
 ### 8.4 A small gallery of plausible, wrong rules
 
@@ -396,14 +396,14 @@ For each claim, decide whether it's true or false. If it's true, write the one-s
 <details><summary>Answers</summary>
 
 1. **False.** `[−1, 2, 3, −1]`: the best is `[2, 3]` = 5, while the whole array is 3 and the best single element is 3.
-2. **True (monotone).** With positive values, a window that is too big stays too big as `r` grows. So the smallest valid `l` for `r + 1` can't be less than the one for `r`. (Ch 11 builds the sliding window on this.)
+2. **True (monotone).** With positive values, a window that is too big stays too big as `r` grows. So the smallest valid `l` for `r + 1` can't be less than the one for `r`. (Ch 11's sliding window rests on this.)
 3. **True (adjacent swap).** If a longer job sits right before a shorter one, swapping them cuts the second customer's wait by the difference and changes nothing else.
 4. **False.** `[1, 10], [2, 3], [4, 5]`: earliest start takes `[1, 10]` and gets 1 meeting; the optimum is 2.
 5. **True (dominance).** Sorted means `a[l′] ≥ a[l]`, so `a[l′] + a[r] ≥ a[l] + a[r] > target`. The value `a[r]` can be discarded. (This is the core of two pointers, Ch 11.)
 6. **True (invariant).** Each run of equal values is announced by exactly one index where the value changes, except the first run, which is counted by the "1".
 7. **True.** A block of more than n/2 equal values in a sorted array must cover the middle index.
 8. **False.** `[1, 2, 9]`: the mean 4 needs 3 + 2 + 5 = 10 moves; the median 2 needs 1 + 0 + 7 = 8.
-9. **True (stays ahead).** After each part, greedy's cut is at least as far right as any valid split's corresponding cut. That's the same argument as Ch 1, Derivation D.
+9. **True (stays ahead).** After each part, greedy's cut is at least as far right as any valid split's corresponding cut. That's the same argument as Appendix C, Derivation D.
 10. **Sum true, product false.** `[−5, −4, 1, 2]`, k = 2: the largest two give 1 · 2 = 2, but (−5)(−4) = 20.
 </details>
 

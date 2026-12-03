@@ -1,7 +1,7 @@
 # Chapter 37 — Synthesis Techniques & the Out-of-Scope Guide
 
-> **Part VII · Week 33** · **S-tier** · Prerequisites: Ch 3 (counting per element), Ch 10, Ch 12 §4 (contribution), Ch 17 (subset enumeration), Ch 24 (DSU, offline processing)
-> **Problems:** 4 worked (1 ★) · 5 practice · 2 stretch · **Time:** about 8 hours
+> **Part VII** · **S-tier** · Prerequisites: Ch 2 (counting per element), Ch 10, Ch 12 §4 (contribution), Ch 17 (subset enumeration), Ch 24 (DSU, offline processing)
+> **Problems:** 4 worked (1 ★) · 5 practice · 2 stretch
 
 This chapter has two halves.
 
@@ -25,7 +25,7 @@ This chapter has two halves.
 
 ## 2. Contribution: count per element, not per structure
 
-Ch 3 counted pairs of nested subsets "per element" (3ⁿ). Ch 12 §4 summed subarray minimums by asking each element how many subarrays it is the minimum of. **The general move:**
+Ch 2 counted pairs of nested subsets "per element" (3ⁿ). Ch 12 §4 summed subarray minimums by asking each element how many subarrays it is the minimum of. **The general move:**
 
 > Σ over structures S of f(S) = Σ over elements x of (x's share of f) × (the number of structures in which x has that share).
 
@@ -192,7 +192,7 @@ private void attach(int[][] g, DSU dsu, int r, int c) {    // join brick (r, c) 
 These aren't algorithms. They are **bounds you prove** to show that an apparently slow loop is fast.
 
 * **Few distinct values.** The bitwise OR of the subarrays ending at i takes at most about 30 distinct values (each new value adds at least one bit, Ch 17). The GCD of the subarrays ending at i takes O(log V) distinct values (each change at least halves it). So "for each end, keep the set of distinct values" is O(n log V), not O(n²).
-* **Harmonic sums.** Looping over the multiples of every d ≤ n costs n/1 + n/2 + … + n/n = O(n log n) (the harmonic sum of Ch 3 §2.1, used for the sieves of Ch 18).
+* **Harmonic sums.** Looping over the multiples of every d ≤ n costs n/1 + n/2 + … + n/n = O(n log n) (the harmonic sum of Ch 2 §2.1, used for the sieves of Ch 18).
 * **√ splits.** If item sizes sum to S, at most about √(2S) of the sizes are distinct, since 1 + 2 + … + k ≤ S. And with "heavy" items (more than √n occurrences) and "light" ones, there are at most √n heavy items, while the light ones are each cheap. One such split often turns O(n²) into O(n√n).
 * **The answer is bounded by the input.** For example, the k-th smallest of something is at most k steps from a known start, or the number of operations is at most log n. When the answer is provably small, iterate over the **answer** instead of over the input.
 * **Few reachable states.** Sometimes the state space looks huge, but an exchange argument shows that only a few states are worth visiting. *Example:* the fewest operations to bring x ≤ 10¹⁸ down to 1, where each operation subtracts 1, halves an even x, or divides a multiple of 3 by 3. Memoising f(x − 1) would visit up to 10¹⁸ values. But **subtracting 1 more than x mod 2 times and then halving is never better than halving first** (two subtractions before a halving equal one after it). So the only useful moves are "drop to the nearest multiple of 2, then halve" and "drop to the nearest multiple of 3, then divide":
@@ -267,7 +267,7 @@ These aren't algorithms. They are **bounds you prove** to show that an apparentl
 | :--- | :--- |
 | Two elements both claiming one unit of f (ties) | Fix the owner: first occurrence, or a strict left / non-strict right boundary |
 | `int` products in contribution sums | Cast one factor to `long` before multiplying |
-| Meet in the middle with `List<Integer>` of 2²⁰ sums | Use `int[]` (boxing costs ~16 bytes and a pointer each; Ch 4) |
+| Meet in the middle with `List<Integer>` of 2²⁰ sums | Use `int[]` (boxing costs ~16 bytes and a pointer each; Ch 3) |
 | Reverse time: forgetting cells that were never there | Decrement-on-apply, increment-on-undo, and act only on transitions to "present" |
 | Offline answers written in the sorted order | Carry the original index and write `answer[idx]` |
 

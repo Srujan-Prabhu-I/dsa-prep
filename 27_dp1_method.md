@@ -1,9 +1,9 @@
 # Chapter 27 — DP I: From Brute Recursion to Tables
 
-> **Part VI · Week 24** · Prerequisites: Ch 1 (Derivation C), Ch 2 (exchange/cut-and-paste), Ch 6 (recursion, memoisation), Ch 22 (DP in topological order)
-> **Problems:** 6 worked (1 ★) · 8 practice · 3 stretch · **Time:** about 9 hours
+> **Part VI** · Prerequisites: Appendix C (Derivation C), Appendix D (exchange/cut-and-paste), Ch 6 (recursion, memoisation), Ch 22 (DP in topological order)
+> **Problems:** 6 worked (1 ★) · 8 practice · 3 stretch
 
-Dynamic programming has a reputation for being mysterious, because it's often taught as a zoo of recurrences to memorise. It isn't a zoo. It's **one method**, and you've already used it three times without the name: Longest Arithmetic Subsequence in Ch 1, Fibonacci in Ch 6, and topological DP in Ch 22. This chapter makes the method explicit, in six steps you write down for every DP problem, and shows how to go from a slow, obviously correct recursion to a fast table, one mechanical step at a time.
+Dynamic programming has a reputation for being mysterious, because it's often taught as a zoo of recurrences to memorise. It isn't a zoo. It's **one method**, and you've already used it three times without the name: Longest Arithmetic Subsequence in Appendix C, Fibonacci in Ch 6, and topological DP in Ch 22. This chapter makes the method explicit, in six steps you write down for every DP problem, and shows how to go from a slow, obviously correct recursion to a fast table, one mechanical step at a time.
 
 Chapters 28–33 apply this method to every family of DP problems. **This is the chapter to master before them**, and the one to reread when a DP problem resists.
 
@@ -13,14 +13,14 @@ Chapters 28–33 apply this method to every family of DP problems. **This is the
 
 A problem is ready for DP when two things are true:
 
-1. **Optimal substructure.** An optimal solution to the problem is built from optimal solutions to **smaller instances of the same problem**. You prove this with a *cut-and-paste* argument (Ch 1 Derivation C): if part of an optimal solution weren't optimal for its own subproblem, you could cut it out and paste in a better one, which would make the whole thing better, a contradiction.
+1. **Optimal substructure.** An optimal solution to the problem is built from optimal solutions to **smaller instances of the same problem**. You prove this with a *cut-and-paste* argument (Appendix C, Derivation C): if part of an optimal solution weren't optimal for its own subproblem, you could cut it out and paste in a better one, which would make the whole thing better, a contradiction.
 2. **Overlapping subproblems.** The brute-force recursion solves the **same subproblems over and over**. That's the Fibonacci tree from Ch 6 §0.3.
 
 **DP = solve each distinct subproblem once, remember the answer, and combine.** The cost is
 
 > **(number of distinct subproblems) × (work to combine each one)**,
 
-the rule from Ch 3 §4.
+the rule from Ch 2 §4.
 
 ---
 
@@ -193,7 +193,7 @@ That's O(n · L · L) for word length L, counting the substring and its hash. No
 
 > Return the largest product of a contiguous subarray (values may be negative or zero).
 
-The first try mirrors Kadane (Ch 1 practice): `maxEnding[i] = max(nums[i], maxEnding[i−1] · nums[i])`. **It's wrong**, and seeing why teaches step 1. On `[−2, 3, −4]`, the best product ending at 3 is 3, and the formula then gives max(−4, 3 · −4) = −4 for the last position. But the true best is (−2 · 3) · (−4) = 24, which extends the **smallest** product ending at 3, namely −6. Multiplying by a negative number turns the smallest value into the largest.
+The first try mirrors Kadane (Appendix C practice): `maxEnding[i] = max(nums[i], maxEnding[i−1] · nums[i])`. **It's wrong**, and seeing why teaches step 1. On `[−2, 3, −4]`, the best product ending at 3 is 3, and the formula then gives max(−4, 3 · −4) = −4 for the last position. But the true best is (−2 · 3) · (−4) = 24, which extends the **smallest** product ending at 3, namely −6. Multiplying by a negative number turns the smallest value into the largest.
 
 **Fix the state, not the transition: keep both the largest and the smallest product ending at each index.**
 
@@ -221,7 +221,7 @@ public int maxProduct(int[] nums) {
 
 > Choose a value x from `nums`, earn x, and delete every copy of x − 1 and x + 1. Repeat. Return the maximum you can earn.
 
-It doesn't look like House Robber, until you **change what you iterate over** (Ch 1, move 7). Iterate over **values** instead of positions. Taking value v means taking *every* copy of it (once you take one, nothing stops you taking the rest), which earns `v · count(v)`, and it forbids v − 1 and v + 1, its neighbours on the number line. That's House Robber on the array `points[v] = v · count(v)`:
+It doesn't look like House Robber, until you **change what you iterate over** (Appendix C, move 7). Iterate over **values** instead of positions. Taking value v means taking *every* copy of it (once you take one, nothing stops you taking the rest), which earns `v · count(v)`, and it forbids v − 1 and v + 1, its neighbours on the number line. That's House Robber on the array `points[v] = v · count(v)`:
 
 ```java
 public int deleteAndEarn(int[] nums) {
@@ -249,7 +249,7 @@ O(n + maxValue). **Before inventing a new DP, ask whether the problem is a known
 | :--- | :--- | :--- |
 | Writing it | Easiest: it's the brute force plus a cache | You must choose the evaluation order |
 | States visited | Only the reachable ones (good when most states are unused) | All of them |
-| Recursion depth | Can overflow on 10⁴–10⁵ states (Ch 4 §16) | None |
+| Recursion depth | Can overflow on 10⁴–10⁵ states (Ch 3 §16) | None |
 | Space rolling | Not possible | Easy, once the dependencies are clear |
 | Speed in Java | Slower (calls, and boxing if you use a `HashMap` cache) | Faster (array loops) |
 

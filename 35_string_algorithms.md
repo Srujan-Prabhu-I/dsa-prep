@@ -1,7 +1,7 @@
 # Chapter 35 — String Algorithms
 
-> **Part VII · Week 32** · **S-tier** · Prerequisites: Ch 4 (String costs), Ch 5 (strings), Ch 7 (hashing), Ch 10 (binary search on the answer), Ch 18 §4 (modular arithmetic)
-> **Problems:** 7 worked (1 ★) · 7 practice · 2 stretch · **Time:** about 9 hours
+> **Part VII** · **S-tier** · Prerequisites: Ch 3 (String costs), Ch 5 (strings), Ch 7 (hashing), Ch 10 (binary search on the answer), Ch 18 §4 (modular arithmetic)
+> **Problems:** 7 worked (1 ★) · 7 practice · 2 stretch
 
 Three tools, each answering a question the naive approach answers in O(n·m) or worse:
 * the **prefix function**: where does a pattern occur, and how does a string overlap itself?
@@ -60,7 +60,7 @@ static int[] prefixFunction(String s) {
 }
 ```
 
-**Why O(n), although there's a loop inside a loop (amortised, Ch 3).** k goes up by at most 1 per i, and every iteration of the `while` loop lowers it by at least 1. It never goes below 0, so the total number of decreases is at most the total number of increases, ≤ n.
+**Why O(n), although there's a loop inside a loop (amortised, Ch 2).** k goes up by at most 1 per i, and every iteration of the `while` loop lowers it by at least 1. It never goes below 0, so the total number of decreases is at most the total number of increases, ≤ n.
 
 **What a fallback looks like in a search.** Pattern `ababc` has pi = `[0, 0, 1, 2, 0]`. Searching the text `abababc`:
 
@@ -333,7 +333,7 @@ private int duplicateStart(Hasher h, int n, int len) {      // the start of a re
 | A separator that can appear in the input | Choose a character outside the alphabet (`#`, `\u0000`) |
 | Negative values after subtracting hashes | `((x % M) + M) % M` |
 | A modulus above about 3·10⁹ | Products overflow `long`; stay near 10⁹ per modulus |
-| `substring` inside a loop | It copies, O(length) each time (Ch 4): compare hashes or indices instead |
+| `substring` inside a loop | It copies, O(length) each time (Ch 3): compare hashes or indices instead |
 | Forgetting `z[0]` | Set `z[0] = n` explicitly if the problem counts the whole string |
 | Summing Z values in `int` | Up to n(n + 1) / 2: `long` |
 

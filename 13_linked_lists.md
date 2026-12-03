@@ -1,7 +1,7 @@
 # Chapter 13 — Linked Lists: Pointer Surgery
 
-> **Part II · Week 11** · Prerequisites: Ch 1–12 (especially Ch 2 invariants, Ch 6 recursion)
-> **Problems:** 6 worked (1 ★) · 8 practice · 2 stretch · **Time:** about 7 hours
+> **Part II** · Prerequisites: Ch 1–12 (especially Ch 6 recursion)
+> **Problems:** 6 worked (1 ★) · 8 practice · 2 stretch
 
 Linked lists show up in interviews far more often than in real code, for one reason: they test whether you can **change references without losing anything**. The algorithms are short. The difficulty is purely in the order of assignments, the empty and one-node cases, and the head of the list. This chapter gives you three habits that remove almost all of those bugs (draw it, save before you overwrite, use a dummy node), and two genuinely clever ideas: fast/slow pointers, with their proof, and weaving a copy into the original.
 
@@ -207,7 +207,7 @@ public ListNode reverseList(ListNode head) {
 }
 ```
 
-The recursive version uses O(n) stack. On a 10⁵-node list it can overflow the Java stack (Ch 4 §16), so prefer the iterative one unless the list is short.
+The recursive version uses O(n) stack. On a 10⁵-node list it can overflow the Java stack (Ch 3 §16), so prefer the iterative one unless the list is short.
 
 ### Worked P1b · [Reverse Nodes in k-Group](https://leetcode.com/problems/reverse-nodes-in-k-group/)
 

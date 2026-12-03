@@ -1,9 +1,9 @@
 # Chapter 6 — Recursion & Backtracking
 
-> **Part I · Week 4** · Prerequisites: Ch 1–5
-> **Problems:** 9 worked (1 ★) · 10 practice · 3 stretch · **Time:** about 9 hours
+> **Part I** · Prerequisites: Ch 1–5
+> **Problems:** 9 worked (1 ★) · 10 practice · 3 stretch
 
-Recursion is the first idea in this book that people often "understand" by watching, and then can't produce on a blank page. The reason is almost always the same: they try to *trace* the recursion in their head, every call and every return, and drown. This chapter teaches the other way, the one that scales. You **state what a function promises**, check the smallest cases, and **trust the promise** for the smaller calls. That's induction from Ch 2, and once it clicks, recursion stops being mysterious.
+Recursion is the first idea in this book that people often "understand" by watching, and then can't produce on a blank page. The reason is almost always the same: they try to *trace* the recursion in their head, every call and every return, and drown. This chapter teaches the other way, the one that scales. You **state what a function promises**, check the smallest cases, and **trust the promise** for the smaller calls. That's mathematical induction, and once it clicks, recursion stops being mysterious.
 
 Then we use recursion to **search**: try every possibility, but abandon a branch the moment it can't succeed. That's *backtracking*. It's how you solve "return all …" problems, puzzles like N-Queens and Sudoku, and every problem where n is small enough that trying everything is the intended answer.
 
@@ -45,12 +45,12 @@ sumFrom(a, 0) returns 4 + 8 = 12           stack: [i=0]
 ```
 
 Two consequences:
-* **Depth costs memory.** n nested calls use O(n) stack space, even if nothing else is allocated. Java's default stack holds roughly 10⁴–10⁵ frames (Ch 4 §16), so a recursion over 10⁵ elements can crash with `StackOverflowError`, while a loop wouldn't.
+* **Depth costs memory.** n nested calls use O(n) stack space, even if nothing else is allocated. Java's default stack holds roughly 10⁴–10⁵ frames (Ch 3 §16), so a recursion over 10⁵ elements can crash with `StackOverflowError`, while a loop wouldn't.
 * **Each frame's variables are private.** That's why recursion is a natural fit for problems where every branch needs its own state.
 
 ### 0.3 The recursion tree, and how it can explode
 
-When a call makes **more than one** recursive call, the calls form a tree (Ch 3 §4). The total work is the number of nodes in that tree times the work per node.
+When a call makes **more than one** recursive call, the calls form a tree (Ch 2 §4). The total work is the number of nodes in that tree times the work per node.
 
 ### Worked R0a · [Fibonacci Number](https://leetcode.com/problems/fibonacci-number/)
 
@@ -77,7 +77,7 @@ It's correct, but look at the tree for `fib(5)`:
  fib(2) fib(1) ...   ...  ...
 ```
 
-`fib(3)` is computed twice and `fib(2)` three times. The number of calls grows like 1.6ⁿ: computing `fib(30)` makes 2 692 537 calls to find a number we could build in 30 steps. The waste is **the same subproblem solved again and again**, which is the "overlapping subproblems" bottleneck from Ch 1 §2. Two fixes:
+`fib(3)` is computed twice and `fib(2)` three times. The number of calls grows like 1.6ⁿ: computing `fib(30)` makes 2 692 537 calls to find a number we could build in 30 steps. The waste is **the same subproblem solved again and again**, a bottleneck called **overlapping subproblems**. Two fixes:
 
 * **Remember each answer the first time it's computed** (*memoisation*), so every `fib(k)` is computed once: O(n). That's the doorway to dynamic programming, Ch 27.
 * **Build upwards with a loop**, keeping only the last two values:
@@ -133,7 +133,7 @@ To write a recursive function, write its **contract** first, in one sentence: *"
 2. **Recursive case.** *Assume* `f` already honours its contract on every strictly smaller input. Using those answers, build the answer for `x`.
 3. **Progress.** Check that every recursive call really is on a smaller input.
 
-If all three hold, `f` is correct by induction (Ch 2 §4). You never trace it. If the code is wrong, the bug is in exactly one of these three places: the contract is vague, a base case is wrong, or the combine step is wrong.
+If all three hold, `f` is correct by induction (Appendix D §4 states it formally). You never trace it. If the code is wrong, the bug is in exactly one of these three places: the contract is vague, a base case is wrong, or the combine step is wrong.
 
 ### Worked B1 · [K-th Symbol in Grammar](https://leetcode.com/problems/k-th-symbol-in-grammar/)
 
@@ -185,7 +185,7 @@ void backtrack(State state) {
 }
 ```
 
-**Why "undo" instead of passing a fresh copy down each branch?** A copy per call costs O(n) each time (Ch 3 §6). Instead, one shared state is changed on the way down and restored on the way up, so every branch sees exactly the state it expects. The rule that makes this work:
+**Why "undo" instead of passing a fresh copy down each branch?** A copy per call costs O(n) each time (Ch 2 §6). Instead, one shared state is changed on the way down and restored on the way up, so every branch sees exactly the state it expects. The rule that makes this work:
 
 > **Invariant:** when `backtrack` returns, the state is exactly what it was when it was called.
 
@@ -443,7 +443,7 @@ Every branch leads to at least one valid answer, so there are **no dead ends**: 
 
 ## 4. Estimating the size of a search
 
-Before writing a backtracking solution, **estimate the tree** and check it against the budget (Ch 1 §2):
+Before writing a backtracking solution, **estimate the tree** and check it against the budget (Ch 2 §8):
 
 | Search | Leaves (worst case) | Safe up to about |
 | :--- | :--- | :--- |
@@ -466,7 +466,7 @@ Then multiply by the work done at each leaf (often copying an answer: O(n)).
 | The same sub-search repeats | Fibonacci; "can the rest of the string be split into dictionary words?" asked again and again from the same position | **Memoisation / DP** (Ch 27): remember each sub-answer |
 | You need a *count* or an *optimum*, not a list, and n is large | Number of ways to climb 1000 stairs | **DP** (Ch 27–28): counting doesn't require enumerating |
 | n is around 40 for subsets | Closest subset sum with 40 numbers: 2⁴⁰ ≈ 10¹² | **Meet in the middle** (Ch 37): 2 × 2²⁰ |
-| The recursion is too deep | DFS on a path-shaped input of 10⁵ nodes | An **explicit stack** (Ch 19, Ch 21), or a bigger thread stack in an OA (Ch 4 §16) |
+| The recursion is too deep | DFS on a path-shaped input of 10⁵ nodes | An **explicit stack** (Ch 19, Ch 21), or a bigger thread stack in an OA (Ch 3 §16) |
 
 The first row is the important one. **If the same arguments reach your recursive function many times, it's a DP problem in disguise.** You'll see that turned into a method in Ch 27.
 

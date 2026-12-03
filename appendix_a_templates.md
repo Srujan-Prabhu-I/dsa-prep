@@ -4,7 +4,7 @@
 
 **How to use it:**
 * Each template gives its **chapter** (for the derivation and the proof), **when** to use it, and a **rebuild target** time.
-* Once a week in Phase 6, pick five templates at random and rebuild them in a plain editor (Ch 39 §8). Log any that miss the target, and add them to the re-solve schedule.
+* Regularly, pick five templates at random and rebuild them in a plain editor (Ch 39 §8). Log any that miss the target, and add them to the re-solve schedule.
 * Templates marked *(S)* come from S-tier chapters.
 
 **Imports for everything below:** `import java.io.*; import java.util.*;`
@@ -15,11 +15,11 @@
 
 | # | Template | Ch | Target |
 | :-- | :--- | :-: | :-: |
-| A1 | OA skeleton + FastReader + output | 4 | 4 min |
-| A2 | Big-stack thread | 4 | 1 min |
+| A1 | OA skeleton + FastReader + output | 3 | 4 min |
+| A2 | Big-stack thread | 3 | 1 min |
 | A3 | Stress harness | 5 | 5 min |
 | A4 | Boundary binary search, binary search on the answer | 10 | 3 min |
-| A5 | Sorting with comparators | 4, 9 | 2 min |
+| A5 | Sorting with comparators | 3, 9 | 2 min |
 | A6 | Prefix sums + hash counts; difference array | 8 | 3 min |
 | A7 | Two pointers; variable sliding window | 11 | 4 min |
 | A8 | Monotonic stack; monotonic deque | 12 | 4 min |
@@ -39,7 +39,7 @@
 
 ---
 
-## A1 · OA skeleton, FastReader, output (Ch 4 §2–3)
+## A1 · OA skeleton, FastReader, output (Ch 3 §2–3)
 
 ```java
 import java.io.*;
@@ -83,7 +83,7 @@ public class Main {
 
 **When:** every stdin/stdout OA and CSES problem. Space-separated output: build it in a `StringBuilder`, never with `Arrays.toString`.
 
-## A2 · Big-stack thread (Ch 4 §16)
+## A2 · Big-stack thread (Ch 3 §16)
 
 ```java
 public static void main(String[] args) throws InterruptedException {
@@ -143,7 +143,7 @@ static int lowerBound(int[] a, int x) {
 
 **When:** a sorted array (index search), or **feasibility monotone in the answer** (search on the answer: capacity, time, distance). For "the largest value that works", swap the roles: `ok(lo)` true, `ok(hi)` false, return `lo`.
 
-## A5 · Sorting with comparators (Ch 4 §14, Ch 9)
+## A5 · Sorting with comparators (Ch 3 §14, Ch 9)
 
 ```java
 Arrays.sort(intervals, (x, y) -> Integer.compare(x[0], y[0]));               // int[][] by column 0
@@ -154,7 +154,7 @@ for (int i = 0; i < n; i++) order[i] = i;
 Arrays.sort(order, (x, y) -> Integer.compare(key[x], key[y]));
 ```
 
-**Never** write `(x, y) -> x - y`: it overflows (Ch 4 §14). `Arrays.sort(int[])` takes no comparator; sort `Integer[]` or `int[][]` instead.
+**Never** write `(x, y) -> x - y`: it overflows (Ch 3 §14). `Arrays.sort(int[])` takes no comparator; sort `Integer[]` or `int[][]` instead.
 
 ## A6 · Prefix sums + hash counts; difference array (Ch 8)
 
