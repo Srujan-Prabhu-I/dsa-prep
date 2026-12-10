@@ -459,6 +459,279 @@ The fourth row is the classic beginner mistake: sorting an array in a problem ab
 Rank Transform → coordinate compression (§5) · K Closest → selection (P3) or a sort by derived key · H-Index → bounded bucket counting (P4) · Min Increment → sort + greedy (§5) · Doubled Pairs → sort by absolute value + counts (§5) · Car Fleet → sort by position, compare arrival times (§5) · Advantage Shuffle → sort + exchange argument (§5) · Reverse Pairs → counting during the merge (P1) · Maximum Gap → bucket + pigeonhole (P4)
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Rank Transform of an Array</summary>
+
+**Idea.** This is §5's coordinate compression with ranks that start at 1. Sort the distinct values; a value's position in that sorted list, plus one, is its rank. Equal values share one entry in the list, so they share a rank.
+
+```java
+public int[] arrayRankTransform(int[] arr) {
+    int[] distinct = Arrays.stream(arr).distinct().sorted().toArray();
+    Map<Integer, Integer> rankOf = new HashMap<>();
+    for (int r = 0; r < distinct.length; r++) rankOf.put(distinct[r], r + 1);   // ranks start at 1
+    int[] result = new int[arr.length];
+    for (int i = 0; i < arr.length; i++) result[i] = rankOf.get(arr[i]);
+    return result;
+}
+```
+
+**Complexity:** O(n log n) time for the sort, O(n) space.
+
+**Trap:** Rank the **distinct** values, not the sorted array itself: in `[100, 100, 100]` every element is rank 1, not 1, 2, 3. The array can be empty; the code returns an empty array without a special case.
+
+</details>
+
+<details><summary>Solution 2 · K Closest Points to Origin</summary>
+
+**Idea.** Quickselect (P3) on the derived key "squared distance". We want the k closest points in `p[0, k)`, which is the same as putting the k-th closest point at index `k − 1` with everything closer to its left. That is exactly where quickselect stops. Squared distance orders the points the same way as real distance, so no square root is needed.
+
+```java
+public int[][] kClosest(int[][] points, int k) {
+    int[][] p = points.clone();                 // reorder a copy of the rows, not the caller's array
+    Random rng = new Random();
+    int target = k - 1;                         // the k-th closest point's index in sorted order
+    int lo = 0, hi = p.length;                  // invariant: index `target` lies in [lo, hi)
+    while (true) {
+        int pivot = dist(p[lo + rng.nextInt(hi - lo)]);
+        int lt = lo, i = lo, gt = hi;
+        while (i < gt) {
+            int d = dist(p[i]);
+            if (d < pivot) swap(p, lt++, i++);
+            else if (d > pivot) swap(p, i, --gt);
+            else i++;
+        }
+        if (target < lt) hi = lt;
+        else if (target >= gt) lo = gt;
+        else break;                             // p[0, target] are now the k closest
+    }
+    return Arrays.copyOf(p, k);
+}
+
+private int dist(int[] q) { return q[0] * q[0] + q[1] * q[1]; }   // squared: same order, no sqrt
+
+private void swap(int[][] a, int i, int j) { int[] t = a[i]; a[i] = a[j]; a[j] = t; }
+```
+
+**Complexity:** O(n) expected time, O(n) for the copy. (Sorting by the same key is the simpler O(n log n) answer.)
+
+**Trap:** Coordinates are at most 10⁴, so `x² + y²` ≤ 2·10⁸ fits in `int`; with bigger coordinates you'd need `long`. Test `k = n` (every point returned) and ties in distance, such as `(1, 0)` and `(0, 1)`.
+
+</details>
+
+<details><summary>Solution 3 · H-Index</summary>
+
+**Idea.** The h-index is at most n, because you need h papers. So a paper with more than n citations counts the same as one with exactly n: cap at n and use the citation count as a bucket index (P4). Then walk `h` down from n, adding up how many papers have at least `h` citations. The first `h` where that total reaches `h` is the largest one.
+
+```java
+public int hIndex(int[] citations) {
+    int n = citations.length;
+    int[] papers = new int[n + 1];               // papers[c] = papers with c citations (c capped at n)
+    for (int c : citations) papers[Math.min(c, n)]++;
+    int atLeast = 0;                             // papers with at least h citations
+    for (int h = n; h >= 0; h--) {
+        atLeast += papers[h];
+        if (atLeast >= h) return h;              // the first h from the top is the largest
+    }
+    return 0;                                    // not reached: h = 0 always passes
+}
+```
+
+**Complexity:** O(n) time, O(n) space.
+
+**Trap:** Without the cap, one paper with 10⁹ citations would need an array of size 10⁹. Test all zeros (answer 0) and `[100]` (answer 1).
+
+</details>
+
+<details><summary>Solution 4 · Minimum Increment to Make Array Unique</summary>
+
+**Idea.** Sort, then walk left to right: each element must end up at least one more than the element before it. If it's already bigger, leave it alone; otherwise raise it to `previous + 1`. Sorted order is optimal because a smaller value never needs to jump over a bigger one: swapping the targets of two values can only make the total the same or larger (an exchange argument).
+
+```java
+public int minIncrementForUnique(int[] nums) {
+    int[] a = nums.clone();
+    Arrays.sort(a);
+    long moves = 0;                             // can grow like n^2 / 2: add it up in long
+    for (int i = 1; i < a.length; i++) {
+        if (a[i] <= a[i - 1]) {                 // must be at least the previous one plus 1
+            moves += a[i - 1] + 1 - a[i];
+            a[i] = a[i - 1] + 1;                // later elements compare with the raised value
+        }
+    }
+    return (int) moves;                         // LeetCode promises the answer fits in int
+}
+```
+
+**Complexity:** O(n log n) time for the sort.
+
+**Trap:** Compare with the **updated** previous value, not the original one: in `[1, 1, 1]` the third 1 must go to 3, not 2. Many equal values make the total grow like n²/2, so add it up in `long` (LeetCode promises the final answer fits in `int`). Test the single-element array (0 moves).
+
+</details>
+
+<details><summary>Solution 5 · Array of Doubled Pairs</summary>
+
+**Idea.** Count every value, then handle the values from the smallest absolute value up. The value with the smallest `|x|` can't be anyone's double (its half would have an even smaller `|x|`), so each of its copies must pair with a `2x`. Use up that many `2x`s and move on. Sorting by absolute value is what makes negatives work: the half of −4 is −2, which has the smaller absolute value, not the smaller value.
+
+```java
+public boolean canReorderDoubled(int[] arr) {
+    Map<Integer, Integer> count = new HashMap<>();
+    for (int x : arr) count.merge(x, 1, Integer::sum);
+    Integer[] values = count.keySet().toArray(new Integer[0]);
+    Arrays.sort(values, Comparator.comparingInt(x -> Math.abs(x)));   // smallest |x| first
+    for (int x : values) {
+        int have = count.get(x);
+        if (have == 0) continue;                        // every copy was already used as a double
+        if (x == 0) {
+            if (have % 2 != 0) return false;            // 0 pairs only with another 0
+            continue;
+        }
+        int doubles = count.getOrDefault(2 * x, 0);
+        if (doubles < have) return false;               // each remaining x needs its own 2x
+        count.put(2 * x, doubles - have);
+    }
+    return true;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** Sorting by plain value breaks on negatives: −4 comes before −2, but −4 is the double, not the half. Zero pairs only with itself, so it needs an even count: test `[0, 0, 0]` → false and `[4, -2, 2, -4]` → true.
+
+</details>
+
+<details><summary>Solution 6 · Car Fleet</summary>
+
+**Idea.** Sort the cars by starting position, closest to the target first, and work out when each would arrive if it drove alone. A car can never pass the car ahead, so if it would arrive **no later** than the fleet ahead, it catches up and joins that fleet (and is slowed to its time). If it would arrive later, it can't catch them: it leads a new fleet, and its time becomes the one the next cars must beat.
+
+```java
+public int carFleet(int target, int[] position, int[] speed) {
+    int n = position.length;
+    Integer[] order = new Integer[n];
+    for (int i = 0; i < n; i++) order[i] = i;
+    Arrays.sort(order, (a, b) -> Integer.compare(position[b], position[a]));   // closest to target first
+    int fleets = 0;
+    double leadTime = 0;                          // arrival time of the fleet just ahead
+    for (int i : order) {
+        double time = (double) (target - position[i]) / speed[i];
+        if (time > leadTime) {                    // can't catch the fleet ahead: starts a new fleet
+            fleets++;
+            leadTime = time;
+        }                                         // otherwise it catches up and joins that fleet
+    }
+    return fleets;
+}
+```
+
+**Complexity:** O(n log n) time for the sort.
+
+**Trap:** Use `>` (strictly later) to start a new fleet: a car that arrives at exactly the same time as the fleet ahead catches it at the target and still counts as one fleet. Cast to `double` before dividing, or `(target − position) / speed` is integer division. Test a single car (1 fleet).
+
+</details>
+
+<details><summary>Solution 7 · Advantage Shuffle</summary>
+
+**Idea.** Sort `nums1`. Take `nums2`'s values from largest to smallest. If our largest remaining card beats it, play it there. If not, nothing we have can beat it, so give it our **smallest** card, the one we'd miss least. Exchange argument: if an optimal answer beats that `b` with some other card, swapping in our largest card still beats `b`, and the card it frees is at least as useful everywhere else.
+
+```java
+public int[] advantageCount(int[] nums1, int[] nums2) {
+    int n = nums1.length;
+    int[] a = nums1.clone();
+    Arrays.sort(a);
+    Integer[] order = new Integer[n];             // nums2's indices, largest value first
+    for (int i = 0; i < n; i++) order[i] = i;
+    Arrays.sort(order, (x, y) -> Integer.compare(nums2[y], nums2[x]));
+    int[] result = new int[n];
+    int small = 0, big = n - 1;                   // a[small..big] are still unused
+    for (int i : order) {
+        if (a[big] > nums2[i]) result[i] = a[big--];    // our best card beats it: play it here
+        else result[i] = a[small++];                     // nothing beats it: sacrifice our weakest
+    }
+    return result;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** Sort `nums2`'s **indices**, not its values: the answer must line up with `nums2`'s original order (§5, "sorting loses the original positions"). Use a strict `>`: a tie is not an advantage.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Reverse Pairs</summary>
+
+**Idea.** P1's merge sort, with the counting done in its own step before the merge. Both halves are sorted, so for each left element `a[i]` the right elements with `a[i] > 2·a[j]` form a prefix `a[mid, j)` of the right half. As `i` moves right, `a[i]` only grows, so that prefix only grows: `j` never moves back. Counting all the pairs that cross the split costs O(n) per level, the same as the merge.
+
+```java
+public int reversePairs(int[] nums) {
+    return sortAndCount(nums.clone(), new int[nums.length], 0, nums.length);
+}
+
+// Sorts a[lo, hi) and returns the number of reverse pairs inside it.
+private int sortAndCount(int[] a, int[] buf, int lo, int hi) {
+    if (hi - lo <= 1) return 0;
+    int mid = lo + (hi - lo) / 2;
+    int count = sortAndCount(a, buf, lo, mid) + sortAndCount(a, buf, mid, hi);
+    // 1. Count the pairs across the split. Both halves are sorted, so j only moves forward.
+    int j = mid;
+    for (int i = lo; i < mid; i++) {
+        while (j < hi && a[i] > 2L * a[j]) j++;    // 2L: 2 * a[j] can overflow int
+        count += j - mid;                         // every a[mid, j) pairs with a[i]
+    }
+    // 2. The usual merge.
+    int i = lo, k = lo;
+    j = mid;
+    while (i < mid && j < hi) buf[k++] = (a[j] < a[i]) ? a[j++] : a[i++];
+    while (i < mid) buf[k++] = a[i++];
+    while (j < hi) buf[k++] = a[j++];
+    System.arraycopy(buf, lo, a, lo, hi - lo);
+    return count;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** `2 * a[j]` overflows `int` when `a[j]` is near ±2³¹, so compare with `2L * a[j]`. Test `[2147483647, 2147483647, 2147483647]` → 0 and negatives such as `[-5, -5]` → 1 (−5 > −10). Count in a separate loop: the merge's own condition (`a[j] < a[i]`) is not the same test.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Maximum Gap</summary>
+
+**Idea.** Pigeonhole. n values spread over `max − min` leave n − 1 gaps, so the largest gap is at least `(max − min) / (n − 1)`. Make buckets exactly that wide (rounded down, at least 1). Two values in the same bucket differ by less than the width, so the largest gap is never inside a bucket: it always runs from one non-empty bucket's max to the next non-empty bucket's min. Keep only each bucket's min and max.
+
+```java
+public int maximumGap(int[] nums) {
+    int n = nums.length;
+    if (n < 2) return 0;
+    int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
+    for (int x : nums) { min = Math.min(min, x); max = Math.max(max, x); }
+    if (min == max) return 0;
+    int width = Math.max(1, (max - min) / (n - 1));   // the answer is at least this wide
+    int buckets = (max - min) / width + 1;
+    int[] bucketMin = new int[buckets], bucketMax = new int[buckets];
+    Arrays.fill(bucketMin, Integer.MAX_VALUE);       // MAX_VALUE marks an empty bucket
+    Arrays.fill(bucketMax, Integer.MIN_VALUE);
+    for (int x : nums) {
+        int b = (x - min) / width;
+        bucketMin[b] = Math.min(bucketMin[b], x);
+        bucketMax[b] = Math.max(bucketMax[b], x);
+    }
+    int best = 0, prevMax = min;                     // bucket 0 holds min
+    for (int b = 0; b < buckets; b++) {
+        if (bucketMin[b] == Integer.MAX_VALUE) continue;       // empty bucket
+        best = Math.max(best, bucketMin[b] - prevMax);         // gap across buckets
+        prevMax = bucketMax[b];
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n) time and space (about n buckets).
+
+**Trap:** Fewer than 2 elements → 0, and all-equal values → 0 (otherwise the width is 0 and you divide by zero). Use `Math.max(1, …)` so the width is never 0. Skip empty buckets when walking across.
+
+</details>
+
 ---
 
 ## 11. Self-test

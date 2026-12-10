@@ -394,6 +394,371 @@ private int atMostDistinct(int[] nums, int k) {
 Move Zeroes → P3 · Squares → P1 (fill from both ends) · 3Sum Closest → P2 · Permutation in String → fixed window · Max Ones III → P4 · Char Replacement → P4 (a stale max is safe because the answer only grows) · Product < K → P6 counting · Reduce X → complement + P4 · Rain Water → P1 with a two-sided max invariant · Max ≥ k Times → P6 (Kind B counting) · 4Sum → P2 as k-sum · Concatenation → P4 with word-sized strides · Fixed Bounds → P6 tracking last positions
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Move Zeroes</summary>
+
+**Idea.** Reader and writer (P3). The reader visits every element; the writer copies each non-zero to the front, keeping their order. When the reader is done, everything from the writer to the end must be zeros, so fill it in.
+
+```java
+public void moveZeroes(int[] nums) {
+    int write = 0;                               // nums[0, write) holds the non-zeros so far, in order
+    for (int x : nums) {
+        if (x != 0) nums[write++] = x;
+    }
+    while (write < nums.length) nums[write++] = 0;   // everything after them is zero
+}
+```
+
+**Complexity:** O(n) time, O(1) extra space.
+
+**Trap:** The writer never overtakes the reader, so no unread value is overwritten. Don't forget the second loop: without it, the old values stay at the end. Test `[0]` and an array with no zeros.
+
+</details>
+
+<details><summary>Solution 2 · Squares of a Sorted Array</summary>
+
+**Idea.** In a sorted array the biggest square is at one of the two ends: either the most negative value or the most positive one. So put pointers at both ends, take the bigger square, and fill the output from the back. Each step discards one end for good, as in P1a.
+
+```java
+public int[] sortedSquares(int[] nums) {
+    int n = nums.length;
+    int[] result = new int[n];
+    int l = 0, r = n - 1;
+    for (int k = n - 1; k >= 0; k--) {           // fill from the back: biggest square first
+        int left = nums[l] * nums[l], right = nums[r] * nums[r];
+        if (left > right) {                      // the biggest square is at one of the two ends
+            result[k] = left;
+            l++;
+        } else {
+            result[k] = right;
+            r--;
+        }
+    }
+    return result;
+}
+```
+
+**Complexity:** O(n) time, O(n) for the output.
+
+**Trap:** Fill from the **back**: the smallest square is somewhere in the middle, so you can't know it first. Test all-negative input (`[-3, -2, -1]` → `[1, 4, 9]`) and a single element.
+
+</details>
+
+<details><summary>Solution 3 · 3Sum Closest</summary>
+
+**Idea.** P2 without the duplicate handling. Sort, fix the first element, and two-pointer the other two. If the sum is too small, the only way to get closer is a bigger value, so `l++`; if it's too big, `r--`. The elimination argument is the same as in Two Sum II. Keep the closest sum seen along the way.
+
+```java
+public int threeSumClosest(int[] nums, int target) {
+    int[] a = nums.clone();
+    Arrays.sort(a);
+    int best = a[0] + a[1] + a[2];               // a real sum to start from
+    for (int i = 0; i < a.length - 2; i++) {
+        int l = i + 1, r = a.length - 1;
+        while (l < r) {
+            int sum = a[i] + a[l] + a[r];
+            if (Math.abs(sum - target) < Math.abs(best - target)) best = sum;
+            if (sum == target) return sum;       // can't get closer than exact
+            if (sum < target) l++;               // too small: only a bigger a[l] can help
+            else r--;                            // too big: only a smaller a[r] can help
+        }
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n²) time, O(n) for the sorted copy.
+
+**Trap:** Start `best` at a real sum (the first three elements), not at `Integer.MAX_VALUE`: `best − target` would overflow. Return straight away on an exact match. Test the smallest input `[0, 0, 0]`.
+
+</details>
+
+<details><summary>Solution 4 · Permutation in String</summary>
+
+**Idea.** A permutation of `s1` is a window of `s2` with exactly the same letter counts, and its length is fixed at `|s1|`. Slide a window of that length: add the new right character, remove the one that just left, and compare the two `int[26]` count arrays.
+
+```java
+public boolean checkInclusion(String s1, String s2) {
+    int k = s1.length();
+    if (k > s2.length()) return false;
+    int[] need = new int[26], window = new int[26];
+    for (int i = 0; i < k; i++) need[s1.charAt(i) - 'a']++;
+    for (int r = 0; r < s2.length(); r++) {
+        window[s2.charAt(r) - 'a']++;                       // the new right end comes in
+        if (r >= k) window[s2.charAt(r - k) - 'a']--;       // the old left end leaves: length stays k
+        if (r >= k - 1 && Arrays.equals(window, need)) return true;
+    }
+    return false;
+}
+```
+
+**Complexity:** O(26 · |s2|) time, O(1) space. (Keeping a counter of how many of the 26 letters match makes each step O(1), but 26 is a constant.)
+
+**Trap:** Only compare once the window is full (`r >= k − 1`). If `s1` is longer than `s2`, the answer is `false`; return it before sliding. Test `s1 == s2`.
+
+</details>
+
+<details><summary>Solution 5 · Max Consecutive Ones III</summary>
+
+**Idea.** Flipping at most k zeros means: find the longest window with **at most k zeros** in it. That's Kind A, because a shorter window has no more zeros. Grow `r`, count the zeros, and shrink from the left while there are more than k.
+
+```java
+public int longestOnes(int[] nums, int k) {
+    int zeros = 0, best = 0;                     // zeros = zeros inside the window [l, r]
+    for (int l = 0, r = 0; r < nums.length; r++) {
+        if (nums[r] == 0) zeros++;
+        while (zeros > k) {                      // too many flips needed: shrink from the left
+            if (nums[l++] == 0) zeros--;
+        }
+        best = Math.max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** With `k = 0` the answer is the longest run of 1s, and the window can become empty (`l = r + 1`, length 0); the code handles that. Test all zeros with `k = 0` (answer 0).
+
+</details>
+
+<details><summary>Solution 6 · Longest Repeating Character Replacement</summary>
+
+**Idea.** A window can be made into one letter with at most k changes exactly when `length − (count of its most common letter) ≤ k`. That's Kind A, so P4's shape works. The twist: `maxCount` is never lowered when the window shrinks. A stale `maxCount` can only let a window that's too long survive, never record a length we haven't really reached: the recorded length only grows when `maxCount` grows, and that happens on a real, valid window.
+
+```java
+public int characterReplacement(String s, int k) {
+    int[] count = new int[26];
+    int maxCount = 0, best = 0;                  // maxCount: most copies of one letter in any window so far
+    for (int l = 0, r = 0; r < s.length(); r++) {
+        maxCount = Math.max(maxCount, ++count[s.charAt(r) - 'A']);
+        while (r - l + 1 - maxCount > k) {       // more than k letters would need changing: shrink
+            count[s.charAt(l++) - 'A']--;        // maxCount is not lowered on purpose (see the Idea)
+        }
+        best = Math.max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n) time, O(1) space (26 counters).
+
+**Trap:** Recomputing the true maximum over 26 letters on every shrink is also correct (O(26 · n)); not lowering it is the faster trick, but you must be able to explain why it's safe. Letters are uppercase, so index with `− 'A'`, not `− 'a'`. Test `k = 0` and a string of one letter.
+
+</details>
+
+<details><summary>Solution 7 · Subarray Product Less Than K</summary>
+
+**Idea.** With positive values, "product < k" is Kind A: a shorter window has a smaller or equal product. So for each `r`, shrink until the product is below k, and then every window `[l′, r]` with `l ≤ l′ ≤ r` is valid: add `r − l + 1` (P6's counting).
+
+```java
+public int numSubarrayProductLessThanK(int[] nums, int k) {
+    if (k <= 1) return 0;                        // every product is >= 1, so none is < k
+    int product = 1, count = 0;
+    for (int l = 0, r = 0; r < nums.length; r++) {
+        product *= nums[r];                      // < k · 1000 <= 10^9: fits in int
+        while (product >= k) product /= nums[l++];
+        count += r - l + 1;                      // every window [l', r] with l <= l' <= r is valid
+    }
+    return count;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** When `k ≤ 1`, no product (each at least 1) is below k. Return 0 first: otherwise the shrink loop empties the window, divides past `r`, and runs off the end. The product stays below `k · 1000` ≤ 10⁹ before shrinking, so `int` is fine here.
+
+</details>
+
+<details><summary>Solution 8 · Minimum Operations to Reduce X to Zero</summary>
+
+**Idea.** Removing from both ends leaves a contiguous middle part. Removing elements that add up to `x` is the same as keeping a middle window that adds up to `total − x`. Fewest removals = **longest** such window. The values are positive, so "sum ≤ target" is Kind A: grow `r`, shrink while the sum is too big, and record the length whenever the sum is exactly the target.
+
+```java
+public int minOperations(int[] nums, int x) {
+    int total = 0;
+    for (int v : nums) total += v;               // <= 10^5 · 10^4 = 10^9: fits in int
+    int target = total - x;                      // keep a middle window with this sum
+    if (target < 0) return -1;                   // even removing everything isn't enough
+    int longest = -1, sum = 0;
+    for (int l = 0, r = 0; r < nums.length; r++) {
+        sum += nums[r];
+        while (sum > target) sum -= nums[l++];   // positive values: shrink until sum <= target
+        if (sum == target) longest = Math.max(longest, r - l + 1);   // may be the empty window
+    }
+    return longest == -1 ? -1 : nums.length - longest;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** If `x > total`, the target is negative: return −1. If `x == total`, the target is 0 and the empty window (length 0) is the answer, so you remove everything. The shrink loop reaches the empty window by itself because the values are positive. Test `[5]` with `x = 5` → 1.
+
+</details>
+
+<details><summary>Solution 9 · Trapping Rain Water</summary>
+
+**Idea.** The water above bar `i` is `min(tallest on its left, tallest on its right) − height[i]`. With pointers at both ends, keep `leftMax` and `rightMax`, the tallest bars passed on each side. If `height[l] < height[r]`, the right side already has a bar taller than `height[l]`, and (by how the pointers moved) taller than `leftMax` too. So the smaller of the two maxima for `l` is `leftMax`, which is already known: settle `l` and move on. Mirror that for `r`.
+
+```java
+public int trap(int[] height) {
+    int l = 0, r = height.length - 1;
+    int leftMax = 0, rightMax = 0, water = 0;    // tallest bar passed so far on each side
+    while (l < r) {
+        if (height[l] < height[r]) {             // the right side has a taller bar: l's level is leftMax
+            leftMax = Math.max(leftMax, height[l]);
+            water += leftMax - height[l];
+            l++;
+        } else {                                 // the left side has a bar at least as tall: r's level is rightMax
+            rightMax = Math.max(rightMax, height[r]);
+            water += rightMax - height[r];
+            r--;
+        }
+    }
+    return water;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** Update `leftMax` **before** adding `leftMax − height[l]`, so the amount is never negative (a bar taller than everything before it holds 0 water). The total stays under 2·10⁴ × 10⁵ = 2·10⁹, just inside `int`. Test a single bar, a strictly increasing array (0) and a valley `[5, 0, 5]` (5).
+
+</details>
+
+<details><summary>Solution 10 · Count Subarrays Where Max Element Appears at Least K Times</summary>
+
+**Idea.** Let `max` be the largest value in the whole array; it's the maximum of any subarray that contains it. "Contains `max` at least k times" is Kind B: a longer window has at least as many copies. For each `r`, shrink while the window is still valid. Afterwards `l` is the first left end that fails, so the left ends `0 … l − 1` all work: add `l`.
+
+```java
+public long countSubarrays(int[] nums, int k) {
+    int max = 0;
+    for (int x : nums) max = Math.max(max, x);
+    long total = 0;                              // up to n(n + 1)/2 ≈ 5·10^9: long
+    int seen = 0;                                // copies of max in the window [l, r]
+    for (int l = 0, r = 0; r < nums.length; r++) {
+        if (nums[r] == max) seen++;
+        while (seen >= k) {                      // still valid: shrink until it isn't
+            if (nums[l++] == max) seen--;
+        }
+        total += l;                              // left ends 0..l-1 all give a valid window ending at r
+    }
+    return total;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** The count can reach n(n + 1)/2 ≈ 5·10⁹ for n = 10⁵, which is past `int`, so `total` is `long` (and so is the return type). Add `l`, not `r − l + 1`: in Kind B the valid left ends are the ones **before** `l`. Test `k` larger than the number of copies (answer 0).
+
+</details>
+
+<details><summary>Solution Stretch 1 · 4Sum</summary>
+
+**Idea.** P2 as k-sum with k = 4. Sort, fix the first two values with two loops, and two-pointer the last two. Distinct quadruples come from skipping a value already used in the same role: the first value, the second value, and (after a match) the third value.
+
+```java
+public List<List<Integer>> fourSum(int[] nums, int target) {
+    int[] a = nums.clone();
+    Arrays.sort(a);
+    int n = a.length;
+    List<List<Integer>> result = new ArrayList<>();
+    for (int i = 0; i < n - 3; i++) {
+        if (i > 0 && a[i] == a[i - 1]) continue;              // same first value: same quadruples
+        for (int j = i + 1; j < n - 2; j++) {
+            if (j > i + 1 && a[j] == a[j - 1]) continue;      // same second value
+            int l = j + 1, r = n - 1;
+            while (l < r) {
+                long sum = (long) a[i] + a[j] + a[l] + a[r];  // four values up to 10^9: long
+                if (sum < target) l++;
+                else if (sum > target) r--;
+                else {
+                    result.add(List.of(a[i], a[j], a[l], a[r]));
+                    l++;
+                    r--;
+                    while (l < r && a[l] == a[l - 1]) l++;    // skip repeats of the third value
+                }
+            }
+        }
+    }
+    return result;
+}
+```
+
+**Complexity:** O(n³) time, O(n) for the sorted copy.
+
+**Trap:** Four values up to 10⁹ add up past `int`: cast to `long` **before** the first `+`. `[1000000000, 1000000000, 1000000000, 1000000000]` with target −294967296 must return `[]`; with an `int` sum it wraps around and wrongly matches. Skip the second value only when `j > i + 1`, or you lose quadruples like `[2, 2, 2, 2]`.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Substring with Concatenation of All Words</summary>
+
+**Idea.** Every word has the same length `w`, so a match is made of whole words that start at the same offset modulo `w`. Run `w` separate windows, one per starting offset, each stepping one whole word at a time. Inside one offset it's P4: add the next word, and while some word appears more often than in `words`, drop words from the left. A word that isn't in `words` at all breaks every window through it, so restart after it. The window is a match when it holds exactly `words.length` words.
+
+```java
+public List<Integer> findSubstring(String s, String[] words) {
+    int w = words[0].length(), total = words.length;
+    Map<String, Integer> need = new HashMap<>();
+    for (String word : words) need.merge(word, 1, Integer::sum);
+    List<Integer> result = new ArrayList<>();
+    for (int offset = 0; offset < w; offset++) {               // one window per starting offset
+        Map<String, Integer> window = new HashMap<>();
+        int used = 0;                                          // words currently in the window
+        for (int l = offset, r = offset; r + w <= s.length(); r += w) {
+            String word = s.substring(r, r + w);
+            if (!need.containsKey(word)) {                     // can't be in any match: restart after it
+                window.clear();
+                used = 0;
+                l = r + w;
+                continue;
+            }
+            window.merge(word, 1, Integer::sum);
+            used++;
+            while (window.get(word) > need.get(word)) {        // one copy too many: drop whole words from the left
+                window.merge(s.substring(l, l + w), -1, Integer::sum);
+                used--;
+                l += w;
+            }
+            if (used == total) result.add(l);                  // the window holds exactly the words
+        }
+    }
+    return result;
+}
+```
+
+**Complexity:** O(|s| · w) time: w offsets, each cutting about |s| / w words of length w. O(number of words) space for the maps.
+
+**Trap:** `words` can contain duplicates (`["word", "good", "best", "word"]`), so compare **counts**, not a set. Stepping one character at a time instead of one word at a time is the slow O(|s| · total length) brute force. Test `s` shorter than all the words together (empty result).
+
+</details>
+
+<details><summary>Solution Stretch 3 · Count Subarrays With Fixed Bounds</summary>
+
+**Idea.** P6-style counting by right end. A window ending at `r` is good when it contains a `minK`, contains a `maxK`, and contains nothing outside `[minK, maxK]`. So track three positions: the latest `minK`, the latest `maxK`, and the latest out-of-range value. The left end must come after `lastBad` and at or before both `lastMin` and `lastMax`, which gives `min(lastMin, lastMax) − lastBad` choices, or 0 if that's negative.
+
+```java
+public long countSubarrays(int[] nums, int minK, int maxK) {
+    long total = 0;                                   // up to n(n + 1)/2 ≈ 5·10^9: long
+    int lastMin = -1, lastMax = -1, lastBad = -1;     // latest index of minK, of maxK, of an out-of-range value
+    for (int r = 0; r < nums.length; r++) {
+        if (nums[r] < minK || nums[r] > maxK) lastBad = r;
+        if (nums[r] == minK) lastMin = r;
+        if (nums[r] == maxK) lastMax = r;
+        // good left ends: after lastBad, and at or before both lastMin and lastMax
+        total += Math.max(0, Math.min(lastMin, lastMax) - lastBad);
+    }
+    return total;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** The count can reach n(n + 1)/2 ≈ 5·10⁹ for n = 10⁵, so use `long`. When `minK == maxK`, one value updates both `lastMin` and `lastMax`, and that's correct: `[1, 1, 1, 1]` with bounds 1, 1 → 10. Start all three positions at −1.
+
+</details>
+
 ---
 
 ## 12. Self-test
