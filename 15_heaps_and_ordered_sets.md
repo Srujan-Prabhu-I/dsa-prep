@@ -473,6 +473,357 @@ public int leastInterval(char[] tasks, int n) {
 Ugly II → P2 frontier · Reorganize → P5 · Single-Threaded CPU → heap-driven simulation · Servers → two heaps over time · Furthest Building → a regret heap (keep ladders for the largest climbs) · Subsequence Score → sort + P1 · Stock Price → P4 lazy deletion · Number Container → map of TreeSets (§0.4) · IPO → sort + a heap of the affordable projects · Smallest Range → P2 with max tracking · Meeting Rooms III → two-heap simulation
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); design problems are the full class. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Ugly Number II</summary>
+
+**Idea.** Every ugly number except 1 is 2×, 3× or 5× a smaller ugly number. So run a frontier (P2): a min-heap of ugly numbers found but not yet taken. Pop the smallest, which is the next ugly number in order, and push its three multiples. A `HashSet` stops the same number from entering twice.
+
+```java
+public int nthUglyNumber(int n) {
+    PriorityQueue<Long> frontier = new PriorityQueue<>();   // ugly numbers found but not yet taken
+    Set<Long> seen = new HashSet<>();                       // everything ever put in the frontier
+    frontier.offer(1L);
+    seen.add(1L);
+    long ugly = 1;
+    for (int i = 0; i < n; i++) {
+        ugly = frontier.poll();                             // the (i + 1)-th smallest ugly number
+        for (long factor : new long[] {2, 3, 5}) {
+            long next = ugly * factor;
+            if (seen.add(next)) frontier.offer(next);       // add() is false for a repeat like 6 = 2·3 = 3·2
+        }
+    }
+    return (int) ugly;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** Without the set, 6 enters as 2·3 and again as 3·2, and you count it twice. The values pushed run past `int` (the 1690th ugly number is 2 123 366 400, and the frontier holds 5× that), so the heap holds `long`. Test `n = 1` → 1 and `n = 1690`.
+
+</details>
+
+<details><summary>Solution 2 · Reorganize String</summary>
+
+**Idea.** First the impossible case: a letter with more than ⌈n/2⌉ copies can't be spread out. Otherwise place letters one at a time, always the most frequent remaining one that differs from the letter just placed. The just-placed letter is **held out of the heap** for one step, so the heap's top is automatically a different letter.
+
+```java
+public String reorganizeString(String s) {
+    int[] count = new int[26];
+    for (char c : s.toCharArray()) count[c - 'a']++;
+    PriorityQueue<int[]> heap = new PriorityQueue<>((p, q) ->      // {count, letter}, most frequent first
+            p[0] != q[0] ? Integer.compare(q[0], p[0]) : Integer.compare(p[1], q[1]));
+    for (int letter = 0; letter < 26; letter++) {
+        if (count[letter] > (s.length() + 1) / 2) return "";       // more than ⌈n/2⌉ copies: impossible
+        if (count[letter] > 0) heap.offer(new int[] {count[letter], letter});
+    }
+    StringBuilder sb = new StringBuilder();
+    int[] held = null;                       // the letter just placed: kept out of the heap for one step
+    while (!heap.isEmpty()) {
+        int[] top = heap.poll();             // the most frequent letter that differs from the last one
+        sb.append((char) ('a' + top[1]));
+        top[0]--;
+        if (held != null && held[0] > 0) heap.offer(held);   // the previous letter may be used again
+        held = top;
+    }
+    return sb.length() == s.length() ? sb.toString() : "";
+}
+```
+
+**Complexity:** O(n log 26) = O(n) time.
+
+**Trap:** Never change a count while its entry sits inside the heap (§9). Here the count is decreased only while the entry is held out, and it goes back in afterwards. Test `"aab"` → `"aba"`, `"aaab"` → `""` and a single letter.
+
+</details>
+
+<details><summary>Solution 3 · Single-Threaded CPU</summary>
+
+**Idea.** A heap-driven simulation. Sort the task indices by arrival time. Whenever the CPU is free, push every task that has arrived into a heap ordered by (processing time, index), and run the top one to completion. If nothing has arrived yet, jump the clock to the next arrival instead of ticking one second at a time.
+
+```java
+public int[] getOrder(int[][] tasks) {
+    int n = tasks.length;
+    Integer[] byArrival = new Integer[n];                  // task indices, sorted by enqueue time
+    for (int i = 0; i < n; i++) byArrival[i] = i;
+    Arrays.sort(byArrival, (x, y) -> Integer.compare(tasks[x][0], tasks[y][0]));
+    PriorityQueue<Integer> ready = new PriorityQueue<>((x, y) ->   // shortest processing time, then smallest index
+            tasks[x][1] != tasks[y][1] ? Integer.compare(tasks[x][1], tasks[y][1]) : Integer.compare(x, y));
+    int[] order = new int[n];
+    long time = 0;                                         // can reach ~10^5 · 10^9: long
+    int next = 0, done = 0;
+    while (done < n) {
+        if (ready.isEmpty() && time < tasks[byArrival[next]][0]) {
+            time = tasks[byArrival[next]][0];              // CPU idle: jump ahead to the next arrival
+        }
+        while (next < n && tasks[byArrival[next]][0] <= time) ready.offer(byArrival[next++]);
+        int task = ready.poll();
+        order[done++] = task;
+        time += tasks[task][1];                            // run it to completion
+    }
+    return order;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** `time` must be `long`: up to 10⁵ tasks of 10⁹ each. The idle jump is needed: without it, `ready.poll()` returns `null` when the CPU is waiting for the next task. Test all tasks arriving at once (example 2) and a gap between arrivals.
+
+</details>
+
+<details><summary>Solution 4 · Process Tasks Using Servers</summary>
+
+**Idea.** Two heaps over time. `free` holds the idle servers by (weight, index). `busy` holds the working servers by the time they finish. Task j can't start before second j, nor before the previous task started. If no server is free, the clock jumps to the first finish time. Then every server finished by now moves back to `free`, and the task takes the top one.
+
+```java
+public int[] assignTasks(int[] servers, int[] tasks) {
+    PriorityQueue<Integer> free = new PriorityQueue<>((x, y) ->        // smallest weight, then smallest index
+            servers[x] != servers[y] ? Integer.compare(servers[x], servers[y]) : Integer.compare(x, y));
+    PriorityQueue<long[]> busy = new PriorityQueue<>((p, q) -> Long.compare(p[0], q[0]));   // {free time, server}
+    for (int i = 0; i < servers.length; i++) free.offer(i);
+    int[] assigned = new int[tasks.length];
+    long time = 0;                                     // delays pile up past 2·10^9: long
+    for (int j = 0; j < tasks.length; j++) {
+        time = Math.max(time, j);                      // task j arrives at second j
+        if (free.isEmpty()) time = Math.max(time, busy.peek()[0]);   // nobody free: wait for the first to finish
+        while (!busy.isEmpty() && busy.peek()[0] <= time) free.offer((int) busy.poll()[1]);
+        int server = free.poll();
+        assigned[j] = server;
+        busy.offer(new long[] {time + tasks[j], server});
+    }
+    return assigned;
+}
+```
+
+**Complexity:** O((n + m) log n) time.
+
+**Trap:** `time` and the finish times must be `long`: with one server, 2·10⁵ tasks of 2·10⁵ seconds end near 4·10¹⁰. Release **all** servers that are done before picking, so that the free heap (not the busy heap) breaks ties by weight and index.
+
+</details>
+
+<details><summary>Solution 5 · Furthest Building You Can Reach</summary>
+
+**Idea.** A regret heap. Ladders are best spent on the largest climbs, but you don't know them in advance. So give every climb a ladder at first, keeping those climbs in a min-heap. When there are more climbs than ladders, take the smallest one back and pay for it in bricks. Stop as soon as the bricks run out.
+
+```java
+public int furthestBuilding(int[] heights, int bricks, int ladders) {
+    PriorityQueue<Integer> laddered = new PriorityQueue<>();   // min-heap: the climbs that currently get a ladder
+    for (int i = 0; i + 1 < heights.length; i++) {
+        int climb = heights[i + 1] - heights[i];
+        if (climb <= 0) continue;                              // going down or level is free
+        laddered.offer(climb);                                 // give it a ladder for now
+        if (laddered.size() > ladders) bricks -= laddered.poll();   // too many: the smallest climb pays in bricks
+        if (bricks < 0) return i;                              // can't make the step from i to i + 1
+    }
+    return heights.length - 1;
+}
+```
+
+**Complexity:** O(n log L) time, where L is the number of ladders.
+
+**Trap:** Return `i`, the building you are standing on, not `i + 1`. Going down or staying level costs nothing, so skip it. Test `ladders = 0`, and an array of one building.
+
+</details>
+
+<details><summary>Solution 6 · Maximum Subsequence Score</summary>
+
+**Idea.** Sort the indices by `nums2`, largest first. When you reach index i, every index seen so far has `nums2 ≥ nums2[i]`, so if i is the minimum, the best choice is the k largest `nums1` values seen so far. That's P1: a min-heap of size k plus a running sum.
+
+```java
+public long maxScore(int[] nums1, int[] nums2, int k) {
+    int n = nums1.length;
+    Integer[] order = new Integer[n];
+    for (int i = 0; i < n; i++) order[i] = i;
+    Arrays.sort(order, (x, y) -> Integer.compare(nums2[y], nums2[x]));   // nums2 descending
+    PriorityQueue<Integer> topK = new PriorityQueue<>();   // min-heap: the k largest nums1 values so far
+    long sum = 0, best = 0;                                // sum up to 10^10, score up to 10^15: long
+    for (int i : order) {
+        topK.offer(nums1[i]);
+        sum += nums1[i];
+        if (topK.size() > k) sum -= topK.poll();           // drop the smallest: keep the k largest
+        if (topK.size() == k) best = Math.max(best, sum * nums2[i]);   // nums2[i] is the smallest nums2 so far
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n log n) time.
+
+**Trap:** The sum reaches 10¹⁰ and the score 10¹⁵, so both are `long`. Only score once the heap holds exactly k values. If index i itself is evicted, the score `sum · nums2[i]` is too low, never too high, so it does no harm.
+
+</details>
+
+<details><summary>Solution 7 · Stock Price Fluctuation</summary>
+
+**Idea.** A map from timestamp to its latest price answers `current`. For `maximum` and `minimum`, push every update into a max-heap and a min-heap of (price, timestamp). A correction leaves the old entry in the heaps; it's stale, and we discard it only when it reaches a top (lazy deletion, P4). An entry is stale when its price no longer matches the map.
+
+```java
+class StockPrice {
+    private final Map<Integer, Integer> priceAt = new HashMap<>();   // timestamp -> its latest (corrected) price
+    private final PriorityQueue<int[]> maxHeap = new PriorityQueue<>((p, q) -> Integer.compare(q[0], p[0]));
+    private final PriorityQueue<int[]> minHeap = new PriorityQueue<>((p, q) -> Integer.compare(p[0], q[0]));
+    private int latest = 0;                                          // the largest timestamp seen
+
+    public StockPrice() {}
+
+    public void update(int timestamp, int price) {
+        priceAt.put(timestamp, price);                    // a correction overwrites the old price
+        latest = Math.max(latest, timestamp);
+        maxHeap.offer(new int[] {price, timestamp});      // the old entry stays in the heaps, now stale
+        minHeap.offer(new int[] {price, timestamp});
+    }
+
+    public int current() { return priceAt.get(latest); }
+
+    public int maximum() { return validTop(maxHeap); }
+
+    public int minimum() { return validTop(minHeap); }
+
+    // Lazy deletion: throw away tops whose price was corrected later.
+    private int validTop(PriorityQueue<int[]> heap) {
+        while (heap.peek()[0] != priceAt.get(heap.peek()[1])) heap.poll();
+        return heap.peek()[0];
+    }
+}
+```
+
+**Complexity:** O(log n) amortised per operation.
+
+**Trap:** `current` is the price at the **largest timestamp**, not the most recent call. Updates can arrive out of order. Test correcting the current maximum (example: timestamp 1 goes from 10 to 3, and the maximum becomes 5).
+
+</details>
+
+<details><summary>Solution 8 · Design a Number Container System</summary>
+
+**Idea.** A map from index to number, and a map from number to a `TreeSet` of its indices. `find` is the smallest index in the set. `change` must first take the index out of its old number's set, which is why the first map exists.
+
+```java
+class NumberContainers {
+    private final Map<Integer, Integer> numberAt = new HashMap<>();            // index -> number
+    private final Map<Integer, TreeSet<Integer>> indicesOf = new HashMap<>();  // number -> its indices, sorted
+
+    public NumberContainers() {}
+
+    public void change(int index, int number) {
+        Integer old = numberAt.put(index, number);         // put() returns the previous number, or null
+        if (old != null) indicesOf.get(old).remove(index); // the index no longer holds the old number
+        indicesOf.computeIfAbsent(number, x -> new TreeSet<>()).add(index);
+    }
+
+    public int find(int number) {
+        TreeSet<Integer> indices = indicesOf.get(number);
+        return (indices == null || indices.isEmpty()) ? -1 : indices.first();
+    }
+}
+```
+
+**Complexity:** O(log n) per operation.
+
+**Trap:** Forgetting to remove the index from the old number's set makes `find(old)` return an index that now holds a different number. A number whose set became empty must return −1. Test `change` to the same number twice.
+
+</details>
+
+<details><summary>Solution Stretch 1 · IPO</summary>
+
+**Idea.** Sort the projects by the capital they need. Each round, move every project you can now afford into a max-heap of profits, then take the largest. Capital never goes down, so a project that became affordable stays affordable, and each project enters the heap once.
+
+```java
+public int findMaximizedCapital(int k, int w, int[] profits, int[] capital) {
+    int n = profits.length;
+    Integer[] byCapital = new Integer[n];
+    for (int i = 0; i < n; i++) byCapital[i] = i;
+    Arrays.sort(byCapital, (x, y) -> Integer.compare(capital[x], capital[y]));
+    PriorityQueue<Integer> affordable = new PriorityQueue<>(Collections.reverseOrder());   // profits, largest first
+    int next = 0;
+    for (int round = 0; round < k; round++) {
+        while (next < n && capital[byCapital[next]] <= w) {
+            affordable.offer(profits[byCapital[next++]]);  // newly affordable: it stays affordable forever
+        }
+        if (affordable.isEmpty()) break;                   // nothing we can start
+        w += affordable.poll();                            // take the most profitable affordable project
+    }
+    return w;
+}
+```
+
+**Complexity:** O(n log n + k log n) time.
+
+**Trap:** Stop early when the heap is empty: no project is affordable, and none will become affordable. LeetCode guarantees the answer fits in `int`. Test k larger than the number of projects.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Smallest Range Covering Elements from K Lists</summary>
+
+**Idea.** A frontier (P2) with one element from each list, plus the largest value in it. The frontier covers every list, so `[heap min, max]` is a valid range. To find a smaller one, the minimum must move up, so advance the list it came from. When that list runs out, no later range can cover it, so stop.
+
+```java
+public int[] smallestRange(List<List<Integer>> nums) {
+    PriorityQueue<int[]> frontier = new PriorityQueue<>((p, q) -> Integer.compare(p[0], q[0]));   // {value, list, position}
+    int max = Integer.MIN_VALUE;                       // the largest value in the frontier
+    for (int i = 0; i < nums.size(); i++) {
+        int v = nums.get(i).get(0);
+        frontier.offer(new int[] {v, i, 0});
+        max = Math.max(max, v);
+    }
+    int bestLo = 0, bestHi = Integer.MAX_VALUE;
+    while (true) {
+        int[] top = frontier.poll();                   // the frontier covers every list: [top[0], max]
+        if (max - top[0] < bestHi - bestLo) { bestLo = top[0]; bestHi = max; }   // strict <: ties keep the smaller start
+        int list = top[1], pos = top[2] + 1;
+        if (pos == nums.get(list).size()) break;       // this list ran out: no later range can cover it
+        int v = nums.get(list).get(pos);
+        frontier.offer(new int[] {v, list, pos});      // advance the list the minimum came from
+        max = Math.max(max, v);
+    }
+    return new int[] {bestLo, bestHi};
+}
+```
+
+**Complexity:** O(N log k) time, where N is the total number of values.
+
+**Trap:** Use a strict `<` when comparing widths: the minimum only grows, so the first range of a given width has the smaller start, which is the tie rule. The loop ends the first time the list it must advance has nothing left. Test one list, and lists with the same values.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Meeting Rooms III</summary>
+
+**Idea.** A two-heap simulation. Sort the meetings by start. `free` holds idle rooms by number; `busy` holds (end time, room). For each meeting, first release every room that has ended by its start. If a room is free, take the lowest one. If not, the meeting waits for the room that frees up first, and starts there with its original duration.
+
+```java
+public int mostBooked(int n, int[][] meetings) {
+    Arrays.sort(meetings, (x, y) -> Integer.compare(x[0], y[0]));   // by start time
+    PriorityQueue<Integer> free = new PriorityQueue<>();            // free rooms, lowest number first
+    for (int room = 0; room < n; room++) free.offer(room);
+    PriorityQueue<long[]> busy = new PriorityQueue<>((p, q) ->      // {end time, room}: earliest end, then lowest room
+            p[0] != q[0] ? Long.compare(p[0], q[0]) : Long.compare(p[1], q[1]));
+    int[] booked = new int[n];
+    for (int[] m : meetings) {
+        long start = m[0], duration = m[1] - m[0];
+        while (!busy.isEmpty() && busy.peek()[0] <= start) free.offer((int) busy.poll()[1]);   // rooms done by now
+        int room;
+        if (!free.isEmpty()) {
+            room = free.poll();
+            busy.offer(new long[] {start + duration, room});
+        } else {
+            long[] first = busy.poll();                // wait for the room that frees up first
+            room = (int) first[1];
+            busy.offer(new long[] {first[0] + duration, room});   // delayed, but keeps its duration
+        }
+        booked[room]++;
+    }
+    int best = 0;
+    for (int room = 1; room < n; room++) if (booked[room] > booked[best]) best = room;   // ties: lowest room
+    return best;
+}
+```
+
+**Complexity:** O(m log m + m log n) time.
+
+**Trap:** End times must be `long`: delays add up to about 10⁵ × 5·10⁵. The busy heap must break ties by room number, because two rooms can finish at the same time. Test one room, and the examples where meetings get delayed.
+
+</details>
+
 ---
 
 ## 11. Self-test
