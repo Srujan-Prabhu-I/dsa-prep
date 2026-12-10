@@ -451,6 +451,329 @@ public Node copyRandomList(Node head) {
 Remove Nth → P2 gap pointers + dummy · Intersection → the equal-total-distance argument · Partition → P3 with two dummies · Rotate → length + re-link · Add Two Numbers → P3 with a carry · Palindrome → P2 middle + P1 reversal · Reorder → P2 + P1 + P3 · Sort List → merge sort with a P2 split · Reverse II → P1 on a segment · Flatten → stack / recursion splicing
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Remove Nth Node From End of List</summary>
+
+**Idea.** Two pointers with a fixed gap. Start both at a dummy and move `fast` n + 1 steps ahead. Then move both together until `fast` falls off the end. Now `slow` is exactly one node **before** the n-th from the end, which is the node you need to unlink it.
+
+```java
+// LeetCode provides ListNode
+public ListNode removeNthFromEnd(ListNode head, int n) {
+    ListNode dummy = new ListNode(0);              // the head itself may be the one removed
+    dummy.next = head;
+    ListNode fast = dummy, slow = dummy;
+    for (int i = 0; i <= n; i++) fast = fast.next; // n + 1 steps ahead of slow
+    while (fast != null) {                         // keep the gap until fast falls off the end
+        fast = fast.next;
+        slow = slow.next;
+    }
+    slow.next = slow.next.next;                    // slow is just before the node to remove
+    return dummy.next;
+}
+```
+
+**Complexity:** O(length) time in one pass, O(1) space.
+
+**Trap:** Removing the head (n equal to the length) is why the dummy is needed: then `slow` stays at the dummy. Test `[1]` with n = 1 → `[]` and `[1, 2]` with n = 2 → `[2]`.
+
+</details>
+
+<details><summary>Solution 2 · Intersection of Two Linked Lists</summary>
+
+**Idea.** Pointer `a` walks list A and then list B; pointer `b` walks B and then A. Both walk `lenA + lenB` nodes in total, so they line up at the end. If the lists share a tail, they reach its first node at the same step. If not, both reach `null` together, and the loop stops there too.
+
+```java
+// LeetCode provides ListNode
+public ListNode getIntersectionNode(ListNode headA, ListNode headB) {
+    ListNode a = headA, b = headB;
+    while (a != b) {                            // compares nodes (identity), not values
+        a = (a == null) ? headB : a.next;       // walk A, then B
+        b = (b == null) ? headA : b.next;       // walk B, then A
+    }
+    return a;                                   // the shared node, or null if there is none
+}
+```
+
+**Complexity:** O(lenA + lenB) time, O(1) space.
+
+**Trap:** Compare nodes with `==`, not values: the first example has equal values (`1`) before the real meeting node `8`. Switch lists only when the pointer is `null`, not when `next` is `null`, or two lists with no intersection loop forever.
+
+</details>
+
+<details><summary>Solution 3 · Partition List</summary>
+
+**Idea.** P3's dummy-and-tail, twice. Walk the list once and append each node to the "less than x" list or to "the rest", keeping the original order inside each. Then attach the rest after the less list.
+
+```java
+// LeetCode provides ListNode
+public ListNode partition(ListNode head, int x) {
+    ListNode lessDummy = new ListNode(0), restDummy = new ListNode(0);
+    ListNode less = lessDummy, rest = restDummy;          // the tails of the two lists
+    for (ListNode cur = head; cur != null; cur = cur.next) {
+        if (cur.val < x) { less.next = cur; less = cur; }
+        else             { rest.next = cur; rest = cur; }
+    }
+    rest.next = null;                  // the last "rest" node may still point at an old successor
+    less.next = restDummy.next;        // join: the "less" list, then the rest
+    return lessDummy.next;
+}
+```
+
+**Complexity:** O(n) time, O(1) extra space (the nodes are relinked, not copied).
+
+**Trap:** `rest.next = null` is required. The last node of the rest list may still point at a node of the less list, which creates a cycle. Test `[1, 4, 3, 2, 5, 2]` with x = 3 → `[1, 2, 2, 4, 3, 5]`.
+
+</details>
+
+<details><summary>Solution 4 · Rotate List</summary>
+
+**Idea.** Rotating right by k moves the last k nodes to the front. Find the length L and the tail, reduce k modulo L, and join the tail to the head to make a ring. The new tail is node number L − k from the start; cut the ring after it, and the node after it is the new head.
+
+```java
+// LeetCode provides ListNode
+public ListNode rotateRight(ListNode head, int k) {
+    if (head == null) return null;
+    int length = 1;
+    ListNode tail = head;
+    while (tail.next != null) {                    // find the length and the last node
+        tail = tail.next;
+        length++;
+    }
+    k %= length;                                   // k can be up to 2·10^9
+    if (k == 0) return head;                       // nothing moves
+    tail.next = head;                              // close the list into a ring
+    ListNode newTail = head;
+    for (int i = 1; i < length - k; i++) newTail = newTail.next;   // node number length - k
+    ListNode newHead = newTail.next;
+    newTail.next = null;                           // cut the ring there
+    return newHead;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** k can be 2·10⁹, so simulating k single rotations is far too slow; take `k % length` first. When `k % length == 0`, return early, before making the ring. Test the empty list and `[0, 1, 2]` with k = 4 → `[2, 0, 1]`.
+
+</details>
+
+<details><summary>Solution 5 · Add Two Numbers</summary>
+
+**Idea.** The digits are stored lowest first, so this is primary-school addition walking forwards. Add the two digits and the carry, append `sum % 10` after a dummy, and carry `sum / 10`. Keep going while either list has digits **or** a carry is left.
+
+```java
+// LeetCode provides ListNode
+public ListNode addTwoNumbers(ListNode l1, ListNode l2) {
+    ListNode dummy = new ListNode(0), tail = dummy;
+    int carry = 0;
+    while (l1 != null || l2 != null || carry > 0) {    // carry > 0: 5 + 5 needs one more node
+        int sum = carry;
+        if (l1 != null) { sum += l1.val; l1 = l1.next; }
+        if (l2 != null) { sum += l2.val; l2 = l2.next; }
+        tail.next = new ListNode(sum % 10);            // this digit
+        tail = tail.next;
+        carry = sum / 10;                              // goes to the next digit
+    }
+    return dummy.next;
+}
+```
+
+**Complexity:** O(max(m, n)) time.
+
+**Trap:** The final carry: `5 + 5` is `[0, 1]`, not `[0]`. Don't convert the lists to `long`: a list can have 100 digits.
+
+</details>
+
+<details><summary>Solution 6 · Palindrome Linked List (O(1) space)</summary>
+
+**Idea.** Find the middle with fast/slow pointers (§3), reverse the second half (§2), and compare it node by node with the first half. Then reverse the second half again so the caller gets the list back unchanged.
+
+```java
+// LeetCode provides ListNode
+public boolean isPalindrome(ListNode head) {
+    ListNode slow = head, fast = head;
+    while (fast != null && fast.next != null) {    // slow stops at the middle (the second one if even)
+        slow = slow.next;
+        fast = fast.next.next;
+    }
+    ListNode secondHalf = reverse(slow);
+    boolean same = true;
+    for (ListNode p = head, q = secondHalf; q != null; p = p.next, q = q.next) {
+        if (p.val != q.val) {
+            same = false;
+            break;
+        }
+    }
+    reverse(secondHalf);                           // put the list back the way we found it
+    return same;
+}
+
+// P1a, iterative.
+private ListNode reverse(ListNode head) {
+    ListNode prev = null, cur = head;
+    while (cur != null) {
+        ListNode next = cur.next;
+        cur.next = prev;
+        prev = cur;
+        cur = next;
+    }
+    return prev;
+}
+```
+
+**Complexity:** O(n) time, O(1) extra space.
+
+**Trap:** Loop while `q != null` (the reversed half): for odd lengths the middle node ends both halves, and for even lengths the second half is never longer than the first, so `p` never runs out first. Test `[1, 2, 1]`, `[1, 2, 2, 1]` and a single node.
+
+</details>
+
+<details><summary>Solution 7 · Reorder List</summary>
+
+**Idea.** The answer is L0, Ln, L1, Ln−1, …: the first half in order, woven with the second half **backwards**. So: find the middle (§3), cut there and reverse the second half (§2), then merge the two halves by alternating, as in P3.
+
+```java
+// LeetCode provides ListNode
+public void reorderList(ListNode head) {
+    // 1. Middle: slow stops at the last node of the first half (fast starts one ahead).
+    ListNode slow = head, fast = head.next;
+    while (fast != null && fast.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+    }
+    // 2. Cut after slow, and reverse the second half.
+    ListNode second = reverse(slow.next);
+    slow.next = null;
+    // 3. Weave: one node from the first half, one from the second, and so on.
+    ListNode first = head;
+    while (second != null) {                       // the second half is never longer than the first
+        ListNode firstNext = first.next, secondNext = second.next;   // save both before relinking
+        first.next = second;
+        second.next = firstNext;
+        first = firstNext;
+        second = secondNext;
+    }
+}
+
+// P1a, iterative.
+private ListNode reverse(ListNode head) {
+    ListNode prev = null, cur = head;
+    while (cur != null) {
+        ListNode next = cur.next;
+        cur.next = prev;
+        prev = cur;
+        cur = next;
+    }
+    return prev;
+}
+```
+
+**Complexity:** O(n) time, O(1) extra space.
+
+**Trap:** Cut the first half with `slow.next = null`, or the last node keeps pointing into the second half and the result has a cycle. Save both `next` references before relinking (habit 2). Test lengths 1, 2, 4 and 5.
+
+</details>
+
+<details><summary>Solution 8 · Sort List</summary>
+
+**Idea.** Merge sort on the list itself. Split at the middle with fast/slow, sort each half with the same function (trust the contract, Ch 6), and merge the two sorted halves with P3. Splitting relinks nodes, so nothing is copied.
+
+```java
+// LeetCode provides ListNode
+public ListNode sortList(ListNode head) {
+    if (head == null || head.next == null) return head;    // 0 or 1 nodes: already sorted
+    // Split: slow stops at the end of the first half (fast starts one ahead).
+    ListNode slow = head, fast = head.next;
+    while (fast != null && fast.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+    }
+    ListNode second = slow.next;
+    slow.next = null;                                       // cut, so the halves are separate lists
+    return mergeTwoLists(sortList(head), sortList(second)); // trust the contract on each half
+}
+
+// P3, unchanged.
+private ListNode mergeTwoLists(ListNode a, ListNode b) {
+    ListNode dummy = new ListNode(0), tail = dummy;
+    while (a != null && b != null) {
+        if (b.val < a.val) { tail.next = b; b = b.next; }
+        else               { tail.next = a; a = a.next; }   // ties take a: stable
+        tail = tail.next;
+    }
+    tail.next = (a != null) ? a : b;
+    return dummy.next;
+}
+```
+
+**Complexity:** O(n log n) time, O(log n) recursion stack.
+
+**Trap:** Start `fast` at `head.next`. If it starts at `head`, a two-node list splits into 2 + 0 nodes and the recursion never ends. Cut with `slow.next = null` before recursing. Test the empty list and two nodes.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Reverse Linked List II</summary>
+
+**Idea.** Walk to the node just before position `left` (a dummy makes this work for `left = 1`). Reverse exactly `right − left + 1` nodes with P1a. Afterwards `prev` is the segment's new first node and `cur` is the node after it, so two assignments reconnect both ends.
+
+```java
+// LeetCode provides ListNode
+public ListNode reverseBetween(ListNode head, int left, int right) {
+    ListNode dummy = new ListNode(0);              // left may be 1: the head changes
+    dummy.next = head;
+    ListNode before = dummy;                       // the node just before position left
+    for (int i = 1; i < left; i++) before = before.next;
+    ListNode prev = null, cur = before.next;
+    for (int i = 0; i <= right - left; i++) {      // reverse right - left + 1 nodes (P1a)
+        ListNode next = cur.next;
+        cur.next = prev;
+        prev = cur;
+        cur = next;
+    }
+    // Now prev = the segment's new first node, cur = the node after the segment.
+    before.next.next = cur;                        // the old first node is now last: link it to the rest
+    before.next = prev;                            // and link the node before the segment to the new first
+    return dummy.next;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** The order of the last two lines matters: `before.next` still points at the old first node, so link it onward to `cur` **before** you overwrite `before.next`. Test `left = 1` (the head changes) and `left = right` (nothing changes).
+
+</details>
+
+<details><summary>Solution Stretch 2 · Flatten a Multilevel Doubly Linked List</summary>
+
+**Idea.** Walk the list. When a node has a child, save its `next` on a stack and splice the child list in right after it. When a child list ends (`next == null`) and something is saved, pop it and link it on. The stack makes the deepest level reconnect first, which is the depth-first order the problem wants.
+
+```java
+// LeetCode provides Node (val, prev, next, child)
+public Node flatten(Node head) {
+    Deque<Node> pending = new ArrayDeque<>();      // where to continue after each child list ends
+    for (Node cur = head; cur != null; cur = cur.next) {
+        if (cur.child != null) {
+            if (cur.next != null) pending.push(cur.next);   // come back here later
+            cur.next = cur.child;                  // splice the child list in after cur
+            cur.child.prev = cur;
+            cur.child = null;                      // the result must have no child links
+        } else if (cur.next == null && !pending.isEmpty()) {
+            Node resume = pending.pop();           // end of a child list: reconnect the saved part
+            cur.next = resume;
+            resume.prev = cur;
+        }
+    }
+    return head;
+}
+```
+
+**Complexity:** O(n) time, O(depth) space for the stack.
+
+**Trap:** Three links per splice: `cur.next`, `child.prev` and `cur.child = null`. Forgetting the last one is a wrong answer, because the result may not keep any child links. A node with a child but no `next` saves nothing. Test the sample `[1,2,3,4,5,6,null,null,null,7,8,9,10,null,null,11,12]` → `[1,2,3,7,8,11,12,9,10,4,5,6]`.
+
+</details>
+
 ---
 
 ## 11. Self-test
