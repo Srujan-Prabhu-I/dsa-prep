@@ -352,6 +352,419 @@ The algorithmic core stays the same; these are the trade-offs a backend intervie
 Browser History → array + pointer · Underground → two maps · Snapshot → D4 (versions + binary search) · Nested Iterator → stack of iterators · Twitter → k-way merge (Ch 15) · Food Ratings → map → TreeSet with a tie-break · AllOne → D3 buckets · RandomizedCollection → D2 with index sets · Token Bucket → lazy refill arithmetic
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode design problems are given as the full class (paste it over LeetCode's class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Design Browser History</summary>
+
+**Idea.** An array of pages and two pointers: `current`, the page that is open, and `last`, the end of the live history. `back` and `forward` only move `current`, clamped to `[0, last]`. `visit` writes the new page right after `current` and makes it the new `last`, which cuts off the old forward history in O(1).
+
+```java
+class BrowserHistory {
+    private final List<String> pages = new ArrayList<>();
+    private int current = 0;   // the page that is open now
+    private int last = 0;      // pages[0..last] are reachable; anything after last is dead forward history
+
+    public BrowserHistory(String homepage) { pages.add(homepage); }
+
+    public void visit(String url) {
+        current++;
+        if (current < pages.size()) pages.set(current, url);   // reuse the slot of an old forward page
+        else pages.add(url);
+        last = current;                                         // the forward history is gone
+    }
+
+    public String back(int steps) {
+        current = Math.max(0, current - steps);                 // can't go before the homepage
+        return pages.get(current);
+    }
+
+    public String forward(int steps) {
+        current = Math.min(last, current + steps);              // can't go past the last live page
+        return pages.get(current);
+    }
+}
+```
+
+**Complexity:** O(1) per operation.
+
+**Trap:** After a `visit`, the old forward pages may still sit in the list. `forward` must stop at `last`, not at `pages.size() − 1`. Test `back(7)` past the homepage and `forward` right after a `visit`.
+
+</details>
+
+<details><summary>Solution 2 · Design Underground System</summary>
+
+**Idea.** Two maps. One holds the open trips: card id → (station, time) at check-in. The other holds the finished trips per route: `"from->to"` → (total time, number of trips). Check-out moves a trip from the first map into the second. The average is the total divided by the count.
+
+```java
+class UndergroundSystem {
+    private record CheckIn(String station, int time) {}
+    private final Map<Integer, CheckIn> checkedIn = new HashMap<>();   // card id -> where and when it entered
+    private final Map<String, long[]> trips = new HashMap<>();         // "from->to" -> {total time, trip count}
+
+    public UndergroundSystem() {}
+
+    public void checkIn(int id, String stationName, int t) {
+        checkedIn.put(id, new CheckIn(stationName, t));
+    }
+
+    public void checkOut(int id, String stationName, int t) {
+        CheckIn in = checkedIn.remove(id);                             // the trip is finished: forget the check-in
+        long[] stats = trips.computeIfAbsent(in.station() + "->" + stationName, k -> new long[2]);
+        stats[0] += t - in.time();
+        stats[1]++;
+    }
+
+    public double getAverageTime(String startStation, String endStation) {
+        long[] stats = trips.get(startStation + "->" + endStation);
+        return (double) stats[0] / stats[1];
+    }
+}
+```
+
+**Complexity:** O(1) per operation (plus the length of the station names for hashing).
+
+**Trap:** Put a separator in the route key. Without it, `"A" + "BC"` and `"AB" + "C"` are the same key. Divide as `double`, not `int`. Test the same card id checking in again after a finished trip.
+
+</details>
+
+<details><summary>Solution 3 · Snapshot Array</summary>
+
+**Idea.** Copying the array at every `snap` is too slow. Instead, each index keeps only its **changes**, as (snapId, value), in the order they happened, so they're already sorted by snapId. `get(index, id)` is the last change with snapId ≤ id: the D4 binary search returning `lo`.
+
+```java
+class SnapshotArray {
+    private record Change(int snapId, int value) {}
+    private final List<List<Change>> history = new ArrayList<>();   // per index: its changes, sorted by snapId
+    private int snapId = 0;                                         // the id the next snap() will return
+
+    public SnapshotArray(int length) {
+        for (int i = 0; i < length; i++) history.add(new ArrayList<>());
+    }
+
+    public void set(int index, int val) {
+        List<Change> changes = history.get(index);
+        if (!changes.isEmpty() && changes.get(changes.size() - 1).snapId() == snapId) {
+            changes.set(changes.size() - 1, new Change(snapId, val));   // set again before a snap: overwrite
+        } else {
+            changes.add(new Change(snapId, val));
+        }
+    }
+
+    public int snap() { return snapId++; }
+
+    public int get(int index, int snap_id) {
+        List<Change> changes = history.get(index);
+        int lo = -1, hi = changes.size();             // the last change with snapId <= snap_id is lo
+        while (hi - lo > 1) {
+            int mid = lo + (hi - lo) / 2;
+            if (changes.get(mid).snapId() > snap_id) hi = mid; else lo = mid;
+        }
+        return lo < 0 ? 0 : changes.get(lo).value();  // never set by then: still 0
+    }
+}
+```
+
+**Complexity:** O(1) for `set` and `snap`, O(log c) for `get`, where c is that index's number of changes.
+
+**Trap:** A value set and then changed again before the next `snap` belongs to the same snapId, so overwrite it instead of adding a second entry. An index never set by that snapshot returns 0 (`lo < 0`). `snap` returns the id **before** incrementing it.
+
+</details>
+
+<details><summary>Solution 4 · Flatten Nested List Iterator</summary>
+
+**Idea.** A stack of iterators, one for each list we are inside. `hasNext` does the work: while the top iterator is used up, pop it; if its next item is a list, push that list's iterator; stop when it is an integer, and keep that integer in `pending`. `next` just hands `pending` over.
+
+```java
+// LeetCode provides the NestedInteger interface
+public class NestedIterator implements Iterator<Integer> {
+    private final Deque<Iterator<NestedInteger>> stack = new ArrayDeque<>();   // top = the innermost open list
+    private Integer pending = null;              // the next integer, found by hasNext() but not yet returned
+
+    public NestedIterator(List<NestedInteger> nestedList) {
+        stack.push(nestedList.iterator());
+    }
+
+    @Override
+    public Integer next() {
+        if (!hasNext()) throw new NoSuchElementException();
+        Integer value = pending;
+        pending = null;
+        return value;
+    }
+
+    @Override
+    public boolean hasNext() {
+        while (pending == null && !stack.isEmpty()) {
+            Iterator<NestedInteger> top = stack.peek();
+            if (!top.hasNext()) {                // this list is used up: back to the enclosing one
+                stack.pop();
+                continue;
+            }
+            NestedInteger item = top.next();
+            if (item.isInteger()) pending = item.getInteger();
+            else stack.push(item.getList().iterator());   // go inside the nested list
+        }
+        return pending != null;
+    }
+}
+```
+
+**Complexity:** O(1) amortised per call; O(depth) space.
+
+**Trap:** Empty lists, like `[[]]` or `[[], [[]], 3]`, are why `hasNext` must look ahead. If it only checked whether the top iterator has items, it would say `true` and then find no integer. Calling `hasNext` twice in a row must not skip a value, which `pending` takes care of.
+
+</details>
+
+<details><summary>Solution 5 · Design Twitter</summary>
+
+**Idea.** Each user keeps their tweets as a list, oldest first, stamped with a global clock. A news feed is a k-way merge (Ch 15 §3) of the lists of the user and everyone they follow. The frontier holds each source's newest unused tweet. Pop the newest overall, then push that user's next older tweet, and stop at 10.
+
+```java
+class Twitter {
+    private record Tweet(int time, int id) {}
+    private final Map<Integer, List<Tweet>> tweetsOf = new HashMap<>();      // per user, oldest first
+    private final Map<Integer, Set<Integer>> followeesOf = new HashMap<>();
+    private int clock = 0;                                                   // a global time for ordering tweets
+
+    public Twitter() {}
+
+    public void postTweet(int userId, int tweetId) {
+        tweetsOf.computeIfAbsent(userId, u -> new ArrayList<>()).add(new Tweet(clock++, tweetId));
+    }
+
+    public List<Integer> getNewsFeed(int userId) {
+        Set<Integer> sources = new HashSet<>(followeesOf.getOrDefault(userId, Set.of()));
+        sources.add(userId);                                  // your own tweets are in your feed too
+        // The frontier holds each source's newest unused tweet: {time, user, position in their list}.
+        PriorityQueue<int[]> frontier = new PriorityQueue<>((p, q) -> Integer.compare(q[0], p[0]));   // newest first
+        for (int u : sources) {
+            List<Tweet> list = tweetsOf.get(u);
+            if (list != null) frontier.offer(new int[] {list.get(list.size() - 1).time(), u, list.size() - 1});
+        }
+        List<Integer> feed = new ArrayList<>();
+        while (feed.size() < 10 && !frontier.isEmpty()) {
+            int[] top = frontier.poll();
+            List<Tweet> list = tweetsOf.get(top[1]);
+            feed.add(list.get(top[2]).id());
+            int pos = top[2] - 1;                             // that user's next older tweet joins the frontier
+            if (pos >= 0) frontier.offer(new int[] {list.get(pos).time(), top[1], pos});
+        }
+        return feed;
+    }
+
+    public void follow(int followerId, int followeeId) {
+        followeesOf.computeIfAbsent(followerId, u -> new HashSet<>()).add(followeeId);
+    }
+
+    public void unfollow(int followerId, int followeeId) {
+        Set<Integer> followees = followeesOf.get(followerId);
+        if (followees != null) followees.remove(followeeId);
+    }
+}
+```
+
+**Complexity:** `getNewsFeed` is O(f log f), where f is the number of followees (at most 10 pops). The other operations are O(1).
+
+**Trap:** The user's own tweets belong in their feed, but they don't follow themselves. Collect the sources in a set, so a user is never merged twice. Test a feed with more than 10 tweets, and a user with no tweets.
+
+</details>
+
+<details><summary>Solution 6 · Design a Food Rating System</summary>
+
+**Idea.** For each cuisine, a `TreeSet` ordered by (rating descending, name ascending), so `first()` is the answer. Two maps give each food's cuisine and current rating. To change a rating: remove the old entry, update the rating, and add the new entry.
+
+```java
+class FoodRatings {
+    private record Entry(int rating, String food) {}
+    private static final Comparator<Entry> BEST_FIRST = (x, y) ->           // rating descending, then name ascending
+            x.rating() != y.rating() ? Integer.compare(y.rating(), x.rating()) : x.food().compareTo(y.food());
+
+    private final Map<String, Integer> ratingOf = new HashMap<>();
+    private final Map<String, String> cuisineOf = new HashMap<>();
+    private final Map<String, TreeSet<Entry>> byCuisine = new HashMap<>();
+
+    public FoodRatings(String[] foods, String[] cuisines, int[] ratings) {
+        for (int i = 0; i < foods.length; i++) {
+            ratingOf.put(foods[i], ratings[i]);
+            cuisineOf.put(foods[i], cuisines[i]);
+            byCuisine.computeIfAbsent(cuisines[i], c -> new TreeSet<>(BEST_FIRST)).add(new Entry(ratings[i], foods[i]));
+        }
+    }
+
+    public void changeRating(String food, int newRating) {
+        TreeSet<Entry> set = byCuisine.get(cuisineOf.get(food));
+        set.remove(new Entry(ratingOf.get(food), food));   // remove with the OLD rating, or it isn't found
+        ratingOf.put(food, newRating);
+        set.add(new Entry(newRating, food));               // re-add with the new one
+    }
+
+    public String highestRated(String cuisine) {
+        return byCuisine.get(cuisine).first().food();
+    }
+}
+```
+
+**Complexity:** O(log n) per change and per query.
+
+**Trap:** Remove the entry **with the old rating** before changing the map. A `TreeSet` finds an element by comparing, so an entry with the new rating isn't found and the stale one stays. Without the name tie-break, two foods with the same rating would count as equal and one would vanish (Ch 4 §6).
+
+</details>
+
+<details><summary>Solution Stretch 1 · All O`one Data Structure</summary>
+
+**Idea.** D3's buckets, but counts move **up and down**. A doubly linked list of buckets, ordered by count, each holding the keys with that count, plus a map from key to its bucket. `inc` moves a key into the next bucket, creating it if the next one doesn't have count + 1; `dec` does the same downwards. An empty bucket is unlinked at once, so the minimum key is in `head.next` and the maximum in `tail.prev`.
+
+```java
+class AllOne {
+    private static final class Bucket {
+        final int count;
+        final Set<String> keys = new LinkedHashSet<>();   // the keys with this count; O(1) to reach any one
+        Bucket prev, next;
+        Bucket(int count) { this.count = count; }
+    }
+
+    private final Bucket head = new Bucket(0), tail = new Bucket(0);   // sentinels; counts rise from head to tail
+    private final Map<String, Bucket> bucketOf = new HashMap<>();
+
+    public AllOne() {
+        head.next = tail;
+        tail.prev = head;
+    }
+
+    public void inc(String key) {
+        Bucket cur = bucketOf.get(key);
+        Bucket from = (cur == null) ? head : cur;              // a new key moves up from "count 0", the head
+        Bucket to = from.next;
+        if (to == tail || to.count != from.count + 1) to = insertAfter(from, new Bucket(from.count + 1));
+        to.keys.add(key);
+        bucketOf.put(key, to);
+        if (cur != null) removeKey(cur, key);
+    }
+
+    public void dec(String key) {
+        Bucket cur = bucketOf.get(key);                       // LeetCode guarantees the key exists
+        if (cur.count == 1) {
+            bucketOf.remove(key);                             // count 0: the key leaves completely
+        } else {
+            Bucket to = cur.prev;
+            if (to == head || to.count != cur.count - 1) to = insertAfter(cur.prev, new Bucket(cur.count - 1));
+            to.keys.add(key);
+            bucketOf.put(key, to);
+        }
+        removeKey(cur, key);
+    }
+
+    public String getMaxKey() { return tail.prev == head ? "" : tail.prev.keys.iterator().next(); }
+
+    public String getMinKey() { return head.next == tail ? "" : head.next.keys.iterator().next(); }
+
+    private void removeKey(Bucket bucket, String key) {
+        bucket.keys.remove(key);
+        if (bucket.keys.isEmpty()) {                          // an empty bucket would break getMin/getMax: unlink it
+            bucket.prev.next = bucket.next;
+            bucket.next.prev = bucket.prev;
+        }
+    }
+
+    private Bucket insertAfter(Bucket at, Bucket bucket) {
+        bucket.prev = at;
+        bucket.next = at.next;
+        at.next.prev = bucket;
+        at.next = bucket;
+        return bucket;
+    }
+}
+```
+
+**Complexity:** O(1) per operation (expected, through hashing).
+
+**Trap:** Create the new bucket **before** removing the key from the old one: the old bucket is where the new one gets linked. A key whose count drops to 0 leaves the map completely. The sets are `LinkedHashSet`s because a plain `HashSet`'s `iterator().next()` may scan many empty slots.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Insert Delete GetRandom O(1) – Duplicates allowed</summary>
+
+**Idea.** D2 with duplicates: the map now goes from a value to the **set of its positions** in the array. To remove a value, take any of its positions, swap-remove there, and update the moved element's set: its old last position becomes `i`. `getRandom` is still a random index, so each value comes up in proportion to its number of copies.
+
+```java
+class RandomizedCollection {
+    private final List<Integer> values = new ArrayList<>();                 // every copy, in no particular order
+    private final Map<Integer, Set<Integer>> positionsOf = new HashMap<>(); // value -> all its positions in values
+    private final Random rng = new Random();
+
+    public RandomizedCollection() {}
+
+    public boolean insert(int val) {
+        Set<Integer> positions = positionsOf.computeIfAbsent(val, v -> new LinkedHashSet<>());   // O(1) to reach any one
+        positions.add(values.size());
+        values.add(val);
+        return positions.size() == 1;                      // true if this is the only copy
+    }
+
+    public boolean remove(int val) {
+        Set<Integer> positions = positionsOf.get(val);
+        if (positions == null) return false;
+        int i = positions.iterator().next();               // any copy of val will do
+        positions.remove(i);
+        int lastIndex = values.size() - 1;
+        int last = values.remove(lastIndex);               // O(1): removing from the end
+        if (i < lastIndex) {                               // a gap remains: move the old last element into it
+            values.set(i, last);
+            Set<Integer> lastPositions = positionsOf.get(last);
+            lastPositions.remove(lastIndex);
+            lastPositions.add(i);
+        }
+        if (positions.isEmpty()) positionsOf.remove(val);  // no copies left
+        return true;
+    }
+
+    public int getRandom() { return values.get(rng.nextInt(values.size())); }
+}
+```
+
+**Complexity:** O(1) average per operation.
+
+**Trap:** The tricky case is removing a value whose other copy is the last element. Remove `i` from the set first, then swap `lastIndex` for `i`, so the set ends up right. When the last copy goes, remove the map entry, or `remove` would later find an empty set. Test `insert(1), insert(1), remove(1)`.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Token-Bucket Rate Limiter</summary>
+
+**Idea.** Don't refill on a timer. Refill **lazily** when a request arrives: add `(now − lastRefill) × rate`, capped at the capacity, then allow the request if at least one whole token is left. Counting in milli-tokens keeps everything an exact integer, because r tokens per second is r milli-tokens per millisecond. It was checked against a brute force that refills one millisecond at a time.
+
+```java
+// Work in milli-tokens so everything stays an exact integer:
+// `rate` tokens per second = `rate` milli-tokens per millisecond.
+final class TokenBucketRateLimiter {
+    private final long capacity;     // in milli-tokens
+    private final long rate;         // milli-tokens added per millisecond
+    private long milliTokens;        // the bucket's content at time lastRefill
+    private long lastRefill = 0;     // timestamps start at 0 and never decrease
+
+    TokenBucketRateLimiter(int capacity, int ratePerSecond) {
+        this.capacity = capacity * 1000L;
+        this.rate = ratePerSecond;
+        this.milliTokens = this.capacity;                     // the bucket starts full
+    }
+
+    boolean allow(long now) {
+        milliTokens = Math.min(capacity, milliTokens + (now - lastRefill) * rate);   // lazy refill, capped
+        lastRefill = now;
+        if (milliTokens < 1000) return false;                 // less than one whole token
+        milliTokens -= 1000;                                  // spend one token
+        return true;
+    }
+}
+```
+
+**Complexity:** O(1) time and O(1) space per limiter.
+
+**Trap:** Cap **after** adding, so a long idle period can't save up more than `capacity` tokens. With `double` tokens, rounding can make 0.999… tokens fail where 1 should pass; integer milli-tokens avoid that. Use `long`: a long idle gap times the rate can pass 2·10⁹. Test a burst at time 0, a request just before a token is ready, and capacity 0.
+
+</details>
+
 ---
 
 ## 11. Self-test

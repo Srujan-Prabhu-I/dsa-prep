@@ -370,6 +370,262 @@ At most 31 iterations.
 1 Bits → X3 (clear the lowest bit) · Missing → X1 · Reverse Bits → unsigned shifts (`>>>`) · Single II → X4 (per-bit count mod 3) · Min Flips → per bit · Word Lengths → letter masks (§0.5) · Gray Code → `i ^ (i >> 1)`; consecutive values differ in one bit · AND Combination → X4 (count per bit) · Sum of Two Integers → carry loop · Decode XORed → X1 with the XOR of 1..n · ORs of Subarrays → the set of ORs ending at i has ≤ 32 values
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Number of 1 Bits</summary>
+
+**Idea.** `n & (n − 1)` clears the lowest set bit (§0.4). Repeat until nothing is left and count the steps. The loop runs once per set bit, not 32 times.
+
+```java
+public int hammingWeight(int n) {
+    int count = 0;
+    while (n != 0) {           // != 0, not > 0: a negative n still has set bits
+        n &= n - 1;            // clear the lowest set bit
+        count++;
+    }
+    return count;
+}
+```
+
+**Complexity:** O(number of set bits) ≤ 32 steps.
+
+**Trap:** Loop on `n != 0`, not `n > 0`. An input with bit 31 set is a negative `int` in Java, and `n > 0` would return 0 for it. Test `-3` (unsigned 4294967293) → 31.
+
+</details>
+
+<details><summary>Solution 2 · Missing Number</summary>
+
+**Idea.** X1's cancellation. XOR together all the indices 0…n and all the values. Every value that is present meets its equal among the indices and cancels; only the missing number has no partner. Index n has no slot in the array, so start the XOR with n.
+
+```java
+public int missingNumber(int[] nums) {
+    int xor = nums.length;                    // index n has no slot in the array: start with it
+    for (int i = 0; i < nums.length; i++) {
+        xor ^= i ^ nums[i];                   // every present value cancels with its own index
+    }
+    return xor;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** Forgetting to start with `nums.length` loses index n, and then `[0, 1]` returns 0 instead of 2. Test the missing number being 0 and being n.
+
+</details>
+
+<details><summary>Solution 3 · Reverse Bits</summary>
+
+**Idea.** Peel bits off the right end of `n` and push them onto the right end of `result`, 32 times. The bit that was lowest in `n` gets shifted left 31 more times and ends up highest.
+
+```java
+public int reverseBits(int n) {
+    int result = 0;
+    for (int i = 0; i < 32; i++) {
+        result = (result << 1) | (n & 1);     // make room, then copy n's lowest bit in
+        n >>>= 1;                             // >>>: fill with 0, never copy the sign bit
+    }
+    return result;
+}
+```
+
+**Complexity:** O(32) = O(1).
+
+**Trap:** Use `>>>`. With `>>`, a negative `n` copies its sign bit in, but the loop runs exactly 32 times and reads each original bit once, so here `>>` would also work; the habit matters for loops that run "until 0". Don't stop early when `n` becomes 0: the remaining shifts of `result` are needed. Test `1` → `Integer.MIN_VALUE`.
+
+</details>
+
+<details><summary>Solution 4 · Single Number II</summary>
+
+**Idea.** X4's move: count per bit. At each bit position, the numbers that appear three times add a multiple of 3 to the count of 1s. So `count % 3` is exactly the single number's bit there. Rebuild the answer from those bits.
+
+```java
+public int singleNumber(int[] nums) {
+    int result = 0;
+    for (int bit = 0; bit < 32; bit++) {      // all 32, including the sign bit
+        int ones = 0;
+        for (int x : nums) ones += (x >> bit) & 1;
+        if (ones % 3 != 0) result |= 1 << bit;   // triples add a multiple of 3; the rest is the single's bit
+    }
+    return result;
+}
+```
+
+**Complexity:** O(32 · n) time, O(1) space.
+
+**Trap:** Include bit 31: the single number can be negative, and its sign bit is rebuilt like any other. `1 << 31` is `Integer.MIN_VALUE`, which is exactly what we want here. Test `[-2, -2, 1, -2]` and a negative single.
+
+</details>
+
+<details><summary>Solution 5 · Minimum Flips to Make a OR b Equal to c</summary>
+
+**Idea.** OR works bit by bit, so each position is a separate tiny problem. If c's bit is 1, one of a's or b's bits must be 1: that costs 1 flip only when both are 0. If c's bit is 0, both must be 0: every 1 costs a flip.
+
+```java
+public int minFlips(int a, int b, int c) {
+    int flips = 0;
+    for (int bit = 0; bit < 32; bit++) {
+        int x = (a >> bit) & 1, y = (b >> bit) & 1, z = (c >> bit) & 1;
+        if (z == 1) {
+            if (x == 0 && y == 0) flips++;    // need one 1: turn on either bit
+        } else {
+            flips += x + y;                   // need both 0: turn off every 1
+        }
+    }
+    return flips;
+}
+```
+
+**Complexity:** O(32) = O(1).
+
+**Trap:** When c's bit is 0 and **both** a and b have a 1, that's 2 flips, not 1. Test `a = 2, b = 6, c = 5` → 3.
+
+</details>
+
+<details><summary>Solution 6 · Maximum Product of Word Lengths</summary>
+
+**Idea.** Turn each word into a 26-bit mask of its letters (§0.5). Two words share no letter exactly when their masks have no bit in common, `(m1 & m2) == 0`. That turns each comparison into one instruction instead of a letter-by-letter check.
+
+```java
+public int maxProduct(String[] words) {
+    int n = words.length;
+    int[] mask = new int[n];                  // bit i set = the word contains letter 'a' + i
+    for (int i = 0; i < n; i++) {
+        for (char ch : words[i].toCharArray()) mask[i] |= 1 << (ch - 'a');
+    }
+    int best = 0;
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            if ((mask[i] & mask[j]) == 0) {   // no letter in common
+                best = Math.max(best, words[i].length() * words[j].length());
+            }
+        }
+    }
+    return best;
+}
+```
+
+**Complexity:** O(total letters + n²) time, O(n) space.
+
+**Trap:** Parenthesise the test: `(mask[i] & mask[j]) == 0`. Without the brackets, `mask[j] == 0` is evaluated first, and it doesn't compile. Return 0 when no pair works (`["a", "aa", "aaa"]`).
+
+</details>
+
+<details><summary>Solution 7 · Gray Code</summary>
+
+**Idea.** The i-th Gray code is `i ^ (i >> 1)`. Going from i to i + 1 flips the lowest 0 of i and all the 1s below it. In `i ^ (i >> 1)` each bit is "does bit b differ from bit b + 1?", and that answer changes only at the position of the lowest 0 of i. So consecutive codes differ in exactly one bit.
+
+```java
+public List<Integer> grayCode(int n) {
+    List<Integer> codes = new ArrayList<>();
+    for (int i = 0; i < (1 << n); i++) {
+        codes.add(i ^ (i >> 1));              // the i-th Gray code
+    }
+    return codes;
+}
+```
+
+**Complexity:** O(2ⁿ) time, which is the size of the output.
+
+**Trap:** The first code must be 0, and the last code must also differ from the first in one bit. `i ^ (i >> 1)` gives `2ⁿ⁻¹` last, which is one bit away from 0. Check that by hand for `n = 2`: `[0, 1, 3, 2]`.
+
+</details>
+
+<details><summary>Solution 8 · Largest Combination With Bitwise AND Greater Than Zero</summary>
+
+**Idea.** An AND is non-zero exactly when some bit is set in every chosen number. So for each bit, all the numbers that have it can be chosen together. Count the numbers with each bit (X4), and the largest count is the answer.
+
+```java
+public int largestCombination(int[] candidates) {
+    int best = 0;
+    for (int bit = 0; bit < 32; bit++) {
+        int ones = 0;
+        for (int x : candidates) ones += (x >> bit) & 1;   // how many numbers have this bit
+        best = Math.max(best, ones);          // all of them together keep this bit in their AND
+    }
+    return best;
+}
+```
+
+**Complexity:** O(32 · n) time, O(1) space.
+
+**Trap:** Don't try subsets: the answer only needs **one** shared bit, not the same bits for everything. Test `[1, 2, 4]` → 1 (no two share a bit) and `[8, 8]` → 2.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Sum of Two Integers</summary>
+
+**Idea.** Addition in base 2 without `+`. `a ^ b` adds every column but drops the carries; `(a & b) << 1` is exactly the carries, moved one column left. Add those two the same way, and repeat until there are no carries left.
+
+```java
+public int getSum(int a, int b) {
+    while (b != 0) {
+        int carry = (a & b) << 1;             // where both bits are 1, a carry moves one place left
+        a = a ^ b;                            // the sum without the carries
+        b = carry;                            // now add the carries in the same way
+    }
+    return a;
+}
+```
+
+**Complexity:** At most 32 rounds: each round pushes the lowest carry at least one place left.
+
+**Trap:** Negative numbers work with no special case: two's complement addition is the same bit pattern as unsigned addition, and a carry out of bit 31 falls off. Test `-1 + 1` → 0 and two negatives.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Decode XORed Permutation</summary>
+
+**Idea.** X1 with a known total. The XOR of 1…n is easy to compute, since the array is a permutation of exactly those numbers. Because n is odd, the values after the first pair up as `perm[1]^perm[2]`, `perm[3]^perm[4]`, …, which are `encoded[1]`, `encoded[3]`, …. XOR those together and you have everything except `perm[0]`. Then each next value is `perm[i] ^ encoded[i]`.
+
+```java
+public int[] decode(int[] encoded) {
+    int n = encoded.length + 1;               // n is odd
+    int all = 0;
+    for (int v = 1; v <= n; v++) all ^= v;    // XOR of the whole permutation
+    int allButFirst = 0;
+    for (int i = 1; i < encoded.length; i += 2) {
+        allButFirst ^= encoded[i];            // perm[1]^perm[2], perm[3]^perm[4], ...
+    }
+    int[] perm = new int[n];
+    perm[0] = all ^ allButFirst;              // everything else cancels
+    for (int i = 0; i < encoded.length; i++) perm[i + 1] = perm[i] ^ encoded[i];
+    return perm;
+}
+```
+
+**Complexity:** O(n) time.
+
+**Trap:** Start at index 1 and step by 2: `encoded[1], encoded[3], …`. Starting at 0 gives the XOR of everything except the **last** value, which also works, but then you must decode backwards. Test `[3, 1]` → `[1, 2, 3]`.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Bitwise ORs of Subarrays</summary>
+
+**Idea.** Keep the set of OR values of the subarrays that **end at** the current index. Moving to the next element, each of them is OR-ed with `x`, plus `x` alone. These values can only gain bits as the subarray grows to the left, so they form a chain where each one adds at least one new bit: at most 32 distinct values. Collect every set into one answer set.
+
+```java
+public int subarrayBitwiseORs(int[] arr) {
+    Set<Integer> all = new HashSet<>();
+    Set<Integer> endingHere = new HashSet<>();        // ORs of the subarrays that end at the previous index
+    for (int x : arr) {
+        Set<Integer> next = new HashSet<>();
+        next.add(x);                                  // the subarray [x] on its own
+        for (int v : endingHere) next.add(v | x);     // extend every subarray that ended one step back
+        endingHere = next;                            // at most 32 values: each larger OR has an extra bit
+        all.addAll(endingHere);
+    }
+    return all.size();
+}
+```
+
+**Complexity:** O(32 · n) time.
+
+**Trap:** The O(n²) loop over all subarrays times out at n = 5·10⁴. The point is that `endingHere` stays small, not that the answer does. Test `[1, 1, 2]` → 3 and `[0]` → 1.
+
+</details>
+
 ---
 
 ## 12. Self-test
