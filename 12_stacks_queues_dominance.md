@@ -492,6 +492,441 @@ The same stack-greedy shape solves Remove Duplicate Letters (practice). The extr
 Queue via Stacks → P0 (amortised transfer) · Min Stack → auxiliary stack of minimums · RPN → P1 · Asteroids → stack simulation · Stock Span → P2 (previous greater) · Decode String → P1 nested · Subarray Ranges → P4 for both max and min · 132 → P2 scanning from the right · Remove Duplicate Letters → P6 + last-occurrence guard · Maximal Rectangle → P3 per row · Shortest Subarray ≥ K → P5 over prefix sums · Basic Calculator → P1 with a sign stack · Longest Valid → P1 with an index stack
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Implement Queue using Stacks</summary>
+
+**Idea.** Two stacks: `in` takes every push, and `out` serves pops and peeks. Pouring `in` into `out` reverses the order, so the oldest element ends up on top of `out`. Pour **only when `out` is empty**: then each element is moved at most once in its life, which makes every operation amortised O(1).
+
+```java
+class MyQueue {
+    private final Deque<Integer> in = new ArrayDeque<>();    // new elements are pushed here
+    private final Deque<Integer> out = new ArrayDeque<>();   // the queue's front is on top here
+
+    public MyQueue() {}
+
+    public void push(int x) { in.push(x); }
+
+    public int pop() {
+        refillOut();
+        return out.pop();
+    }
+
+    public int peek() {
+        refillOut();
+        return out.peek();
+    }
+
+    public boolean empty() { return in.isEmpty() && out.isEmpty(); }
+
+    // Only when out is empty: pour all of in into it, which reverses the order (the oldest ends on top).
+    private void refillOut() {
+        if (out.isEmpty()) {
+            while (!in.isEmpty()) out.push(in.pop());
+        }
+    }
+}
+```
+
+**Complexity:** amortised O(1) per operation (each element is pushed twice and popped twice in total), O(n) space.
+
+**Trap:** Pouring while `out` still has elements puts newer elements on top of older ones and breaks the FIFO order. Test push 1, push 2, pop, push 3, pop, pop: the answers must be 1, 2, 3.
+
+</details>
+
+<details><summary>Solution 2 · Min Stack</summary>
+
+**Idea.** Next to the stack of values, keep a second stack of the same height: entry `d` holds the minimum of the bottom `d + 1` values. A push adds `min(val, current minimum)`, and a pop removes one entry from both. The minimum at each depth never changes while that depth exists, so `getMin` is just a peek.
+
+```java
+class MinStack {
+    private final Deque<Integer> values = new ArrayDeque<>();
+    private final Deque<Integer> mins = new ArrayDeque<>();   // same depth as values; top = minimum of everything below
+
+    public MinStack() {}
+
+    public void push(int val) {
+        values.push(val);
+        mins.push(mins.isEmpty() ? val : Math.min(val, mins.peek()));   // the minimum at this depth
+    }
+
+    public void pop() {
+        values.pop();
+        mins.pop();                     // the minimum goes back to what it was one level down
+    }
+
+    public int top() { return values.peek(); }
+
+    public int getMin() { return mins.peek(); }
+}
+```
+
+**Complexity:** O(1) for every operation, O(n) extra space.
+
+**Trap:** A common space-saving variant pushes onto `mins` only when `val < min`. It breaks with duplicates: push 0, 0, then pop once, and the minimum is lost. Pushing at every depth (as here) avoids that. Test with `Integer.MIN_VALUE` and repeated minimums.
+
+</details>
+
+<details><summary>Solution 3 · Evaluate Reverse Polish Notation</summary>
+
+**Idea.** P1's stack, at its simplest. A number is pushed. An operator pops its two operands, applies itself, and pushes the result. The top of the stack is the **second** operand, so pop `b` first, then `a`, and compute `a op b`.
+
+```java
+public int evalRPN(String[] tokens) {
+    int[] stack = new int[tokens.length];
+    int size = 0;
+    for (String t : tokens) {
+        switch (t) {
+            case "+", "-", "*", "/" -> {
+                int b = stack[--size];           // the top is the SECOND operand
+                int a = stack[--size];
+                stack[size++] = switch (t) {
+                    case "+" -> a + b;
+                    case "-" -> a - b;
+                    case "*" -> a * b;
+                    default -> a / b;            // Java truncates toward zero, as required
+                };
+            }
+            default -> stack[size++] = Integer.parseInt(t);   // a number, possibly negative like "-11"
+        }
+    }
+    return stack[0];
+}
+```
+
+**Complexity:** O(n) time, O(n) space.
+
+**Trap:** The operand order: `"3","5","-"` is `3 − 5 = −2`, not `2`. And `"-11"` is a number, not an operator, so don't test `t.charAt(0) == '-'`. Comparing the whole string (the `switch`) handles it. Division truncates toward zero in Java, which is what the problem wants.
+
+</details>
+
+<details><summary>Solution 4 · Asteroid Collision</summary>
+
+**Idea.** A stack of survivors, scanned left to right. Only a right-mover followed by a left-mover can meet, so a new left-mover fights the right-moving tops of the stack one by one: it destroys smaller ones, dies against larger ones, and both die on a tie. Whatever survives is pushed.
+
+```java
+public int[] asteroidCollision(int[] asteroids) {
+    int[] stack = new int[asteroids.length];   // the survivors so far, left to right
+    int size = 0;
+    for (int a : asteroids) {
+        boolean alive = true;
+        // Only a right-mover (top > 0) followed by a left-mover (a < 0) can meet.
+        while (alive && a < 0 && size > 0 && stack[size - 1] > 0) {
+            int top = stack[size - 1];
+            if (top < -a) {
+                size--;                        // top explodes; a keeps flying left
+            } else {
+                if (top == -a) size--;         // same size: both explode
+                alive = false;                 // a explodes
+            }
+        }
+        if (alive) stack[size++] = a;
+    }
+    return Arrays.copyOf(stack, size);
+}
+```
+
+**Complexity:** O(n) time (each asteroid is pushed and popped at most once), O(n) space.
+
+**Trap:** A left-mover on top of the stack, or a right-mover arriving, never collides: `[-2, -1, 1, 2]` stays as it is. The equal-size case must pop the top **and** stop the newcomer. Test `[8, -8]` → `[]`.
+
+</details>
+
+<details><summary>Solution 5 · Online Stock Span</summary>
+
+**Idea.** The span ends at the previous **greater** price (§2's "previous greater" row), so pop every day whose price is `≤` today's. Store `{price, span}` pairs: a popped day brings along its own span, because those days were all `≤` its price and so `≤` today's too. The stack lives across calls.
+
+```java
+class StockSpanner {
+    private final Deque<int[]> stack = new ArrayDeque<>();   // {price, span}; prices strictly fall from bottom to top
+
+    public StockSpanner() {}
+
+    public int next(int price) {
+        int span = 1;                                     // today itself
+        while (!stack.isEmpty() && stack.peek()[0] <= price) {
+            span += stack.pop()[1];                       // that day, and every day it covered, is <= price too
+        }
+        stack.push(new int[] {price, span});              // the top is now the previous greater day's neighbour
+        return span;
+    }
+}
+```
+
+**Complexity:** amortised O(1) per call (each day is pushed once and popped at most once), O(n) space.
+
+**Trap:** Pop on `<=`, not `<`: an equal price is part of the span. Check the sample `100, 80, 60, 70, 60, 75, 85` → `1, 1, 1, 2, 1, 4, 6`.
+
+</details>
+
+<details><summary>Solution 6 · Decode String</summary>
+
+**Idea.** P1's "most recent unfinished thing" is the innermost open `[`. On `[`, save the text built so far and the repeat count on two stacks, and start a fresh level. On `]`, the level is finished: pop the outer text and append the inner text repeated `count` times.
+
+```java
+public String decodeString(String s) {
+    Deque<Integer> counts = new ArrayDeque<>();        // the repeat count of each open '['
+    Deque<StringBuilder> outer = new ArrayDeque<>();   // the text built before each open '['
+    StringBuilder cur = new StringBuilder();           // the text of the innermost open level
+    int k = 0;
+    for (char c : s.toCharArray()) {
+        if (Character.isDigit(c)) {
+            k = k * 10 + (c - '0');                    // counts can have several digits: "10[a]"
+        } else if (c == '[') {
+            counts.push(k);                            // save this level, start a fresh one
+            outer.push(cur);
+            cur = new StringBuilder();
+            k = 0;
+        } else if (c == ']') {
+            String inner = cur.toString();             // the level just closed
+            cur = outer.pop();
+            cur.append(inner.repeat(counts.pop()));
+        } else {
+            cur.append(c);
+        }
+    }
+    return cur.toString();
+}
+```
+
+**Complexity:** O(length of the output) time and space.
+
+**Trap:** Counts can have more than one digit (`"10[a]"`), so build `k` digit by digit and reset it after `[`. Test nesting (`"3[a2[c]]"` → `"accaccacc"`) and text after the last `]` (`"2[abc]3[cd]ef"`).
+
+</details>
+
+<details><summary>Solution 7 · Sum of Subarray Ranges</summary>
+
+**Idea.** The sum of `max − min` over all subarrays is (Σ of maxima) − (Σ of minima), and each sum is P4's contribution counting. To get the maxima without writing a mirrored copy, negate the array: the maximum of a subarray is minus the minimum of the negated subarray.
+
+```java
+public long subArrayRanges(int[] nums) {
+    int[] negated = new int[nums.length];
+    for (int i = 0; i < nums.length; i++) negated[i] = -nums[i];
+    long sumOfMaxes = -sumOfMins(negated);          // max(subarray) = -min(negated subarray)
+    return sumOfMaxes - sumOfMins(nums);
+}
+
+// P4 without the modulo: each element times the number of subarrays where it is the rightmost minimum.
+private long sumOfMins(int[] arr) {
+    int n = arr.length;
+    int[] left = new int[n], right = new int[n], stack = new int[n];
+    int size = 0;
+    for (int i = 0; i < n; i++) {                   // left[i]: previous index with value < arr[i], else -1
+        while (size > 0 && arr[stack[size - 1]] >= arr[i]) size--;
+        left[i] = (size == 0) ? -1 : stack[size - 1];
+        stack[size++] = i;
+    }
+    size = 0;
+    for (int i = n - 1; i >= 0; i--) {              // right[i]: next index with value <= arr[i], else n
+        while (size > 0 && arr[stack[size - 1]] > arr[i]) size--;
+        right[i] = (size == 0) ? n : stack[size - 1];
+        stack[size++] = i;
+    }
+    long total = 0;
+    for (int i = 0; i < n; i++) total += (long) (i - left[i]) * (right[i] - i) * arr[i];
+    return total;
+}
+```
+
+**Complexity:** O(n) time, O(n) space.
+
+**Trap:** The total can reach about 5·10⁵ subarrays × 2·10⁹ ≈ 10¹⁵, so the product and the sums must be `long`. Cast **before** multiplying. The asymmetric `<` / `≤` from P4 is still needed: with `[1, 3, 3]` the answer is 4, and strict comparisons on both sides count the tied 3s twice.
+
+</details>
+
+<details><summary>Solution 8 · 132 Pattern</summary>
+
+**Idea.** Scan from the right with a stack of values. When `nums[i]` pops smaller values, `nums[i]` is a "3" for each of them, so they are candidates for the "2"; keep the largest such candidate in `two`. Any later (further left) element below `two` is the "1". The values popped last are the largest ones popped, so `two` only grows.
+
+```java
+public boolean find132pattern(int[] nums) {
+    int[] stack = new int[nums.length];   // values to the right of i; non-increasing from bottom to top
+    int size = 0;
+    int two = Integer.MIN_VALUE;          // the best "2" so far: a value with a bigger "3" to its left
+    for (int i = nums.length - 1; i >= 0; i--) {
+        if (nums[i] < two) return true;   // nums[i] is the "1"
+        while (size > 0 && stack[size - 1] < nums[i]) {
+            two = stack[--size];          // nums[i] is a "3" for every value it pops
+        }
+        stack[size++] = nums[i];
+    }
+    return false;
+}
+```
+
+**Complexity:** O(n) time, O(n) space.
+
+**Trap:** Check `nums[i] < two` **before** popping, and pop only values strictly less than `nums[i]` (an equal value can't be both the 3 and the 2). Test `[1, 1, 1]` → false and `[-1, 3, 2, 0]` → true.
+
+</details>
+
+<details><summary>Solution 9 · Remove Duplicate Letters</summary>
+
+**Idea.** P6's greedy stack, with two extra rules. A letter already in the stack is skipped: it already sits at an earlier, better place. And a larger letter on top is popped only if it **appears again later** (its last index is after `i`); otherwise popping it would lose it for good.
+
+```java
+public String removeDuplicateLetters(String s) {
+    int[] last = new int[26];                        // the last index of each letter
+    for (int i = 0; i < s.length(); i++) last[s.charAt(i) - 'a'] = i;
+    boolean[] inStack = new boolean[26];
+    StringBuilder stack = new StringBuilder();       // the answer being built, used as a stack
+    for (int i = 0; i < s.length(); i++) {
+        char c = s.charAt(i);
+        if (inStack[c - 'a']) continue;              // already kept, at a better (earlier) place
+        while (stack.length() > 0) {
+            char top = stack.charAt(stack.length() - 1);
+            if (top < c || last[top - 'a'] < i) break;   // keep top: it's smaller, or it never comes back
+            stack.deleteCharAt(stack.length() - 1);      // a larger letter that appears again later: drop it
+            inStack[top - 'a'] = false;
+        }
+        stack.append(c);
+        inStack[c - 'a'] = true;
+    }
+    return stack.toString();
+}
+```
+
+**Complexity:** O(n) time, O(1) extra space (26 letters).
+
+**Trap:** When you pop a letter, clear its `inStack` flag, or its later copy will be skipped and the letter disappears. Test `"cbacdcbc"` → `"acdb"`.
+
+</details>
+
+<details><summary>Solution 10 · Maximal Rectangle</summary>
+
+**Idea.** Treat each row as the floor of a histogram. `heights[c]` is the number of consecutive `'1'`s ending at that row in column `c`: one more than the row above if the cell is `'1'`, else 0. The best rectangle whose bottom edge is on this row is P3 on `heights`, so run P3 once per row.
+
+```java
+public int maximalRectangle(char[][] matrix) {
+    int cols = matrix[0].length, best = 0;
+    int[] heights = new int[cols];         // heights[c] = the run of '1's ending at this row in column c
+    for (char[] row : matrix) {
+        for (int c = 0; c < cols; c++) heights[c] = (row[c] == '1') ? heights[c] + 1 : 0;   // a '0' resets it
+        best = Math.max(best, largestRectangleArea(heights));
+    }
+    return best;
+}
+
+// P3, unchanged.
+private int largestRectangleArea(int[] heights) {
+    int n = heights.length, best = 0;
+    int[] stack = new int[n + 1];          // indices whose heights increase from bottom to top
+    int size = 0;
+    for (int i = 0; i <= n; i++) {
+        int h = (i == n) ? 0 : heights[i];              // a virtual height-0 bar at the end flushes the stack
+        while (size > 0 && heights[stack[size - 1]] >= h) {
+            int height = heights[stack[--size]];        // this bar is the shortest in its rectangle
+            int left = (size == 0) ? -1 : stack[size - 1];
+            best = Math.max(best, height * (i - left - 1));
+        }
+        stack[size++] = i;
+    }
+    return best;
+}
+```
+
+**Complexity:** O(rows · cols) time, O(cols) space.
+
+**Trap:** The cells are the characters `'1'` and `'0'`, not the numbers 1 and 0. A `'0'` must **reset** the height to 0, not just skip adding. Test a single `"0"` and a single `"1"`.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Shortest Subarray with Sum at Least K</summary>
+
+**Idea.** A subarray sum is `prefix[i] − prefix[j]`, so for each end `i` you want the latest start `j` with `prefix[j] ≤ prefix[i] − k`. Keep a deque of start indices with increasing prefix values. From the **front**, pop every start that already works with `i`: a later end would only make it longer. From the **back**, pop starts whose prefix is `≥ prefix[i]`: `i` is a later start with a smaller-or-equal prefix, so it is always at least as good.
+
+```java
+public int shortestSubarray(int[] nums, int k) {
+    int n = nums.length;
+    long[] prefix = new long[n + 1];                 // prefix[i] = nums[0] + ... + nums[i - 1]
+    for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] + nums[i];
+    int[] deque = new int[n + 1];                    // indices into prefix, with increasing prefix values
+    int head = 0, tail = 0, best = Integer.MAX_VALUE;
+    for (int i = 0; i <= n; i++) {
+        while (tail > head && prefix[i] - prefix[deque[head]] >= k) {
+            best = Math.min(best, i - deque[head]);  // the shortest good subarray starting at the front;
+            head++;                                  // a later i would only be longer, so the front is done
+        }
+        while (tail > head && prefix[deque[tail - 1]] >= prefix[i]) {
+            tail--;                                  // dominated: i starts later with a smaller-or-equal prefix
+        }
+        deque[tail++] = i;
+    }
+    return best == Integer.MAX_VALUE ? -1 : best;
+}
+```
+
+**Complexity:** O(n) time (each index enters and leaves the deque once), O(n) space.
+
+**Trap:** With negative numbers the Ch 11 sliding window fails, which is why the deque is needed. Prefix sums can reach 10⁵ × 10⁵ = 10¹⁰, so `prefix` is `long`. Test `[2, -1, 2]` with `k = 3` → 3 and `[1, 2]` with `k = 4` → −1.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Basic Calculator</summary>
+
+**Idea.** With only `+` and `−`, every number is just added with a sign, and that sign is the product of the signs of all the brackets around it. Keep a stack of the sign in effect at each open bracket. A `+` or `−` sets the next number's sign from the top of that stack; `(` pushes the current sign, and `)` pops it.
+
+```java
+public int calculate(String s) {
+    Deque<Integer> signs = new ArrayDeque<>();   // the sign in effect at each open bracket level
+    signs.push(1);                               // outside every bracket: +
+    int result = 0, num = 0, sign = 1;           // sign = the sign the number being read will get
+    for (char c : s.toCharArray()) {
+        if (Character.isDigit(c)) {
+            num = num * 10 + (c - '0');
+            continue;
+        }
+        result += sign * num;                    // any number before c has ended
+        num = 0;
+        if (c == '+') sign = signs.peek();
+        else if (c == '-') sign = -signs.peek(); // a minus flips whatever sign this level already has
+        else if (c == '(') signs.push(sign);     // everything inside gets the sign that came before '('
+        else if (c == ')') signs.pop();
+    }
+    return result + sign * num;                  // the last number
+}
+```
+
+**Complexity:** O(n) time, O(depth) space.
+
+**Trap:** A minus right before a bracket flips everything inside: `"-(2+3)"` is −5, and `"1-(-2)"` is 3. The last number has no operator after it, so add it after the loop. Spaces must not break a number (`" 2-1 + 2 "` → 3).
+
+</details>
+
+<details><summary>Solution Stretch 3 · Longest Valid Parentheses</summary>
+
+**Idea.** A stack of indices with a **base** at the bottom: the index just before the current valid run (−1 at the start). `(` pushes its index. `)` pops; if the stack is now empty, this `)` is unmatched and becomes the new base; otherwise the valid run ends at `i` and starts just after the new top, so its length is `i − top`.
+
+```java
+public int longestValidParentheses(String s) {
+    int[] stack = new int[s.length() + 1];   // indices of unmatched '(' above a base
+    int size = 0, best = 0;
+    stack[size++] = -1;                      // base: the index just before the current valid run
+    for (int i = 0; i < s.length(); i++) {
+        if (s.charAt(i) == '(') {
+            stack[size++] = i;
+        } else {
+            size--;                          // match the most recent '(' (or remove the base)
+            if (size == 0) {
+                stack[size++] = i;           // an unmatched ')': it becomes the new base
+            } else {
+                best = Math.max(best, i - stack[size - 1]);   // valid from just after the new top to i
+            }
+        }
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n) time, O(n) space.
+
+**Trap:** Without the base, a run like `"()(())"` would be measured in pieces. The length is `i − top`, using the top **after** popping. Test `")()())"` → 4, `"(()"` → 2 and the empty string → 0.
+
+</details>
+
 ---
 
 ## 12. Self-test

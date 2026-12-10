@@ -528,6 +528,433 @@ Zigzag order, maximum width and vertical order (all in the practice set) are lev
 Balanced → T2 (height, or −1) · Subtree → T3-style search / serialisation · Iterative Inorder → explicit stack · Zigzag → T6 · Good Nodes → T1 top-down maximum · Path Sum II → T5 with backtracking · Flatten → reverse preorder or T2 · Max Width → T6 with normalised indices · Distribute Coins → T2 (excess flows through edges) · Distance K → tree to graph + BFS · Vertical Order → traversal + sort · Directions → T3 + path strings · Recover → stack by depth
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Balanced Binary Tree</summary>
+
+**Idea.** T2's "return one thing" idea. A node needs both children's heights to judge itself, so compute heights bottom-up. Use −1 as a second meaning of the return value: "something below is unbalanced". Then one pass both measures and checks, and a failure travels straight up to the root.
+
+```java
+// LeetCode provides TreeNode
+public boolean isBalanced(TreeNode root) {
+    return height(root) != -1;
+}
+
+// Returns the subtree's height in nodes, or -1 if any subtree inside it is unbalanced.
+private int height(TreeNode node) {
+    if (node == null) return 0;
+    int left = height(node.left);
+    if (left == -1) return -1;                      // pass the failure straight up
+    int right = height(node.right);
+    if (right == -1) return -1;
+    if (Math.abs(left - right) > 1) return -1;      // unbalanced right here
+    return 1 + Math.max(left, right);
+}
+```
+
+**Complexity:** O(n) time, O(height) stack.
+
+**Trap:** Checking `|height(left) − height(right)| ≤ 1` at the root only is not enough: every node must pass. Calling a separate `height()` at every node is correct but O(n²) on a path-shaped tree. Test the empty tree (balanced) and `[1,2,2,3,null,null,3,4,null,null,4]`, where the root is fine but its children are not.
+
+</details>
+
+<details><summary>Solution 2 · Subtree of Another Tree</summary>
+
+**Idea.** Search the big tree (T3-style): at each node, ask whether an exact copy of `subRoot` starts there, using a `sameTree` check that compares values and shape together. If not, search the left and right subtrees. `sameTree` treats two `null`s as equal and one `null` as a mismatch.
+
+```java
+// LeetCode provides TreeNode
+public boolean isSubtree(TreeNode root, TreeNode subRoot) {
+    if (root == null) return false;                       // searched past a leaf: not found here
+    if (sameTree(root, subRoot)) return true;             // the copy starts at this node
+    return isSubtree(root.left, subRoot) || isSubtree(root.right, subRoot);
+}
+
+private boolean sameTree(TreeNode a, TreeNode b) {
+    if (a == null || b == null) return a == b;            // both empty, or the shapes differ
+    return a.val == b.val && sameTree(a.left, b.left) && sameTree(a.right, b.right);
+}
+```
+
+**Complexity:** O(m · n) time in the worst case (m, n = the two sizes), O(height) stack.
+
+**Trap:** A subtree must match all the way down to the leaves: in `[3,4,5,1,2,null,null,null,null,0]`, node 4 has an extra child 0, so `[4,1,2]` is **not** a subtree. The `root == null` check must come first, before `sameTree` is called on it.
+
+</details>
+
+<details><summary>Solution 3 · Binary Tree Inorder Traversal (iterative)</summary>
+
+**Idea.** The stack holds the path of nodes whose left subtree is still being visited. Walk left as far as possible, pushing each node. Pop one: its left subtree is finished, so visit it, then move to its right child and repeat. This is exactly what the recursion does, with the call stack made explicit.
+
+```java
+// LeetCode provides TreeNode
+public List<Integer> inorderTraversal(TreeNode root) {
+    List<Integer> out = new ArrayList<>();
+    Deque<TreeNode> stack = new ArrayDeque<>();
+    TreeNode node = root;
+    while (node != null || !stack.isEmpty()) {
+        while (node != null) {            // walk left as far as possible, saving the path
+            stack.push(node);
+            node = node.left;
+        }
+        node = stack.pop();               // its whole left subtree is done
+        out.add(node.val);                // visit it
+        node = node.right;                // then do its right subtree the same way
+    }
+    return out;
+}
+```
+
+**Complexity:** O(n) time, O(height) space.
+
+**Trap:** The loop condition is `node != null || !stack.isEmpty()`: after visiting a node with no right child, `node` is `null` but the stack still holds ancestors. Test the empty tree and `[1,null,2,3]` → `[1,3,2]`.
+
+</details>
+
+<details><summary>Solution 4 · Binary Tree Zigzag Level Order Traversal</summary>
+
+**Idea.** T0b's level-order loop, unchanged. The only extra is the direction: on left-to-right levels, add each value to the end of a `LinkedList`; on right-to-left levels, add it to the front. The children are still queued left then right, so the next level is read in normal order.
+
+```java
+// LeetCode provides TreeNode
+public List<List<Integer>> zigzagLevelOrder(TreeNode root) {
+    List<List<Integer>> levels = new ArrayList<>();
+    Deque<TreeNode> queue = new ArrayDeque<>();
+    if (root != null) queue.offer(root);
+    boolean leftToRight = true;
+    while (!queue.isEmpty()) {
+        int size = queue.size();                         // the nodes of the current level
+        LinkedList<Integer> level = new LinkedList<>();
+        for (int i = 0; i < size; i++) {
+            TreeNode node = queue.poll();
+            if (leftToRight) level.addLast(node.val);
+            else level.addFirst(node.val);               // fills the level from the right
+            if (node.left != null) queue.offer(node.left);
+            if (node.right != null) queue.offer(node.right);
+        }
+        levels.add(level);
+        leftToRight = !leftToRight;
+    }
+    return levels;
+}
+```
+
+**Complexity:** O(n) time, O(width) space for the queue.
+
+**Trap:** Don't change the order in which children are queued. Reversing that makes the levels after it wrong. Only the order of the output list changes. Test the empty tree and a tree whose levels have different sizes.
+
+</details>
+
+<details><summary>Solution 5 · Count Good Nodes in Binary Tree</summary>
+
+**Idea.** Information flows **down** (T1 top-down). A node is good if no value on the path above it is bigger, so each node needs only one number from its ancestors: the largest value on the path so far. Pass it down as a parameter, updated with the node's own value.
+
+```java
+// LeetCode provides TreeNode
+public int goodNodes(TreeNode root) {
+    return count(root, Integer.MIN_VALUE);
+}
+
+// Good nodes in node's subtree; maxAbove = the largest value on the path from the root to node's parent.
+private int count(TreeNode node, int maxAbove) {
+    if (node == null) return 0;
+    int good = (node.val >= maxAbove) ? 1 : 0;            // nothing above it is bigger
+    int maxHere = Math.max(maxAbove, node.val);           // passed down to the children
+    return good + count(node.left, maxHere) + count(node.right, maxHere);
+}
+```
+
+**Complexity:** O(n) time, O(height) stack.
+
+**Trap:** Start with `Integer.MIN_VALUE` (or the root's own value), so the root always counts. Use `>=`, not `>`: a node equal to the path maximum is still good. Test `[3,3,null,4,2]` → 3.
+
+</details>
+
+<details><summary>Solution 6 · Path Sum II</summary>
+
+**Idea.** T5's path state with backtracking. Pass the remaining sum down and keep one shared `path` list: add the node on the way in and remove it on the way out. At a **leaf** whose remaining sum is 0, save a copy of the path.
+
+```java
+// LeetCode provides TreeNode
+public List<List<Integer>> pathSum(TreeNode root, int targetSum) {
+    List<List<Integer>> result = new ArrayList<>();
+    walk(root, targetSum, new ArrayList<>(), result);
+    return result;
+}
+
+// remaining = targetSum minus the values above node; path = those values.
+private void walk(TreeNode node, int remaining, List<Integer> path, List<List<Integer>> result) {
+    if (node == null) return;
+    path.add(node.val);
+    remaining -= node.val;
+    if (node.left == null && node.right == null && remaining == 0) {
+        result.add(new ArrayList<>(path));                // a copy: path keeps changing
+    }
+    walk(node.left, remaining, path, result);
+    walk(node.right, remaining, path, result);
+    path.remove(path.size() - 1);                         // backtrack: leaving this node
+}
+```
+
+**Complexity:** O(n²) time in the worst case (copying up to n paths of length up to n), O(height) extra space.
+
+**Trap:** Save `new ArrayList<>(path)`, not `path` itself: the shared list is emptied again by the backtracking. The path must end at a leaf, so `[1,2]` with target 1 has no answer. Values can be negative, so you can't stop early when the remaining sum drops below 0.
+
+</details>
+
+<details><summary>Solution 7 · Flatten Binary Tree to Linked List</summary>
+
+**Idea.** The flattened list is the preorder. Visit the nodes in **reverse** preorder (right, then left, then the node), keeping `prev` = the node visited just before, which is the node that comes right after it in preorder. Point `node.right` at `prev` and clear `node.left`. Because both subtrees are already finished, changing the node's links breaks nothing.
+
+```java
+// LeetCode provides TreeNode
+private TreeNode prev;                         // the node that comes right after the current one in preorder
+
+public void flatten(TreeNode root) {
+    prev = null;
+    reverseWalk(root);
+}
+
+// Visits right, then left, then the node: preorder backwards.
+private void reverseWalk(TreeNode node) {
+    if (node == null) return;
+    reverseWalk(node.right);
+    reverseWalk(node.left);
+    node.right = prev;                         // link to the next node in preorder
+    node.left = null;
+    prev = node;
+}
+```
+
+**Complexity:** O(n) time, O(height) stack.
+
+**Trap:** In normal preorder you would overwrite `node.right` before visiting it and lose that subtree. That's why the walk runs backwards. Clear `node.left` too: the problem requires every left pointer to be `null`. Reset `prev` in the public method.
+
+</details>
+
+<details><summary>Solution 8 · Maximum Width of Binary Tree</summary>
+
+**Idea.** T6's level order, with heap numbering: the children of index `i` get `2i` and `2i + 1`. A level's width is `last − first + 1`, counting the gaps. At the start of each level, subtract the level's first index from every index, so the numbers start again from 0.
+
+```java
+// LeetCode provides TreeNode
+record Item(TreeNode node, long index) {}
+
+public int widthOfBinaryTree(TreeNode root) {
+    int best = 0;
+    Deque<Item> queue = new ArrayDeque<>();
+    queue.offer(new Item(root, 0));
+    while (!queue.isEmpty()) {
+        int size = queue.size();
+        long first = queue.peek().index;              // the level's leftmost index
+        long last = first;
+        for (int i = 0; i < size; i++) {
+            Item item = queue.poll();
+            long index = item.index - first;          // renumber so this level starts at 0
+            last = index;
+            if (item.node.left != null) queue.offer(new Item(item.node.left, 2 * index));
+            if (item.node.right != null) queue.offer(new Item(item.node.right, 2 * index + 1));
+        }
+        best = Math.max(best, (int) (last + 1));      // last is relative to the level's first index
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n) time, O(width) space.
+
+**Trap:** Without renumbering, each level doubles the indices, and a path that keeps going right for 64 levels overflows even `long`. After renumbering, the indices stay below the width, which the problem guarantees fits in 32 bits. Test a long left path with two leaves at the bottom: the width is 2.
+
+</details>
+
+<details><summary>Solution 9 · Distribute Coins in Binary Tree</summary>
+
+**Idea.** T2's split. **Return** each subtree's excess, coins − nodes: that many coins must cross the edge to the parent (a negative excess means coins flow in). **Record** the moves: every coin that crosses an edge costs one move, and no coin ever needs to cross an edge twice, so add `|excess|` for each child edge.
+
+```java
+// LeetCode provides TreeNode
+private int moves;
+
+public int distributeCoins(TreeNode root) {
+    moves = 0;
+    excess(root);
+    return moves;
+}
+
+// Returns coins − nodes for node's subtree: what must cross the edge to the parent (negative = flows in).
+private int excess(TreeNode node) {
+    if (node == null) return 0;
+    int left = excess(node.left), right = excess(node.right);
+    moves += Math.abs(left) + Math.abs(right);        // each of those coins crosses a child edge once
+    return node.val - 1 + left + right;               // keep one coin here, pass the rest up
+}
+```
+
+**Complexity:** O(n) time, O(height) stack.
+
+**Trap:** Add the absolute value: a deficit of 2 costs 2 moves, the same as a surplus of 2. Each node keeps one coin, hence the `− 1` in `node.val − 1 + left + right`. Sample `[0,3,0]` → 3: two coins move up to the root, and one of them continues down to the right child.
+
+</details>
+
+<details><summary>Solution 10 · All Nodes Distance K in Binary Tree</summary>
+
+**Idea.** From the target, the answer goes **up** as well as down, and tree links only point down. So record every node's parent in one DFS, which turns the tree into an undirected graph (each node has up to three neighbours). Then BFS from the target, one level at a time, and return the level at distance k.
+
+```java
+// LeetCode provides TreeNode
+public List<Integer> distanceK(TreeNode root, TreeNode target, int k) {
+    Map<TreeNode, TreeNode> parent = new HashMap<>();
+    recordParents(root, null, parent);
+
+    List<Integer> result = new ArrayList<>();
+    Set<TreeNode> seen = new HashSet<>();
+    Deque<TreeNode> queue = new ArrayDeque<>();
+    queue.offer(target);
+    seen.add(target);
+    for (int dist = 0; !queue.isEmpty(); dist++) {
+        int size = queue.size();                          // all nodes at distance dist
+        for (int i = 0; i < size; i++) {
+            TreeNode node = queue.poll();
+            if (dist == k) { result.add(node.val); continue; }
+            for (TreeNode next : new TreeNode[] {node.left, node.right, parent.get(node)}) {
+                if (next != null && seen.add(next)) queue.offer(next);   // the tree as an undirected graph
+            }
+        }
+        if (dist == k) break;
+    }
+    return result;
+}
+
+private void recordParents(TreeNode node, TreeNode par, Map<TreeNode, TreeNode> parent) {
+    if (node == null) return;
+    parent.put(node, par);
+    recordParents(node.left, node, parent);
+    recordParents(node.right, node, parent);
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** Without the `seen` set, the BFS walks from a child to its parent and back again forever. Key the maps on the `TreeNode` objects, not their values. Test k = 0 (just the target) and a k larger than the tree's height (an empty list).
+
+</details>
+
+<details><summary>Solution 11 · Vertical Order Traversal of a Binary Tree</summary>
+
+**Idea.** One traversal records every node as (column, row, value): the left child is column − 1, the right child column + 1, and both are row + 1. Sort by column, then row, then value, which is exactly the order the problem asks for. Then cut the sorted list into groups at every change of column.
+
+```java
+// LeetCode provides TreeNode
+record Cell(int col, int row, int val) {}
+
+public List<List<Integer>> verticalTraversal(TreeNode root) {
+    List<Cell> cells = new ArrayList<>();
+    collect(root, 0, 0, cells);
+    cells.sort(Comparator.comparingInt(Cell::col)          // left to right,
+                         .thenComparingInt(Cell::row)      // then top to bottom,
+                         .thenComparingInt(Cell::val));    // then smaller value first
+    List<List<Integer>> result = new ArrayList<>();
+    int prevCol = Integer.MIN_VALUE;
+    for (Cell c : cells) {
+        if (c.col() != prevCol) {                          // a new column starts
+            result.add(new ArrayList<>());
+            prevCol = c.col();
+        }
+        result.get(result.size() - 1).add(c.val());
+    }
+    return result;
+}
+
+private void collect(TreeNode node, int row, int col, List<Cell> cells) {
+    if (node == null) return;
+    cells.add(new Cell(col, row, node.val));
+    collect(node.left, row + 1, col - 1, cells);
+    collect(node.right, row + 1, col + 1, cells);
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** Nodes in the same row **and** column must come out sorted by value, so a plain BFS that adds values in visiting order fails. Test `[1,2,3,4,6,5,7]`: 5 and 6 share a position, and the answer is `[[4],[2],[1,5,6],[3],[7]]`.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Step-By-Step Directions From a Binary Tree Node to Another</summary>
+
+**Idea.** Find the root-to-start and root-to-dest paths as strings of `L`/`R` moves, with a backtracking DFS. Their common prefix leads to the lowest common ancestor (T3). From the start, climb to the LCA with one `U` per remaining move of the start path, then follow the rest of the dest path down.
+
+```java
+// LeetCode provides TreeNode
+public String getDirections(TreeNode root, int startValue, int destValue) {
+    StringBuilder toStart = new StringBuilder(), toDest = new StringBuilder();
+    find(root, startValue, toStart);                       // root → start as L/R moves
+    find(root, destValue, toDest);                         // root → dest
+    int common = 0;                                        // the shared part ends at the LCA
+    while (common < toStart.length() && common < toDest.length()
+            && toStart.charAt(common) == toDest.charAt(common)) {
+        common++;
+    }
+    return "U".repeat(toStart.length() - common)           // climb from start up to the LCA
+         + toDest.substring(common);                       // then walk down to dest
+}
+
+// Appends the moves from node down to value onto path; returns false (path unchanged) if absent.
+private boolean find(TreeNode node, int value, StringBuilder path) {
+    if (node == null) return false;
+    if (node.val == value) return true;
+    path.append('L');
+    if (find(node.left, value, path)) return true;
+    path.setCharAt(path.length() - 1, 'R');
+    if (find(node.right, value, path)) return true;
+    path.setLength(path.length() - 1);                     // backtrack
+    return false;
+}
+```
+
+**Complexity:** O(n) time, O(n) space for the paths and the stack.
+
+**Trap:** Only the start path turns into `U`s, and only after the common prefix is removed. Build the strings with a `StringBuilder` that you append to and trim, not with `path + "L"` in every call, which copies the string each time. The tree can be a path of 10⁵ nodes, so the recursion can be 10⁵ deep. That overflowed Java's default stack here, so this was tested in a thread with a bigger stack; in an OA, do the same (Ch 3 §16).
+
+</details>
+
+<details><summary>Solution Stretch 2 · Recover a Tree From Preorder Traversal</summary>
+
+**Idea.** Parse the string into (depth, value) pairs: count the dashes, then read the digits. Keep a stack of the current root-to-node path. For each new node, pop until the stack's size equals its depth; the top is then its parent. Attach it as the left child if that slot is free, otherwise as the right child, and push it.
+
+```java
+// LeetCode provides TreeNode
+public TreeNode recoverFromPreorder(String traversal) {
+    Deque<TreeNode> path = new ArrayDeque<>();            // the nodes from the root down to the last one added
+    int i = 0, n = traversal.length();
+    while (i < n) {
+        int depth = 0;
+        while (traversal.charAt(i) == '-') { depth++; i++; }
+        int value = 0;
+        while (i < n && Character.isDigit(traversal.charAt(i))) {
+            value = value * 10 + (traversal.charAt(i) - '0');
+            i++;
+        }
+        TreeNode node = new TreeNode(value);
+        while (path.size() > depth) path.pop();           // climb up until the top is the parent
+        if (!path.isEmpty()) {
+            TreeNode parent = path.peek();
+            if (parent.left == null) parent.left = node;  // a single child is always the left one
+            else parent.right = node;
+        }
+        path.push(node);
+    }
+    return path.peekLast();                               // the bottom of the stack is the root
+}
+```
+
+**Complexity:** O(length of the string) time, O(height) space.
+
+**Trap:** Values can have several digits (up to 10⁹), so read the whole number, not one character. A node with a single child always has it on the left, so "left if free" is safe. The root is the bottom of the stack (`peekLast()`), not the top. Test `"1-401--349---90--88"` → `[1,401,null,349,88,90]`.
+
+</details>
+
 ---
 
 ## 12. Self-test
