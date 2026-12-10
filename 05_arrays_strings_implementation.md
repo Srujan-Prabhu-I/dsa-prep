@@ -1,6 +1,6 @@
 # Chapter 5 — Arrays, Strings & Implementation
 
-> **Part I** · Prerequisites: Ch 1–4
+> **Part I** · Prerequisites: Ch 1–2. The Java this chapter needs is in its first section.
 > **Problems:** 6 worked (1 ★) · 16 practice · 1 stretch
 
 Arrays and strings aren't a technique. They're the material almost every problem is made of. This chapter makes handling them **automatic**: traversing, building, parsing and transforming them in place, without fumbling. It also introduces the most important tool in the book: the **stress-testing harness**, which finds the bugs your eyes can't.
@@ -10,6 +10,196 @@ Three things you'll be able to do by the end:
 1. **Build a dynamic array from scratch**, and explain exactly why `add` is O(1) on average.
 2. **Write grid and string code that is correct the first time**, because every loop has a stated invariant and every boundary has a reason.
 3. **Prove your solution matches a brute force on 100 000 random inputs**, in the five minutes after you finish coding.
+
+---
+
+## Java for this chapter
+
+You don't need all of Ch 3 and Ch 4 before starting here. This section is the part this chapter uses: what each thing is, why it exists, and the few methods you'll actually type. The comments show the Python equivalent where there is one. Every snippet was run on JDK 25, and the outputs shown are real. Put `import java.util.*;` at the top of your own files; LeetCode adds it for you.
+
+### Arrays
+
+An **array** is a fixed-size row of values of one type. You choose the size when you create it, and it never changes (Python's `list` can grow; a Java array can't).
+
+```java
+int[] a = new int[5];      // five ints, all 0. Numbers start at 0, booleans at false, objects at null
+int[] b = {7, 2, 9};       // create and fill in one go
+a[0] = 4;                  // indexes run 0 .. a.length - 1
+b.length                   // 3: a field, no brackets
+for (int x : b) ...        // for-each: every element in order   (Python: for x in b)
+```
+
+A **2D array** is an array whose elements are arrays, one per row:
+
+```java
+int[][] grid = new int[3][4];   // 3 rows × 4 columns, all 0
+grid.length                     // 3: the number of rows
+grid[0].length                  // 4: the length of row 0, i.e. the number of columns
+grid[r][c]                      // row r, column c
+
+int[][] tri = new int[3][];     // 3 rows, not created yet: tri[0] is null
+tri[0] = new int[1];            // each row gets its own length (a "jagged" array, as in Pascal's Triangle)
+tri[1] = new int[2];
+tri[2] = new int[3];            // Arrays.deepToString(tri) → [[0], [0, 0], [0, 0, 0]]
+```
+
+The helpers you'll use come from `java.util.Arrays`:
+
+| Call | What it does |
+| :--- | :--- |
+| `Arrays.toString(a)` | `"[7, 2, 9]"`, for printing. `System.out.println(a)` prints a label like `[I@225129c` instead. |
+| `Arrays.deepToString(grid)` | The same for 2D arrays |
+| `Arrays.fill(a, -1)` | Sets every element to −1 |
+| `Arrays.sort(a)` | Sorts `a` itself, ascending |
+| `Arrays.copyOf(a, len)` | A **new** array of length `len` holding `a`'s elements; extra slots are 0 |
+| `a.clone()` | A new array with the same elements |
+| `Arrays.equals(a, b)` | Same length and same elements? `a == b` only asks "are these the *same array object*?", so a clone gives `==` false but `equals` true. |
+| `System.arraycopy(src, from, dst, to, count)` | Copies `count` elements from `src[from…]` to `dst[to…]`; correct even when `src` and `dst` are the same array |
+
+**A method that receives an array gets the same array, not a copy.** If it changes an element, the caller sees the change (Ch 3 §7).
+
+### Building your own small class
+
+§0.2 writes a class, `IntList`. The pieces that may be new:
+
+* **A field** is a variable that belongs to the object and lives as long as it does: `private int[] data` and `private int size`. **`private`** means only code inside the class can touch it, so nobody can break the list from outside.
+* **`throw new IndexOutOfBoundsException("…")`** stops the method and reports an error, like Python's `raise`.
+* **`size++` and `--size` inside an expression.** `data[size++] = x` uses the *old* `size` as the index, then adds 1. `data[--size]` subtracts 1 *first*, then uses the new value. With `size = 0`, `data[size++] = 7` writes slot 0 and leaves `size = 1`; then `data[--size]` sets `size` back to 0 and reads slot 0.
+
+### Strings and characters
+
+A **`String`** is a piece of text, and it's **immutable**: no method changes it. `trim()`, `substring()` and the rest return a *new* string and leave the original alone.
+
+```java
+String s = "  the sky  ";
+s.length()               // 11: a method, with brackets (unlike an array's length)
+s.charAt(2)              // 't'        (Python: s[2]. Java strings have no [ ] indexing)
+s.trim()                 // "the sky": spaces removed from both ends
+"the sky".substring(4, 7)   // "sky": from index 4 up to, not including, 7   (Python: s[4:7])
+s.trim().split("\\s+")   // ["the", "sky"]: split on runs of whitespace → String[]
+s.split("\\s+")          // ["", "the", "sky"]: the leading spaces make an empty first word. Trim first.
+s.equals(t)              // compare text. Never == for strings: == compares objects, not text (Ch 3 §13)
+s.toCharArray()          // a char[] copy that you *can* change; String.valueOf(chars) turns it back
+```
+
+A **`char`** is one character in single quotes, `'a'`, and Java stores it as a number, its character code: `'a'` is 97, `'b'` 98, …, `'0'` is 48. So you can do arithmetic on characters:
+
+```java
+c - 'a'                  // 'a'→0, 'b'→1, …, 'n'→13: an index into int[26]   (Python: ord(c) - ord('a'))
+c - '0'                  // '7' → 7: a digit character to its value
+(char) ('a' + 2)         // 'c': the (char) cast turns the number back into a character   (Python: chr)
+'a' + 2                  // 99, not 'c': without the cast, the result is an int
+Character.isDigit(c)     // also isLetter, isLowerCase, toLowerCase, …
+```
+
+### `StringBuilder`: a string you can change
+
+Because a `String` can't change, `s = s + c` makes a whole new copy each time, so building an n-character string that way costs O(n²). A **`StringBuilder`** is a growable array of characters (the same idea as `IntList` in §0.2), so adding to the end is O(1) on average. Build with it, then convert once at the end. (Python's version of this is collecting pieces in a list and calling `"".join(parts)`.)
+
+```java
+StringBuilder sb = new StringBuilder();
+sb.append("sky");               // append accepts a String, char, int, …
+sb.append(' ').append(42);      // append returns sb itself, so calls can chain: "sky 42"
+sb.length()                     // 6
+sb.charAt(0)                    // 's'
+sb.setCharAt(0, 'S');           // "Sky 42"
+sb.reverse();                   // reverses in place: "24 ykS"
+String out = sb.toString();     // back to a String when you're done
+sb.append(s, start, end);       // append only s[start, end), without making a substring first
+```
+
+### `ArrayList`: the list that grows
+
+**`ArrayList`** is Java's built-in dynamic array: the thing you build yourself in §0.2, and the closest match to Python's `list`. LeetCode uses it whenever a method returns `List<Integer>`. Its declaration has three new ideas in it:
+
+```java
+List<Integer> list = new ArrayList<>();
+```
+
+* **`List` vs `ArrayList`.** `List` is an *interface*: it only names the operations (add, get, size, …). `ArrayList` is a *class* that carries them out using a growable array. Ch 1 §4 calls these an ADT and a data structure. You declare the variable as a `List` and create an `ArrayList`.
+* **`<Integer>` says what the list holds.** This is a *generic type*: like a label on a box, it lets the compiler reject anything else you try to put in. The empty `<>` on the right means "same as on the left".
+* **`Integer`, not `int`.** Collections can only hold objects, so every primitive type has an object version, its **wrapper**: `int` → `Integer`, `long` → `Long`, `char` → `Character`, `boolean` → `Boolean`. Java converts between the two automatically (**autoboxing**), so `list.add(5)` and `int x = list.get(0)` both just work.
+
+```java
+list.add(10); list.add(20); list.add(30);    // [10, 20, 30]          (Python: append)
+list.get(1)                    // 20                                   (Python: list[1])
+list.set(1, 25);               // [10, 25, 30]                         (Python: list[1] = 25)
+list.size()                    // 3: size(), not length
+list.add(0, 5);                // insert at index 0: [5, 10, 25, 30], O(n) because everything shifts
+list.remove(list.size() - 1)   // removes and returns the last element (30): O(1)
+list.contains(25)              // true, but O(n): it scans the whole list
+System.out.println(list);      // [5, 10, 25]: lists print properly, unlike arrays
+Collections.sort(list);        // sorts the list itself
+list.equals(other)             // same elements in the same order?
+```
+
+A **list of lists**, which Pascal's Triangle returns as `List<List<Integer>>`:
+
+```java
+List<List<Integer>> rows = new ArrayList<>();
+rows.add(new ArrayList<>());          // add an empty row
+rows.get(0).add(1);                   // put 1 into row 0: [[1]]
+rows.add(new ArrayList<>(List.of(1, 1)));   // a row built from given values: [[1], [1, 1]]
+```
+
+Two traps to know now:
+
+* **`list.remove(1)` removes the element at *index* 1, not the value 1.** On `[3, 1, 2]` it gives `[3, 2]`. To remove a value, pass an `Integer`: `list.remove(Integer.valueOf(3))`.
+* **Compare `Integer`s from a list with `.equals`, never `==`.** `==` checks whether they're the same object, which happens to work for small values (−128 to 127) and fails for others: two lists each holding 1000 give `false` with `==` (Ch 3 §13).
+
+### `HashSet`: "have I seen this?" in O(1)
+
+A **`HashSet`** stores values without duplicates and answers "is x in here?" in O(1) on average, where a list would scan everything. It's Python's `set()`. How it manages that is hashing, the subject of Ch 7; for now, use it.
+
+```java
+Set<Integer> seen = new HashSet<>();
+seen.add(3)              // true: it was new
+seen.add(3)              // false: already there, nothing changes
+seen.contains(3)         // true                    (Python: 3 in seen)
+seen.remove(3);
+seen.size()
+```
+
+To store a **grid cell (x, y)**, as Walking Robot needs, the key must compare by its values. A **record** does that: a one-line class that gets `equals` and `hashCode` written for you (Ch 3 §8). A string key also works, more slowly.
+
+```java
+record Cell(int x, int y) {}                 // declare it once, next to your methods
+Set<Cell> blocked = new HashSet<>();
+blocked.add(new Cell(2, 4));
+blocked.contains(new Cell(2, 4))             // true
+
+Set<String> keys = new HashSet<>();          // the simple alternative: "2,4"
+keys.add(x + "," + y);
+```
+
+**Don't use an `int[]` as a key.** Arrays compare as objects, not by their contents, so `contains(new int[] {2, 4})` is `false` even right after you added `{2, 4}` (Ch 3 §15).
+
+### `Random`: for the stress-test harness in §6
+
+```java
+Random rng = new Random(42);    // the seed: the same seed gives the same numbers on every run
+rng.nextInt(7)                  // 0 to 6: the bound itself is excluded   (Python: random.randrange(7))
+rng.nextInt(7) - 3              // −3 to 3
+rng.nextBoolean()               // true or false
+```
+
+### Numbers: `long` and the `int` limits
+
+An `int` holds about ±2.1 × 10⁹ (`Integer.MAX_VALUE` = 2147483647, `Integer.MIN_VALUE` = −2147483648). Past that it silently **wraps around** to a wrong value; Python integers never do this. A **`long`** holds about ±9.2 × 10¹⁸.
+
+```java
+int r = 100_000, cols = 100_000;     // underscores are only for readability
+r * cols                             // 1410065408: wrapped, wrong
+(long) r * cols                      // 10000000000: right
+long bad = r * cols;                 // still 1410065408: the multiplication happened in int first
+```
+
+Cast **before** the operation, not after. And `%` keeps the sign of the left side: `-1 % 4` is `-1` in Java (Python gives 3). That's why §1 turns left with `(d + 3) % 4` (Ch 3 §9–10).
+
+### Two lines in §6 you only need to read
+
+* `Arrays.stream(a).distinct().sorted().toArray()` is a **stream**: read it left to right as steps over the elements. Take the array's values, drop the duplicates, sort them, and collect them into a new array. You never need to write one (Ch 3 §8).
+* `copy.sort((x, y) -> …)` passes a **lambda**, a short unnamed function. This one is a **comparator**: given two items, it returns a negative number if `x` should come first, a positive one if `y` should, and 0 for a tie (Ch 3 §14).
 
 ---
 
@@ -148,7 +338,7 @@ final class IntList {
 
 `System.arraycopy(src, srcPos, dst, dstPos, length)` copies a block correctly even when the source and destination overlap, which is exactly the situation when shifting within one array.
 
-**Verify it.** Run 100 000 random operations (add, get, set, removeLast, insert, removeAt) on your `IntList` and on a `java.util.ArrayList<Integer>` side by side, and compare after every step. This is the same pattern as the multiset lab in Ch 4, and §6 turns it into a general tool.
+**Verify it.** Run 100 000 random operations (add, get, set, removeLast, insert, removeAt) on your `IntList` and on a `java.util.ArrayList<Integer>` side by side, and compare after every step. §6 turns this into a general tool.
 
 ### 0.3 Strings are arrays you can't change
 
@@ -360,7 +550,7 @@ The same idea, *packing extra information into values the algorithm still reads 
 
 ## 6. The stress-testing harness
 
-You've already run one stress test: the multiset lab in Ch 4. Here is the general tool. It finds a bug in seconds that would take an hour to find by staring at the code, or that you'd never find, because it lives in a case you didn't think of.
+If you did the multiset lab in Ch 4, you've already run one stress test. Here is the general tool. It finds a bug in seconds that would take an hour to find by staring at the code, or that you'd never find, because it lives in a case you didn't think of.
 
 ### 6.1 The idea
 
@@ -594,6 +784,508 @@ The CSES problems are full stdin/stdout programs, so use the OA skeleton from Ch
 <details><summary>Key</summary>
 
 Pascal → 2D jagged building (§0.1) · Anagram → `int[26]` + `c − 'a'` (Ch 3 §4) · LCP → column scan with early exit · Increasing Array → running max, `long` total (fast I/O) · Add Binary → right-to-left carry with `StringBuilder` (§2) · Permutations → construction + stdout · Compression → reader/writer in place (§1, rule 1) · Set Zeroes → in-place markers (§5) · Sudoku → box-index transform (§4) · Diagonal Traverse → index sums (§3) · Zigzag → period arithmetic or a bouncing direction (§1, rule 4) · Robot Bounded → direction array + "after 4 runs" invariant · Walking Robot → direction array + hashed obstacles · Number Spiral → formula from small cases, `long` · Coin Piles → invariants: `(a + b) % 3 == 0` and `2·min ≥ max` · Multiply Strings → digit-position arithmetic · Text Justification → careful simulation with a stated invariant per line
+</details>
+
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only; CSES solutions are full programs. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Pascal's Triangle</summary>
+
+**Idea.** Build row by row. Row `i` has `i + 1` entries: the two ends are 1, and every inner entry `j` is the sum of entries `j − 1` and `j` in the row above.
+
+```java
+public List<List<Integer>> generate(int numRows) {
+    List<List<Integer>> rows = new ArrayList<>();
+    for (int i = 0; i < numRows; i++) {
+        List<Integer> row = new ArrayList<>();
+        for (int j = 0; j <= i; j++) {
+            if (j == 0 || j == i) row.add(1);                                  // the two edges
+            else row.add(rows.get(i - 1).get(j - 1) + rows.get(i - 1).get(j)); // sum of the two above
+        }
+        rows.add(row);
+    }
+    return rows;
+}
+```
+
+**Complexity:** O(n²) time, and O(n²) for the output itself.
+
+**Trap:** `j == i` is the right edge. Without it, `rows.get(i − 1).get(j)` reads past the end of the shorter row above.
+
+</details>
+
+<details><summary>Solution 2 · Valid Anagram</summary>
+
+**Idea.** Two strings are anagrams exactly when every letter appears the same number of times in both. One `int[26]` does it all: `s` adds 1 per letter and `t` subtracts 1. If they are anagrams, every count ends at zero.
+
+```java
+public boolean isAnagram(String s, String t) {
+    if (s.length() != t.length()) return false;
+    int[] count = new int[26];
+    for (int i = 0; i < s.length(); i++) {
+        count[s.charAt(i) - 'a']++;   // s adds
+        count[t.charAt(i) - 'a']--;   // t takes away
+    }
+    for (int c : count) if (c != 0) return false;
+    return true;
+}
+```
+
+**Complexity:** O(n) time, O(1) space (26 counters, whatever the length).
+
+**Trap:** Check the lengths first. It's a free early exit, and it lets one loop walk both strings at the same index.
+
+</details>
+
+<details><summary>Solution 3 · Longest Common Prefix</summary>
+
+**Idea.** Scan column by column (vertical scan). Take the character at index `i` of the first string and check that every string has the same character there. Stop at the first mismatch, or as soon as any string runs out.
+
+```java
+public String longestCommonPrefix(String[] strs) {
+    String first = strs[0];
+    for (int i = 0; i < first.length(); i++) {          // column i
+        char c = first.charAt(i);
+        for (String s : strs) {
+            if (i == s.length() || s.charAt(i) != c) {  // s ran out, or mismatch
+                return first.substring(0, i);
+            }
+        }
+    }
+    return first;                                       // the first string is the prefix
+}
+```
+
+**Complexity:** O(total characters) time in the worst case, O(1) extra space.
+
+**Trap:** Test `i == s.length()` **before** `s.charAt(i)`. With `{"ab", "a"}` the reverse order throws `StringIndexOutOfBoundsException`.
+
+</details>
+
+<details><summary>Solution 4 · CSES Increasing Array</summary>
+
+**Idea.** Walk left to right, keeping the largest value so far. An element below it must be raised to it, which costs `max − x` moves. Raising it more would only make the later elements cost more.
+
+```java
+import java.util.*;
+
+public class IncreasingArray {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        long max = in.nextLong();        // first element: nothing to fix
+        long moves = 0;                  // up to ~2·10^5 × 10^9: needs long
+        for (int i = 1; i < n; i++) {    // start at 1: element 0 is already read
+            long x = in.nextLong();
+            if (x < max) moves += max - x;   // raise x up to max
+            else max = x;                    // new running maximum
+        }
+        System.out.println(moves);
+    }
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** The total can reach about 2·10⁵ × 10⁹ = 2·10¹⁴, so `moves` must be `long`. The loop starts at `i = 1` because element 0 was already read before the loop.
+
+</details>
+
+<details><summary>Solution 5 · Add Binary</summary>
+
+**Idea.** Primary-school addition in base 2. Walk both strings from the right with a carry: digit = `sum % 2`, carry = `sum / 2`. Append to a `StringBuilder`, then reverse it once at the end.
+
+```java
+public String addBinary(String a, String b) {
+    StringBuilder sb = new StringBuilder();
+    int i = a.length() - 1, j = b.length() - 1, carry = 0;
+    while (i >= 0 || j >= 0 || carry > 0) {        // carry > 0: "1" + "1" needs one more digit
+        int sum = carry;
+        if (i >= 0) sum += a.charAt(i--) - '0';
+        if (j >= 0) sum += b.charAt(j--) - '0';
+        sb.append(sum % 2);                         // this digit
+        carry = sum / 2;                            // goes to the next column
+    }
+    return sb.reverse().toString();                 // built right to left
+}
+```
+
+**Complexity:** O(max(m, n)) time.
+
+**Trap:** Keep looping while `carry > 0`: `"1" + "1"` = `"10"` needs one extra digit. Don't convert to `int` or `long`: the strings can be 10⁴ digits long.
+
+</details>
+
+<details><summary>Solution 6 · CSES Permutations</summary>
+
+**Idea.** A construction problem: you build one valid answer, you don't search. Print all the even numbers, then all the odd ones. Neighbours inside each group differ by 2, and the join (the largest even next to 1) differs by at least 3 once `n ≥ 4`. For `n = 2` and `3`, every order has two neighbours that differ by 1.
+
+```java
+import java.util.*;
+
+public class Permutations {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        if (n == 2 || n == 3) {
+            System.out.println("NO SOLUTION");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();     // up to 10^6 numbers: one print, not n
+        for (int x = 2; x <= n; x += 2) sb.append(x).append(' ');   // evens
+        for (int x = 1; x <= n; x += 2) sb.append(x).append(' ');   // then odds
+        System.out.println(sb.toString().trim());
+    }
+}
+```
+
+**Complexity:** O(n) time.
+
+**Trap:** For up to 10⁶ numbers, build one `StringBuilder` and print once. A million separate `System.out.print` calls is too slow. `n = 1` prints `1`, and the loops already handle it.
+
+</details>
+
+<details><summary>Solution 7 · String Compression</summary>
+
+**Idea.** A reader index and a writer index over the same array. The reader skips over a whole group of equal characters. The writer writes the character, then the digits of the count if it's more than 1.
+
+```java
+public int compress(char[] chars) {
+    int read = 0, write = 0;
+    while (read < chars.length) {
+        char c = chars[read];
+        int start = read;
+        while (read < chars.length && chars[read] == c) read++;   // skip the whole group
+        int count = read - start;
+        chars[write++] = c;
+        if (count > 1) {
+            for (char d : String.valueOf(count).toCharArray()) chars[write++] = d;  // "12" → '1','2'
+        }
+    }
+    return write;
+}
+```
+
+**Complexity:** O(n) time, O(1) extra space.
+
+**Trap:** The writer never overtakes the reader, because a group of length `k` is written in at most `k` cells. That's why it's safe in place. A count of 12 is written as two characters, `'1'` and `'2'`.
+
+</details>
+
+<details><summary>Solution 8 · Set Matrix Zeroes (O(1) space)</summary>
+
+**Idea.** Use row 0 and column 0 as the "this row or column must be zero" flags for the rest of the grid. But they are also real data, so **first** record in two booleans whether they themselves contain a zero.
+
+```java
+public void setZeroes(int[][] matrix) {
+    int rows = matrix.length, cols = matrix[0].length;
+    // 1. Remember whether row 0 and column 0 need zeroing, BEFORE they become markers.
+    boolean firstRowZero = false, firstColZero = false;
+    for (int c = 0; c < cols; c++) if (matrix[0][c] == 0) firstRowZero = true;
+    for (int r = 0; r < rows; r++) if (matrix[r][0] == 0) firstColZero = true;
+    // 2. Mark: a zero at (r, c) writes 0 into row r's marker and column c's marker.
+    for (int r = 1; r < rows; r++)
+        for (int c = 1; c < cols; c++)
+            if (matrix[r][c] == 0) { matrix[r][0] = 0; matrix[0][c] = 0; }
+    // 3. Fill the inner cells from the markers.
+    for (int r = 1; r < rows; r++)
+        for (int c = 1; c < cols; c++)
+            if (matrix[r][0] == 0 || matrix[0][c] == 0) matrix[r][c] = 0;
+    // 4. Only now zero the marker row and column themselves.
+    if (firstRowZero) for (int c = 0; c < cols; c++) matrix[0][c] = 0;
+    if (firstColZero) for (int r = 0; r < rows; r++) matrix[r][0] = 0;
+}
+```
+
+**Complexity:** O(m·n) time, O(1) extra space.
+
+**Trap:** The order of the four steps is the whole problem. If you zero row 0 or column 0 before step 3, every marker reads as "zero" and the whole grid gets wiped.
+
+</details>
+
+<details><summary>Solution 9 · Valid Sudoku</summary>
+
+**Idea.** One "seen" table each for the rows, the columns and the boxes. The cell `(r, c)` belongs to box `(r / 3) * 3 + c / 3`. A digit already seen in its row, column or box means the board is invalid.
+
+```java
+public boolean isValidSudoku(char[][] board) {
+    boolean[][] inRow = new boolean[9][9], inCol = new boolean[9][9], inBox = new boolean[9][9];
+    for (int r = 0; r < 9; r++) {
+        for (int c = 0; c < 9; c++) {
+            if (board[r][c] == '.') continue;
+            int d = board[r][c] - '1';            // digit '1'..'9' → index 0..8
+            int b = (r / 3) * 3 + c / 3;          // which 3×3 box, 0..8
+            if (inRow[r][d] || inCol[c][d] || inBox[b][d]) return false;
+            inRow[r][d] = inCol[c][d] = inBox[b][d] = true;
+        }
+    }
+    return true;
+}
+```
+
+**Complexity:** O(81) = O(1).
+
+**Trap:** `board[r][c] - '1'` turns `'1'..'9'` into `0..8`. Skip the `'.'` cells **before** converting them.
+
+</details>
+
+<details><summary>Solution 10 · Diagonal Traverse</summary>
+
+**Idea.** Every cell on one anti-diagonal has the same `r + c = s`, from `s = 0` to `m + n − 2`. On even `s` you walk up (row decreasing), and on odd `s` you walk down. The only work is finding where each diagonal starts.
+
+```java
+public int[] findDiagonalOrder(int[][] mat) {
+    int m = mat.length, n = mat[0].length;
+    int[] result = new int[m * n];
+    int k = 0;
+    for (int s = 0; s <= m + n - 2; s++) {          // every cell on diagonal s has r + c == s
+        if (s % 2 == 0) {                           // even s: go up (row falls, column rises)
+            int r = Math.min(s, m - 1);             // lowest row on this diagonal
+            while (r >= 0 && s - r < n) { result[k++] = mat[r][s - r]; r--; }
+        } else {                                    // odd s: go down (row rises)
+            int r = Math.max(0, s - n + 1);         // highest row whose column s - r fits
+            while (r < m && s - r >= 0) { result[k++] = mat[r][s - r]; r++; }
+        }
+    }
+    return result;
+}
+```
+
+**Complexity:** O(m·n) time.
+
+**Trap:** Start the upward walk at `min(s, m − 1)`. Start the downward walk at `max(0, s − n + 1)` so that the column `s − r` is still inside the grid. Test 1×n, n×1 and non-square grids.
+
+</details>
+
+<details><summary>Solution 11 · Zigzag Conversion</summary>
+
+**Idea.** The output reads row by row, so only each character's **row** matters, not its column. Give every row its own `StringBuilder`, and move a row index that bounces between the top and the bottom.
+
+```java
+public String convert(String s, int numRows) {
+    if (numRows == 1) return s;                    // no bouncing possible: step would never flip
+    StringBuilder[] rows = new StringBuilder[numRows];
+    for (int i = 0; i < numRows; i++) rows[i] = new StringBuilder();
+    int row = 0, step = 1;
+    for (char ch : s.toCharArray()) {
+        rows[row].append(ch);
+        if (row == 0) step = 1;                    // bounce off the top
+        else if (row == numRows - 1) step = -1;    // bounce off the bottom
+        row += step;
+    }
+    StringBuilder result = new StringBuilder();
+    for (StringBuilder r : rows) result.append(r);
+    return result.toString();
+}
+```
+
+**Complexity:** O(n) time.
+
+**Trap:** `numRows == 1` must return straight away. Otherwise the row is both the top and the bottom at once, the step never flips, and the index runs off the end of the array.
+
+</details>
+
+<details><summary>Solution 12 · Robot Bounded In Circle</summary>
+
+**Idea.** Simulate the instructions once. The robot is bounded if it's back at the origin, **or** if it's facing any direction other than north. A turned robot repeats the same path rotated: after 2 runs (facing south) or 4 runs (facing east or west), the rotated moves cancel out and it's home.
+
+```java
+public boolean isRobotBounded(String instructions) {
+    int[][] dirs = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};   // north, east, south, west (clockwise)
+    int x = 0, y = 0, d = 0;                              // start at origin, facing north
+    for (char c : instructions.toCharArray()) {
+        if (c == 'G') { x += dirs[d][0]; y += dirs[d][1]; }
+        else if (c == 'R') d = (d + 1) % 4;               // turn right = next clockwise
+        else d = (d + 3) % 4;                             // 'L': turn left; +3, not -1 (Java's % keeps the sign)
+    }
+    return (x == 0 && y == 0) || d != 0;
+}
+```
+
+**Complexity:** O(n) time.
+
+**Trap:** Turn left with `(d + 3) % 4`, not `(d − 1) % 4`: in Java, `-1 % 4` is `-1`. If it ends facing north away from the origin, it drifts the same way forever.
+
+</details>
+
+<details><summary>Solution 13 · Walking Robot Simulation</summary>
+
+**Idea.** A direction array, plus the obstacles in a `HashSet`. Move one cell at a time. Before each step, check whether the next cell is blocked; if it is, stop that command early. Track the largest `x² + y²` as you go.
+
+```java
+record Point(int x, int y) {}                       // equals/hashCode for free: a safe HashSet key
+
+public int robotSim(int[] commands, int[][] obstacles) {
+    Set<Point> blocked = new HashSet<>();
+    for (int[] o : obstacles) blocked.add(new Point(o[0], o[1]));
+    int[][] dirs = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};   // north, east, south, west
+    int x = 0, y = 0, d = 0, best = 0;
+    for (int cmd : commands) {
+        if (cmd == -1) d = (d + 1) % 4;                   // turn right
+        else if (cmd == -2) d = (d + 3) % 4;              // turn left
+        else {
+            for (int step = 0; step < cmd; step++) {      // one cell at a time
+                int nx = x + dirs[d][0], ny = y + dirs[d][1];
+                if (blocked.contains(new Point(nx, ny))) break;   // stop in front of it
+                x = nx;
+                y = ny;
+                best = Math.max(best, x * x + y * y);
+            }
+        }
+    }
+    return best;
+}
+```
+
+**Complexity:** O(obstacles + total steps) time.
+
+**Trap:** Move one step at a time, not a whole jump: the robot must stop **in front of** the obstacle. A `record` (Java 16+) gives `equals` and `hashCode` for free, so `new Point(nx, ny)` finds a stored point. A plain `int[]` key would never match. LeetCode guarantees the answer fits in `int`.
+
+</details>
+
+<details><summary>Solution 14 · CSES Number Spiral</summary>
+
+**Idea.** Layer `k = max(y, x)` is an L-shape holding the values `(k − 1)² + 1 … k²`. Its corner `(k, k)` holds `k² − k + 1`. From that corner, even layers increase as `y − x` grows and odd layers as `x − y` grows, so the answer is the corner value plus the signed offset.
+
+```java
+import java.util.*;
+
+public class NumberSpiral {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int t = in.nextInt();
+        StringBuilder out = new StringBuilder();   // up to 10^5 answers: print once at the end
+        while (t-- > 0) {
+            long y = in.nextLong(), x = in.nextLong();
+            out.append(solve(y, x)).append('\n');
+        }
+        System.out.print(out);
+    }
+
+    static long solve(long y, long x) {
+        long k = Math.max(y, x);                   // which layer (the L-shape) the cell is on
+        long diag = k * k - k + 1;                 // value at (k, k); up to 10^18, so long
+        return (k % 2 == 0) ? diag + (y - x)       // even layer: runs down, then left
+                            : diag + (x - y);      // odd layer: runs right, then up
+    }
+}
+```
+
+**Complexity:** O(1) per query.
+
+**Trap:** `y` and `x` go up to 10⁹, so `k * k` is about 10¹⁸. Everything must be `long`, including the values you read in. Derive the formula from a drawn 5×5 grid and check it on the samples `(2,3) → 8`, `(1,1) → 1`, `(4,2) → 15`.
+
+</details>
+
+<details><summary>Solution 15 · CSES Coin Piles</summary>
+
+**Idea.** Find what every move preserves (an invariant) instead of simulating. Each move removes exactly 3 coins, so `(a + b) % 3 == 0` is needed. The bigger pile loses at most 2 coins per coin of the smaller one, so `big ≤ 2·small` is needed. These two conditions are also enough.
+
+```java
+import java.util.*;
+
+public class CoinPiles {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int t = in.nextInt();
+        StringBuilder out = new StringBuilder();
+        while (t-- > 0) {
+            long a = in.nextLong(), b = in.nextLong();
+            out.append(canEmpty(a, b) ? "YES" : "NO").append('\n');
+        }
+        System.out.print(out);
+    }
+
+    static boolean canEmpty(long a, long b) {
+        long small = Math.min(a, b), big = Math.max(a, b);
+        return (a + b) % 3 == 0          // every move removes exactly 3 coins
+            && 2 * small >= big;         // the big pile loses at most 2 per coin of the small one
+    }
+}
+```
+
+**Complexity:** O(1) per query.
+
+**Trap:** `2 * small` can reach 2·10⁹, which overflows `int`, so use `long`. Check `(0, 0)` → YES and `(1, 1)` → NO by hand.
+
+</details>
+
+<details><summary>Solution 16 · Multiply Strings</summary>
+
+**Idea.** Long multiplication, digit by digit. Digit `i` of one number times digit `j` of the other lands in column `i + j + 1` of an `int[m + n]`, and its carry goes to column `i + j`. Then skip the leading zeros.
+
+```java
+public String multiply(String num1, String num2) {
+    int m = num1.length(), n = num2.length();
+    int[] pos = new int[m + n];                     // the product has at most m + n digits
+    for (int i = m - 1; i >= 0; i--) {
+        for (int j = n - 1; j >= 0; j--) {
+            int product = (num1.charAt(i) - '0') * (num2.charAt(j) - '0');
+            int sum = product + pos[i + j + 1];     // add onto what's already in that column
+            pos[i + j + 1] = sum % 10;              // keep one digit here
+            pos[i + j] += sum / 10;                 // carry one column to the left
+        }
+    }
+    StringBuilder sb = new StringBuilder();
+    for (int digit : pos) {
+        if (sb.length() == 0 && digit == 0) continue;   // skip leading zeros
+        sb.append(digit);
+    }
+    return sb.length() == 0 ? "0" : sb.toString();      // "0" × anything
+}
+```
+
+**Complexity:** O(m·n) time, O(m + n) space.
+
+**Trap:** Add the product onto what's **already** in that column, because many digit pairs land in the same column. An all-zero result must return `"0"`, not `""`. Never use `Long.parseLong`: the inputs are up to 200 digits.
+
+</details>
+
+<details><summary>Solution Stretch · Text Justification</summary>
+
+**Idea.** Two phases per line. **Greedy:** take words while their letters plus one space between each still fit. **Distribute:** share out `maxWidth − letters` spaces over `gaps` gaps. Every gap gets `spaces / gaps`, and the leftmost `spaces % gaps` gaps get one more. The last line and single-word lines are left-justified and padded on the right.
+
+```java
+public List<String> fullJustify(String[] words, int maxWidth) {
+    List<String> lines = new ArrayList<>();
+    int i = 0;
+    while (i < words.length) {
+        // 1. Greedy: take words i..j-1 while letters + one space between each still fit.
+        int j = i, letters = 0;
+        while (j < words.length && letters + words[j].length() + (j - i) <= maxWidth) {
+            letters += words[j].length();
+            j++;
+        }
+        int gaps = j - i - 1;
+        StringBuilder line = new StringBuilder();
+        if (j == words.length || gaps == 0) {
+            // 2a. Last line, or a single word: left-justify, pad the right with spaces.
+            for (int k = i; k < j; k++) {
+                line.append(words[k]);
+                if (k < j - 1) line.append(' ');
+            }
+            while (line.length() < maxWidth) line.append(' ');
+        } else {
+            // 2b. Share the spaces out; the leftmost `extra` gaps get one more.
+            int spaces = maxWidth - letters;
+            int each = spaces / gaps, extra = spaces % gaps;
+            for (int k = i; k < j; k++) {
+                line.append(words[k]);
+                if (k < j - 1) line.append(" ".repeat(each + (k - i < extra ? 1 : 0)));
+            }
+        }
+        lines.add(line.toString());
+        i = j;
+    }
+    return lines;
+}
+```
+
+**Complexity:** O(total characters) time.
+
+**Trap:** State the invariant before coding: each line is exactly `maxWidth` long. Test the single-word line (`gaps == 0` would divide by zero) and the last line, which is the special case.
+
 </details>
 
 ---
