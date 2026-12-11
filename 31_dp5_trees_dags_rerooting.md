@@ -275,6 +275,575 @@ That's O(n). The answers are at most about n²/2 ≈ 4.5·10⁸, which fits in `
 Same Label → subtree counts per letter · Fuel Cost → subtree sizes per edge · Profitable Path → Bob's arrival times + DFS · Tree Matching → R1 · Tree Distances I → R4 (max version) or two BFS · Max Sum BST → R2-style tuple return · Possible Roots → R4 counting correct guesses · Total Price → path counts + R1 · Price Sum → R4 with top-two children
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Number of Nodes in the Sub-Tree With the Same Label</summary>
+
+**Idea.** Each node needs a count of every letter in its subtree, and a parent's counts are just the sum of its children's counts plus its own letter. So root the tree with §0's `bfsOrder`, walk it backwards (children first), and pass each node's 26 counts up to its parent. A node's answer is the count of its own letter.
+
+```java
+public int[] countSubTrees(int n, int[][] edges, String labels) {
+    List<List<Integer>> adj = new ArrayList<>();
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); }
+    int[] parent = new int[n];
+    int[] order = bfsOrder(adj, parent);
+    int[][] count = new int[n][26];          // count[v][c] = nodes with letter c in v's subtree
+    int[] answer = new int[n];
+    for (int i = n - 1; i >= 0; i--) {       // children before parents
+        int v = order[i];
+        int own = labels.charAt(v) - 'a';
+        count[v][own]++;                     // v itself (its children were already added)
+        answer[v] = count[v][own];
+        if (parent[v] >= 0) {
+            for (int c = 0; c < 26; c++) count[parent[v]][c] += count[v][c];   // pass the counts up
+        }
+    }
+    return answer;
+}
+
+// §0: roots the tree at 0. Fills parent[] (parent[0] = -1) and returns the vertices in BFS order.
+static int[] bfsOrder(List<List<Integer>> adj, int[] parent) {
+    int n = adj.size();
+    int[] order = new int[n];
+    Arrays.fill(parent, -2);                 // -2 = not visited yet
+    parent[0] = -1;
+    order[0] = 0;
+    for (int head = 0, tail = 1; head < tail; head++) {
+        int u = order[head];
+        for (int v : adj.get(u)) {
+            if (parent[v] != -2) continue;   // the parent (or an already-seen vertex)
+            parent[v] = u;
+            order[tail++] = v;
+        }
+    }
+    return order;
+}
+```
+
+**Complexity:** O(26·n) time and space.
+
+**Trap:** The edges are undirected and node 0 is the root, so you must root the tree first; `bfsOrder` skips the parent for you. Recursion on a 10⁵-node path overflows the stack, which is why the loop runs over the BFS order instead.
+
+</details>
+
+<details><summary>Solution 2 · Minimum Fuel Cost to Report to the Capital</summary>
+
+**Idea.** Count the fuel edge by edge. Everyone in v's subtree has to cross the edge from v to its parent, and they can all gather before crossing, so that edge needs ⌈size[v] / seats⌉ cars, each burning one litre. Subtree sizes come from the reverse-BFS pass, exactly as in R4's down pass.
+
+```java
+public long minimumFuelCost(int[][] roads, int seats) {
+    int n = roads.length + 1;
+    List<List<Integer>> adj = new ArrayList<>();
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int[] r : roads) { adj.get(r[0]).add(r[1]); adj.get(r[1]).add(r[0]); }
+    int[] parent = new int[n];
+    int[] order = bfsOrder(adj, parent);     // rooted at the capital, city 0
+    int[] size = new int[n];
+    long fuel = 0;                           // up to ~10^5 edges × 10^5 cars: long
+    for (int i = n - 1; i >= 0; i--) {       // children before parents
+        int v = order[i];
+        size[v] += 1;
+        if (parent[v] >= 0) {
+            size[parent[v]] += size[v];
+            fuel += (size[v] + seats - 1) / seats;   // ceil(size / seats) cars cross the edge v -> parent
+        }
+    }
+    return fuel;
+}
+
+// §0: roots the tree at 0. Fills parent[] (parent[0] = -1) and returns the vertices in BFS order.
+static int[] bfsOrder(List<List<Integer>> adj, int[] parent) {
+    int n = adj.size();
+    int[] order = new int[n];
+    Arrays.fill(parent, -2);                 // -2 = not visited yet
+    parent[0] = -1;
+    order[0] = 0;
+    for (int head = 0, tail = 1; head < tail; head++) {
+        int u = order[head];
+        for (int v : adj.get(u)) {
+            if (parent[v] != -2) continue;   // the parent (or an already-seen vertex)
+            parent[v] = u;
+            order[tail++] = v;
+        }
+    }
+    return order;
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** The total can pass 2·10⁹ (a path of 10⁵ cities with 1 seat needs about 5·10⁹ litres), so `fuel` must be `long`. Round **up**: `(size + seats − 1) / seats`. No roads at all means 0.
+
+</details>
+
+<details><summary>Solution 3 · Most Profitable Path in a Tree</summary>
+
+**Idea.** Bob's route is fixed: it's the path from `bob` up to 0, so walking up the `parent` array gives his arrival time at each node on it. Alice reaches node v at time `depth[v]`. Comparing the two times tells you whether she gets all of `amount[v]`, half, or nothing. Then a top-down pass adds up her income along every root-to-leaf path.
+
+```java
+public int mostProfitablePath(int[][] edges, int bob, int[] amount) {
+    int n = edges.length + 1;
+    List<List<Integer>> adj = new ArrayList<>();
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); }
+    int[] parent = new int[n];
+    int[] order = bfsOrder(adj, parent);
+    int[] bobTime = new int[n];              // when Bob reaches each node; MAX_VALUE = never
+    Arrays.fill(bobTime, Integer.MAX_VALUE);
+    for (int v = bob, t = 0; v != -1; v = parent[v], t++) bobTime[v] = t;   // Bob walks up to 0
+    int[] depth = new int[n], income = new int[n];   // Alice reaches v at time depth[v]
+    int best = Integer.MIN_VALUE;
+    for (int i = 0; i < n; i++) {            // parents before children
+        int v = order[i];
+        if (v != 0) depth[v] = depth[parent[v]] + 1;
+        int gain;
+        if (depth[v] < bobTime[v]) gain = amount[v];           // Alice first: all of it
+        else if (depth[v] == bobTime[v]) gain = amount[v] / 2; // together: share it
+        else gain = 0;                                          // Bob already opened it
+        income[v] = (v == 0 ? 0 : income[parent[v]]) + gain;
+        if (v != 0 && adj.get(v).size() == 1) best = Math.max(best, income[v]);   // a leaf
+    }
+    return best;
+}
+
+// §0: roots the tree at 0. Fills parent[] (parent[0] = -1) and returns the vertices in BFS order.
+static int[] bfsOrder(List<List<Integer>> adj, int[] parent) {
+    int n = adj.size();
+    int[] order = new int[n];
+    Arrays.fill(parent, -2);                 // -2 = not visited yet
+    parent[0] = -1;
+    order[0] = 0;
+    for (int head = 0, tail = 1; head < tail; head++) {
+        int u = order[head];
+        for (int v : adj.get(u)) {
+            if (parent[v] != -2) continue;   // the parent (or an already-seen vertex)
+            parent[v] = u;
+            order[tail++] = v;
+        }
+    }
+    return order;
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** A leaf is a node **other than 0** with one neighbour: node 0 can have degree 1 and is still not a leaf. The answer can be negative, so start `best` at `MIN_VALUE`, not 0. Equal arrival times split the amount (the problem says every amount is even).
+
+</details>
+
+<details><summary>Solution 4 · CSES Tree Matching</summary>
+
+**Idea.** R1's two values per node. `free[v]` = the best matching in v's subtree when v is unmatched: every child takes its better value. `matched[v]` = the best when v is matched to one child c: that child must be free, and the edge v–c adds 1. Try every child and keep the best gain.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class TreeMatching {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt();
+        List<List<Integer>> adj = new ArrayList<>();
+        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+        for (int i = 0; i < n - 1; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1;   // 1-indexed input
+            adj.get(a).add(b);
+            adj.get(b).add(a);
+        }
+        int[] parent = new int[n];
+        int[] order = bfsOrder(adj, parent);
+        int[] free = new int[n];        // best in v's subtree with v NOT matched
+        int[] matched = new int[n];     // best in v's subtree with v matched to one of its children
+        for (int i = n - 1; i >= 0; i--) {                     // children before parents
+            int v = order[i];
+            int sum = 0;                                       // every child at its best
+            for (int c : adj.get(v)) if (c != parent[v]) sum += Math.max(free[c], matched[c]);
+            free[v] = sum;
+            matched[v] = Integer.MIN_VALUE / 2;                // impossible for a leaf
+            for (int c : adj.get(v)) {
+                if (c == parent[v]) continue;
+                int withEdge = sum - Math.max(free[c], matched[c]) + free[c] + 1;   // c must be free; +1 for edge v-c
+                matched[v] = Math.max(matched[v], withEdge);
+            }
+        }
+        System.out.println(Math.max(free[0], matched[0]));
+    }
+
+    // §0: roots the tree at 0. Fills parent[] (parent[0] = -1) and returns the vertices in BFS order.
+    static int[] bfsOrder(List<List<Integer>> adj, int[] parent) {
+        int n = adj.size();
+        int[] order = new int[n];
+        Arrays.fill(parent, -2);                 // -2 = not visited yet
+        parent[0] = -1;
+        order[0] = 0;
+        for (int head = 0, tail = 1; head < tail; head++) {
+            int u = order[head];
+            for (int v : adj.get(u)) {
+                if (parent[v] != -2) continue;   // the parent (or an already-seen vertex)
+                parent[v] = u;
+                order[tail++] = v;
+            }
+        }
+        return order;
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** Up to 2·10⁵ nodes: use `FastReader` and the reverse-BFS loop, because recursion on a path that long overflows the stack. A leaf can't be matched downwards, so `matched` starts as "impossible" (`MIN_VALUE / 2`), and the `max` with `free` hides it. `n = 1` prints 0.
+
+</details>
+
+<details><summary>Solution 5 · CSES Tree Distances I</summary>
+
+**Idea.** Rerooting with a max, so keep the **top two** downward arms of each node, and which child gave the best one. The down pass gives `best1[v]`, the farthest node below v. The up pass gives `out[c]`, the farthest node whose path leaves c through its parent p: one step to p, then either p's own way up or p's best arm that does **not** go back through c.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class TreeDistancesI {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt();
+        List<List<Integer>> adj = new ArrayList<>();
+        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+        for (int i = 0; i < n - 1; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1;   // 1-indexed input
+            adj.get(a).add(b);
+            adj.get(b).add(a);
+        }
+        int[] parent = new int[n];
+        int[] order = bfsOrder(adj, parent);
+        // Down pass: the two longest downward arms of each node (in edges), and which child gave the longest.
+        int[] best1 = new int[n], best2 = new int[n], best1Child = new int[n];
+        Arrays.fill(best1Child, -1);
+        for (int i = n - 1; i >= 0; i--) {                     // children before parents
+            int v = order[i], p = parent[v];
+            if (p < 0) continue;
+            int arm = best1[v] + 1;                            // p's arm through v
+            if (arm > best1[p]) { best2[p] = best1[p]; best1[p] = arm; best1Child[p] = v; }
+            else if (arm > best2[p]) best2[p] = arm;
+        }
+        // Up pass: out[v] = the farthest distance from v when its first step goes to its parent.
+        int[] out = new int[n];
+        for (int i = 1; i < n; i++) {                          // parents before children
+            int c = order[i], p = parent[c];
+            int other = (best1Child[p] == c) ? best2[p] : best1[p];   // p's best arm NOT through c
+            out[c] = 1 + Math.max(out[p], other);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int v = 0; v < n; v++) {
+            if (v > 0) sb.append(' ');
+            sb.append(Math.max(best1[v], out[v]));             // farthest: down, or up through the parent
+        }
+        PrintWriter pw = new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.out)));
+        pw.println(sb);
+        pw.flush();
+    }
+
+    // §0: roots the tree at 0. Fills parent[] (parent[0] = -1) and returns the vertices in BFS order.
+    static int[] bfsOrder(List<List<Integer>> adj, int[] parent) {
+        int n = adj.size();
+        int[] order = new int[n];
+        Arrays.fill(parent, -2);                 // -2 = not visited yet
+        parent[0] = -1;
+        order[0] = 0;
+        for (int head = 0, tail = 1; head < tail; head++) {
+            int u = order[head];
+            for (int v : adj.get(u)) {
+                if (parent[v] != -2) continue;   // the parent (or an already-seen vertex)
+                parent[v] = u;
+                order[tail++] = v;
+            }
+        }
+        return order;
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** You can't subtract a max, so when c gave p's best arm, use p's **second**-best arm. With no other arm, `best2` is 0, which means "stop at p", and that is correct. Build the output in one `StringBuilder`: 2·10⁵ separate prints are too slow.
+
+</details>
+
+<details><summary>Solution 6 · Maximum Sum BST in Binary Tree</summary>
+
+**Idea.** The R2-style tuple return. Each node returns four facts about its subtree: is it a BST, its smallest value, its largest value, and its sum. A node's subtree is a BST when both children are BSTs and `left.max < val < right.min`. Every BST found records its sum.
+
+```java
+// LeetCode provides TreeNode
+record Info(boolean isBst, int min, int max, int sum) {}
+
+private int best;
+
+public int maxSumBST(TreeNode root) {
+    best = 0;                                   // the empty tree is a BST with sum 0
+    check(root);
+    return best;
+}
+
+// Return the facts the parent needs; record the best BST sum on the way.
+private Info check(TreeNode node) {
+    if (node == null) return new Info(true, Integer.MAX_VALUE, Integer.MIN_VALUE, 0);
+    Info left = check(node.left), right = check(node.right);
+    if (left.isBst() && right.isBst() && left.max() < node.val && node.val < right.min()) {
+        int sum = left.sum() + node.val + right.sum();
+        best = Math.max(best, sum);
+        return new Info(true, Math.min(left.min(), node.val), Math.max(right.max(), node.val), sum);
+    }
+    return new Info(false, 0, 0, 0);           // not a BST: the other fields don't matter
+}
+```
+
+**Complexity:** O(n) time, O(height) stack.
+
+**Trap:** An empty subtree must say "BST, min = `MAX_VALUE`, max = `MIN_VALUE`" so that any value fits between them. Start `best` at 0: if every key is negative, the empty BST wins. Equal keys break a BST (`[2, 2]` → 2, not 4). The recursion is as deep as the tree is tall, so when you test a 4·10⁴-node chain locally, run it with `java -Xss16m`.
+
+</details>
+
+<details><summary>Solution 7 · Count Number of Possible Root Nodes</summary>
+
+**Idea.** R4 counting correct guesses instead of distances. Count the correct guesses for root 0 by comparing each guess with `parent[]`. Moving the root from p to its child c flips only the edge p–c: the guess "p is c's parent" stops being correct, and the guess "c is p's parent" starts being correct. Every other edge keeps its direction.
+
+```java
+public int rootCount(int[][] edges, int[][] guesses, int k) {
+    int n = edges.length + 1;
+    List<List<Integer>> adj = new ArrayList<>();
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); }
+    Set<Long> guessed = new HashSet<>();     // guess "u is the parent of v" stored as u * n + v
+    for (int[] g : guesses) guessed.add((long) g[0] * n + g[1]);
+    int[] parent = new int[n];
+    int[] order = bfsOrder(adj, parent);
+    int[] correct = new int[n];              // correct[v] = correct guesses when v is the root
+    for (int i = 1; i < n; i++) {            // root 0: count the guesses that match parent[]
+        int v = order[i];
+        if (guessed.contains((long) parent[v] * n + v)) correct[0]++;
+    }
+    int answer = correct[0] >= k ? 1 : 0;
+    for (int i = 1; i < n; i++) {            // up pass: parents before children
+        int c = order[i], p = parent[c];
+        correct[c] = correct[p];
+        if (guessed.contains((long) p * n + c)) correct[c]--;   // "p is c's parent" becomes wrong
+        if (guessed.contains((long) c * n + p)) correct[c]++;   // "c is p's parent" becomes right
+        if (correct[c] >= k) answer++;
+    }
+    return answer;
+}
+
+// §0: roots the tree at 0. Fills parent[] (parent[0] = -1) and returns the vertices in BFS order.
+static int[] bfsOrder(List<List<Integer>> adj, int[] parent) {
+    int n = adj.size();
+    int[] order = new int[n];
+    Arrays.fill(parent, -2);                 // -2 = not visited yet
+    parent[0] = -1;
+    order[0] = 0;
+    for (int head = 0, tail = 1; head < tail; head++) {
+        int u = order[head];
+        for (int v : adj.get(u)) {
+            if (parent[v] != -2) continue;   // the parent (or an already-seen vertex)
+            parent[v] = u;
+            order[tail++] = v;
+        }
+    }
+    return order;
+}
+```
+
+**Complexity:** O(n + number of guesses) time and space.
+
+**Trap:** Store a guess as one `long` key, `u * n + v`: a `HashSet<int[]>` would never find anything (arrays compare by identity). The key is ordered, so `(p, c)` and `(c, p)` are different guesses. `k = 0` means every node counts.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Minimize the Total Price of the Trips</summary>
+
+**Idea.** Two steps. First count how many trips pass through each node: for each trip, climb from the deeper end until the two ends meet (n ≤ 50, so this simple climb is enough). Then a node costs `uses · price`, and halving a set of non-adjacent nodes is exactly R1's include/exclude DP, minimising instead of maximising.
+
+```java
+public int minimumTotalPrice(int n, int[][] edges, int[] price, int[][] trips) {
+    List<List<Integer>> adj = new ArrayList<>();
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); }
+    int[] parent = new int[n];
+    int[] order = bfsOrder(adj, parent);
+    int[] depth = new int[n];
+    for (int i = 1; i < n; i++) depth[order[i]] = depth[parent[order[i]]] + 1;
+    int[] uses = new int[n];                 // how many trips pass through each node
+    for (int[] t : trips) {
+        int a = t[0], b = t[1];
+        while (a != b) {                     // climb the deeper end until the two ends meet
+            if (depth[a] < depth[b]) { int tmp = a; a = b; b = tmp; }
+            uses[a]++;
+            a = parent[a];
+        }
+        uses[a]++;                           // the meeting node
+    }
+    // House Robber III, minimising: a "halved" node forces its children to stay full price.
+    int[] halved = new int[n], full = new int[n];
+    for (int i = n - 1; i >= 0; i--) {       // children before parents
+        int v = order[i];
+        halved[v] += uses[v] * price[v] / 2;
+        full[v] += uses[v] * price[v];
+        if (parent[v] >= 0) {
+            halved[parent[v]] += full[v];                        // parent halved: v must be full
+            full[parent[v]] += Math.min(halved[v], full[v]);     // parent full: v is free to choose
+        }
+    }
+    return Math.min(halved[0], full[0]);
+}
+
+// §0: roots the tree at 0. Fills parent[] (parent[0] = -1) and returns the vertices in BFS order.
+static int[] bfsOrder(List<List<Integer>> adj, int[] parent) {
+    int n = adj.size();
+    int[] order = new int[n];
+    Arrays.fill(parent, -2);                 // -2 = not visited yet
+    parent[0] = -1;
+    order[0] = 0;
+    for (int head = 0, tail = 1; head < tail; head++) {
+        int u = order[head];
+        for (int v : adj.get(u)) {
+            if (parent[v] != -2) continue;   // the parent (or an already-seen vertex)
+            parent[v] = u;
+            order[tail++] = v;
+        }
+    }
+    return order;
+}
+```
+
+**Complexity:** O(n · number of trips) for the counting, O(n) for the DP.
+
+**Trap:** The node where the two ends meet must be counted **once**, after the loop. A trip from a node to itself still visits that node (`[0, 0]` costs `price[0]`). In the DP, the "halved" parent forces its children to `full`, not the other way round.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Difference Between Maximum and Minimum Price Sum</summary>
+
+**Idea.** All prices are positive, so from any root the cheapest path is the root alone, and the cost is (the best path from the root) − `price[root]`. The best path from v either goes down into its subtree (`down[v]`) or starts by stepping up to its parent (`out[v]`). That's Tree Distances I with prices in place of edge lengths: top-two child values in the down pass, and the best arm **not** through v in the up pass.
+
+```java
+public long maxOutput(int n, int[][] edges, int[] price) {
+    List<List<Integer>> adj = new ArrayList<>();
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); }
+    int[] parent = new int[n];
+    int[] order = bfsOrder(adj, parent);
+    // Down pass: down[v] = the largest price sum of a path from v down into its subtree (v included).
+    long[] down = new long[n], best1 = new long[n], best2 = new long[n];   // top two child down values
+    int[] best1Child = new int[n];
+    Arrays.fill(best1Child, -1);
+    for (int i = n - 1; i >= 0; i--) {       // children before parents
+        int v = order[i], p = parent[v];
+        down[v] = price[v] + best1[v];
+        if (p < 0) continue;
+        if (down[v] > best1[p]) { best2[p] = best1[p]; best1[p] = down[v]; best1Child[p] = v; }
+        else if (down[v] > best2[p]) best2[p] = down[v];
+    }
+    // Up pass: out[v] = the largest sum of a path that starts at v's parent and avoids v's subtree.
+    long[] out = new long[n];
+    long answer = 0;
+    for (int i = 0; i < n; i++) {            // parents before children
+        int v = order[i], p = parent[v];
+        if (p >= 0) {
+            long other = (best1Child[p] == v) ? best2[p] : best1[p];   // p's best arm NOT through v
+            out[v] = price[p] + Math.max(out[p], other);
+        }
+        // Rooted at v, the cheapest path is v alone, so the cost is (the best path) - price[v].
+        answer = Math.max(answer, Math.max(down[v] - price[v], out[v]));
+    }
+    return answer;
+}
+
+// §0: roots the tree at 0. Fills parent[] (parent[0] = -1) and returns the vertices in BFS order.
+static int[] bfsOrder(List<List<Integer>> adj, int[] parent) {
+    int n = adj.size();
+    int[] order = new int[n];
+    Arrays.fill(parent, -2);                 // -2 = not visited yet
+    parent[0] = -1;
+    order[0] = 0;
+    for (int head = 0, tail = 1; head < tail; head++) {
+        int u = order[head];
+        for (int v : adj.get(u)) {
+            if (parent[v] != -2) continue;   // the parent (or an already-seen vertex)
+            parent[v] = u;
+            order[tail++] = v;
+        }
+    }
+    return order;
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** The sums reach 10⁵ × 10⁵ = 10¹⁰, so use `long`. Don't forget the case where the best path from v goes **up** (`out[v]`): a leaf's answer comes entirely from there. A single node gives 0.
+
+</details>
+
 ---
 
 ## 10. Self-test

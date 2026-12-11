@@ -296,6 +296,277 @@ That's O(n · k). Updating `buy[j]` and `sell[j]` on the same day is harmless: b
 Fee → A1 · Stock III → A1 with k = 2 · Min Swaps → A1 (swapped / not swapped at i) · Triangulation → I1 · Stone Game VII → I2 · Guess Number II → I2 minimax cost · Attendance II → an A1 counting automaton · Merge Stones → I1 with a pile-count dimension · Remove Boxes → I3 with an extra "attached" count
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Best Time to Buy and Sell Stock with Transaction Fee</summary>
+
+**Idea.** A1a's automaton with two modes: `hold` (owning a share) and `cash` (owning nothing). There is no cooldown, so selling goes straight back to `cash`. The fee is paid on the sell arrow, once per transaction.
+
+```java
+public int maxProfit(int[] prices, int fee) {
+    int hold = Integer.MIN_VALUE / 2;          // owning a share; impossible before day 0
+    int cash = 0;                              // owning nothing
+    for (int p : prices) {
+        int prevHold = hold, prevCash = cash;
+        hold = Math.max(prevHold, prevCash - p);          // keep holding, or buy today
+        cash = Math.max(prevCash, prevHold + p - fee);    // stay out, or sell today and pay the fee
+    }
+    return cash;                               // ending while holding is never better
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** Charge the fee on **one** arrow only (sell here), or every transaction pays it twice. `hold` starts as "impossible", `MIN_VALUE / 2`, so adding a price can't overflow. A fee larger than every rise gives 0.
+
+</details>
+
+<details><summary>Solution 2 · Best Time to Buy and Sell Stock III</summary>
+
+**Idea.** A1b with k = 2, written out as four variables in the order of the automaton: 1st buy → 1st sell → 2nd buy → 2nd sell. Each one is the best over "stay" and "take this arrow today". The 2nd buy starts from `sell1`, so it can only follow a finished 1st transaction.
+
+```java
+public int maxProfit(int[] prices) {
+    int buy1 = Integer.MIN_VALUE / 2, sell1 = 0;   // best profit after the 1st buy / 1st sell
+    int buy2 = Integer.MIN_VALUE / 2, sell2 = 0;   // best profit after the 2nd buy / 2nd sell
+    for (int p : prices) {
+        buy1 = Math.max(buy1, -p);                 // the 1st buy starts from 0 profit
+        sell1 = Math.max(sell1, buy1 + p);
+        buy2 = Math.max(buy2, sell1 - p);          // the 2nd buy comes after a full 1st transaction
+        sell2 = Math.max(sell2, buy2 + p);
+    }
+    return sell2;                                  // sell2 >= sell1: a 2nd transaction is optional
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** Updating all four in one day with the new values is harmless, for the same reason as in A1b: buying and selling on one day adds nothing. "At most two" includes one or zero: `sell2` already covers those, and a falling price list gives 0.
+
+</details>
+
+<details><summary>Solution 3 · Minimum Swaps To Make Sequences Increasing</summary>
+
+**Idea.** Two modes per index: index i was left alone (`keep`) or swapped (`swap`). Whether a mode can follow another depends only on index i − 1, so check both ways the pair can line up. If both arrays already increase, the modes must match (both kept or both swapped). If the crossed pairs increase, the modes must differ. Often both are true.
+
+```java
+public int minSwap(int[] nums1, int[] nums2) {
+    int keep = 0, swap = 1;                    // fewest swaps so far if index i is left alone / swapped
+    for (int i = 1; i < nums1.length; i++) {
+        int newKeep = Integer.MAX_VALUE, newSwap = Integer.MAX_VALUE;
+        if (nums1[i - 1] < nums1[i] && nums2[i - 1] < nums2[i]) {   // same mode as before works
+            newKeep = Math.min(newKeep, keep);                      // neither swapped
+            newSwap = Math.min(newSwap, swap + 1);                  // both swapped
+        }
+        if (nums1[i - 1] < nums2[i] && nums2[i - 1] < nums1[i]) {   // opposite mode works
+            newKeep = Math.min(newKeep, swap);                      // i-1 swapped, i not
+            newSwap = Math.min(newSwap, keep + 1);                  // i swapped, i-1 not
+        }
+        keep = newKeep;
+        swap = newSwap;
+    }
+    return Math.min(keep, swap);
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** The two conditions are **not** if/else: when both hold, both sets of arrows are legal, and using only one gives wrong answers. Start with `swap = 1`, because swapping index 0 costs a swap. The problem promises an answer exists, so at every index at least one condition holds. Then both modes stay finite, and `MAX_VALUE + 1` never happens.
+
+</details>
+
+<details><summary>Solution 4 · Minimum Score Triangulation of Polygon</summary>
+
+**Idea.** In any triangulation, the edge from vertex `l` to vertex `r` belongs to exactly one triangle, with a third vertex `k` between them. That triangle splits the polygon `l..r` into the polygons `l..k` and `k..r`, which never interact again. So `best[l][r]` = the min over `k` of `best[l][k] + v[l]·v[k]·v[r] + best[k][r]`, the same shape as Burst Balloons (I1a).
+
+```java
+public int minScoreTriangulation(int[] values) {
+    int n = values.length;
+    int[][] best = new int[n][n];              // best[l][r] = cheapest triangulation of vertices l..r
+    for (int len = 2; len < n; len++) {        // len = r - l; len 1 is a single edge, cost 0
+        for (int l = 0; l + len < n; l++) {
+            int r = l + len;
+            best[l][r] = Integer.MAX_VALUE;
+            for (int k = l + 1; k < r; k++) {  // the triangle on edge (l, r) uses vertex k
+                int cost = best[l][k] + values[l] * values[k] * values[r] + best[k][r];
+                best[l][r] = Math.min(best[l][r], cost);
+            }
+        }
+    }
+    return best[0][n - 1];
+}
+```
+
+**Complexity:** O(n³) time (n ≤ 50), O(n²) space.
+
+**Trap:** Two adjacent vertices (`r = l + 1`) are just an edge and cost 0, so the length loop starts at 2. Products are at most 100³ = 10⁶ each, so `int` is enough.
+
+</details>
+
+<details><summary>Solution 5 · Stone Game VII</summary>
+
+**Idea.** I2's difference trick. `lead[l][r]` = the mover's score minus the opponent's when stones `l..r` remain. Removing an end scores the sum of what is left, which prefix sums give in O(1). Then the opponent moves on the rest, and their lead counts against you.
+
+```java
+public int stoneGameVII(int[] stones) {
+    int n = stones.length;
+    int[] prefix = new int[n + 1];             // prefix[i] = stones[0] + ... + stones[i-1]
+    for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] + stones[i];
+    int[][] lead = new int[n][n];              // lead[l][r] = mover's score minus the other's, on stones l..r
+    for (int len = 2; len <= n; len++) {       // one stone left: removing it scores 0
+        for (int l = 0; l + len - 1 < n; l++) {
+            int r = l + len - 1;
+            int takeLeft = (prefix[r + 1] - prefix[l + 1]) - lead[l + 1][r];   // score = sum of l+1..r
+            int takeRight = (prefix[r] - prefix[l]) - lead[l][r - 1];          // score = sum of l..r-1
+            lead[l][r] = Math.max(takeLeft, takeRight);
+        }
+    }
+    return lead[0][n - 1];
+}
+```
+
+**Complexity:** O(n²) time and space (n ≤ 1000).
+
+**Trap:** The score for removing the **left** stone is the sum of `l+1..r`, not of `l..r`: you score what remains. A single stone left scores 0, so `lead[i][i] = 0` (the fresh array). `[4, 9]` gives 9: Alice removes 4 and scores 9, Bob then scores 0.
+
+</details>
+
+<details><summary>Solution 6 · Guess Number Higher or Lower II</summary>
+
+**Idea.** Minimax on a range of numbers. If you guess `k` in `l..r` and you're wrong, the answer is on the left or the right, and you must have enough money for the **worse** of the two. So guessing k costs `k + max(cost[l][k−1], cost[k+1][r])`, and you choose the k that makes this smallest.
+
+```java
+public int getMoneyAmount(int n) {
+    int[][] cost = new int[n + 2][n + 2];      // cost[l][r] = money that guarantees a win on l..r; 0 if l >= r
+    for (int len = 2; len <= n; len++) {
+        for (int l = 1; l + len - 1 <= n; l++) {
+            int r = l + len - 1;
+            cost[l][r] = Integer.MAX_VALUE;
+            for (int k = l; k <= r; k++) {     // guess k: pay k, then the WORSE side decides
+                int worst = k + Math.max(cost[l][k - 1], cost[k + 1][r]);
+                cost[l][r] = Math.min(cost[l][r], worst);
+            }
+        }
+    }
+    return cost[1][n];
+}
+```
+
+**Complexity:** O(n³) time (n ≤ 200), O(n²) space.
+
+**Trap:** It's min over guesses of **max** over the two sides, not a sum: only one side is ever played. A range with one number (or none) costs 0, because you guess right without paying. The array is `n + 2` wide so `cost[k + 1][r]` with `k = n` and `cost[l][k − 1]` with `k = 1` stay inside it.
+
+</details>
+
+<details><summary>Solution 7 · Student Attendance Record II</summary>
+
+**Idea.** A counting automaton. The future only depends on how many `A`s were used (0 or 1) and how many `L`s end the record (0, 1 or 2), so there are six modes. Each day, every mode sends its count along the arrows for `P`, `A` and `L`, and illegal arrows are simply missing.
+
+```java
+public int checkRecord(int n) {
+    final int MOD = 1_000_000_007;
+    long[][] ways = new long[2][3];            // ways[a][l] = records with a absences, ending in l lates in a row
+    ways[0][0] = 1;                            // the empty record
+    for (int day = 0; day < n; day++) {
+        long[][] next = new long[2][3];
+        for (int a = 0; a < 2; a++) {
+            for (int l = 0; l < 3; l++) {
+                long w = ways[a][l];
+                if (w == 0) continue;
+                next[a][0] = (next[a][0] + w) % MOD;                   // 'P': the late run ends
+                if (a == 0) next[1][0] = (next[1][0] + w) % MOD;       // 'A': only if no absence yet
+                if (l < 2) next[a][l + 1] = (next[a][l + 1] + w) % MOD; // 'L': only if fewer than 2 in a row
+            }
+        }
+        ways = next;
+    }
+    long total = 0;
+    for (long[] row : ways) for (long w : row) total += w;
+    return (int) (total % MOD);
+}
+```
+
+**Complexity:** O(n) time (6 modes × 3 letters per day), O(1) space.
+
+**Trap:** Take `% MOD` on every addition. The counts are `long`, so a sum of two values below 10⁹ + 7 can't overflow. A `P` or an `A` resets the late run to 0. Check n = 1 → 3 and n = 2 → 8.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Minimum Cost to Merge Stones</summary>
+
+**Idea.** Add a pile-count dimension: `dp[l][r][p]` = the cheapest way to turn stones `l..r` into exactly `p` piles. To get `p` piles, split the range so that a left part `l..m` becomes 1 pile and the rest becomes `p − 1` piles. To get 1 pile, first make `k` piles, then merge them, paying the range's sum.
+
+```java
+public int mergeStones(int[] stones, int k) {
+    int n = stones.length;
+    if ((n - 1) % (k - 1) != 0) return -1;     // each merge removes k - 1 piles; we must reach exactly 1
+    int[] prefix = new int[n + 1];
+    for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] + stones[i];
+    final int INF = Integer.MAX_VALUE / 2;
+    int[][][] dp = new int[n][n][k + 1];       // dp[l][r][p] = cheapest way to turn l..r into p piles
+    for (int[][] plane : dp) for (int[] row : plane) Arrays.fill(row, INF);
+    for (int i = 0; i < n; i++) dp[i][i][1] = 0;   // one stone is already one pile
+    for (int len = 2; len <= n; len++) {
+        for (int l = 0; l + len - 1 < n; l++) {
+            int r = l + len - 1;
+            for (int p = 2; p <= k; p++) {
+                for (int m = l; m < r; m++) {  // l..m becomes 1 pile, m+1..r becomes p-1 piles
+                    dp[l][r][p] = Math.min(dp[l][r][p], dp[l][m][1] + dp[m + 1][r][p - 1]);
+                }
+            }
+            if (dp[l][r][k] < INF) {           // k piles merge into one, costing the range's sum
+                dp[l][r][1] = dp[l][r][k] + prefix[r + 1] - prefix[l];
+            }
+        }
+    }
+    return dp[0][n - 1][1];
+}
+```
+
+**Complexity:** O(n³·k) time (n ≤ 30), O(n²·k) space.
+
+**Trap:** Check `(n − 1) % (k − 1) == 0` first: each merge removes `k − 1` piles, so otherwise one pile is impossible. "Impossible" is `MAX_VALUE / 2`, so adding two of them can't overflow. The case `p = 1` is computed **after** the loop over `p`, because it needs `dp[l][r][k]`.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Remove Boxes</summary>
+
+**Idea.** Two indices aren't enough, because how much `boxes[l]` is worth depends on how many equal boxes join it. So `best(l, r, extra)` also counts the boxes equal to `boxes[l]` already attached on its left. Either remove that group now for `(extra + 1)²`, or first clear the boxes between `l` and a later equal box `m`, so that `boxes[l]` joins `m`'s group (I3's merge move). The memo is top-down, because only a few of the n³ states are ever reached.
+
+```java
+private int[] boxes;
+private int[][][] memo;                         // memo[l][r][extra]; 0 = not computed yet
+
+public int removeBoxes(int[] boxes) {
+    int n = boxes.length;
+    this.boxes = boxes;
+    memo = new int[n][n][n];
+    return best(0, n - 1, 0);
+}
+
+// Best score for boxes l..r, with `extra` boxes equal to boxes[l] attached on its left.
+private int best(int l, int r, int extra) {
+    if (l > r) return 0;
+    if (memo[l][r][extra] > 0) return memo[l][r][extra];
+    int result = (extra + 1) * (extra + 1) + best(l + 1, r, 0);   // remove boxes[l] and its group now
+    for (int m = l + 1; m <= r; m++) {
+        if (boxes[m] == boxes[l]) {             // or clear l+1..m-1 first, so boxes[l] joins boxes[m]
+            result = Math.max(result, best(l + 1, m - 1, 0) + best(m, r, extra + 1));
+        }
+    }
+    memo[l][r][extra] = result;
+    return result;
+}
+```
+
+**Complexity:** O(n⁴) time in the worst case (n³ states, n choices each), O(n³) space; n ≤ 100 runs in well under a second.
+
+**Trap:** When merging, the middle part `l+1..m−1` is solved with `extra = 0`: those boxes are gone before `boxes[l]` and `boxes[m]` meet. `0` works as "not computed" in the memo because every non-empty range scores at least 1. Check `[1, 1, 1]` → 9.
+
+</details>
+
 ---
 
 ## 10. Self-test
