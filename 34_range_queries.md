@@ -569,6 +569,793 @@ int answer = Math.min(sp[j][l], sp[j][r - (1 << j) + 1]);
 Dynamic Range Sum → Q1 · Range Update → Fenwick on a difference array · List Removals → Q3 (k-th present element) · Calendar III → Q4 or sweep · Salary Queries → offline compression + Q1 · Distinct Values → offline by right endpoint + Q1 · Sorted Array Instructions → Q2 · Good Triplets → position mapping + Q2 from both sides · Concert Tickets → Q3 with max and sum · Sum Queries → Q4 with range flip · Rectangle Area II → sweep + coverage segment tree
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · CSES Dynamic Range Sum Queries</summary>
+
+**Idea.** Worked Q1 as a full program. The Fenwick tree adds, but the update **sets** a value, so keep the current values and add the difference. A range sum is `prefix(b) − prefix(a − 1)`. The input is already 1-based, which is exactly what the Fenwick tree wants.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class DynamicRangeSumQueries {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        PrintWriter out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.out)));
+        int n = in.nextInt(), q = in.nextInt();
+        long[] value = new long[n + 1];                  // current values, 1-based like the input
+        Fenwick fenwick = new Fenwick(n);
+        for (int i = 1; i <= n; i++) {
+            value[i] = in.nextLong();
+            fenwick.add(i, value[i]);
+        }
+        for (int j = 0; j < q; j++) {
+            int type = in.nextInt();
+            if (type == 1) {                             // set a[k] = u: add the difference
+                int k = in.nextInt();
+                long u = in.nextLong();
+                fenwick.add(k, u - value[k]);
+                value[k] = u;
+            } else {                                     // sum of a[a..b]
+                int a = in.nextInt(), b = in.nextInt();
+                out.println(fenwick.prefix(b) - fenwick.prefix(a - 1));
+            }
+        }
+        out.flush();
+    }
+
+    static final class Fenwick {
+        private final long[] tree;                   // tree[i] = sum of a(i - lowbit(i), i], 1-based
+
+        Fenwick(int n) { tree = new long[n + 1]; }
+
+        void add(int i, long delta) {                // a[i] += delta
+            for (; i < tree.length; i += i & -i) tree[i] += delta;
+        }
+
+        long prefix(int i) {                         // a[1] + ... + a[i]; prefix(0) = 0
+            long s = 0;
+            for (; i > 0; i -= i & -i) s += tree[i];
+            return s;
+        }
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O((n + q) log n) time, O(n) space.
+
+**Trap:** Sums reach 2·10⁵ · 10⁹ = 2·10¹⁴, so values and sums are `long`. With 2·10⁵ lines in and out, use `FastReader` and a `PrintWriter`, and don't forget `out.flush()`.
+
+</details>
+
+<details><summary>Solution 2 · CSES Range Update Queries</summary>
+
+**Idea.** Swap the roles of update and query with a **difference array** (Ch 8 §5). "Add u to `a[a..b]`" becomes two point updates: +u at a and −u at b + 1. The value at k is then the prefix sum of the differences up to k, which is one Fenwick query. The starting values go in the same way, each as a range of length 1.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class RangeUpdateQueries {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        PrintWriter out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.out)));
+        int n = in.nextInt(), q = in.nextInt();
+        Fenwick diff = new Fenwick(n + 1);               // the difference array; position n+1 absorbs "b + 1"
+        for (int i = 1; i <= n; i++) {
+            long x = in.nextLong();
+            diff.add(i, x);                              // x is "add x to the range [i, i]"
+            diff.add(i + 1, -x);
+        }
+        for (int j = 0; j < q; j++) {
+            int type = in.nextInt();
+            if (type == 1) {                             // add u to a[a..b]: two point updates
+                int a = in.nextInt(), b = in.nextInt();
+                long u = in.nextLong();
+                diff.add(a, u);
+                diff.add(b + 1, -u);
+            } else {                                     // a[k] = the prefix sum of the differences
+                out.println(diff.prefix(in.nextInt()));
+            }
+        }
+        out.flush();
+    }
+
+    static final class Fenwick {
+        private final long[] tree;                   // tree[i] = sum of a(i - lowbit(i), i], 1-based
+
+        Fenwick(int n) { tree = new long[n + 1]; }
+
+        void add(int i, long delta) {                // a[i] += delta
+            for (; i < tree.length; i += i & -i) tree[i] += delta;
+        }
+
+        long prefix(int i) {                         // a[1] + ... + a[i]; prefix(0) = 0
+            long s = 0;
+            for (; i > 0; i -= i & -i) s += tree[i];
+            return s;
+        }
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O((n + q) log n) time, O(n) space.
+
+**Trap:** `b + 1` can be n + 1, so make the tree one slot bigger (or skip the update when `b == n`). Values grow by up to 2·10⁵ · 10⁹, so everything is `long`.
+
+</details>
+
+<details><summary>Solution 3 · CSES List Removals</summary>
+
+**Idea.** Keep a 1 at every position that is still in the list, in a segment tree of counts. The k-th remaining element is a walk like Worked Q3: if the left child holds at least k elements, go left; otherwise subtract its count and go right. Decrease the counts on the way down, which removes the element.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class ListRemovals {
+    static int[] count;                                  // count[node] = elements still present in the node's range
+
+    static void build(int node, int l, int r) {
+        if (l == r) { count[node] = 1; return; }
+        int mid = (l + r) / 2;
+        build(2 * node, l, mid);
+        build(2 * node + 1, mid + 1, r);
+        count[node] = count[2 * node] + count[2 * node + 1];
+    }
+
+    // Removes the k-th present element (1-based) of [l, r] and returns its position.
+    static int removeKth(int node, int l, int r, int k) {
+        count[node]--;                                   // it's somewhere in this range
+        if (l == r) return l;
+        int mid = (l + r) / 2;
+        if (count[2 * node] >= k) return removeKth(2 * node, l, mid, k);           // it's in the left half
+        return removeKth(2 * node + 1, mid + 1, r, k - count[2 * node]);           // skip the left half's elements
+    }
+
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt();
+        int[] x = new int[n];
+        for (int i = 0; i < n; i++) x[i] = in.nextInt();
+        count = new int[4 * n];
+        build(1, 0, n - 1);
+        StringBuilder out = new StringBuilder();
+        for (int j = 0; j < n; j++) {
+            int pos = removeKth(1, 0, n - 1, in.nextInt());
+            out.append(x[pos]).append(' ');
+        }
+        System.out.println(out.toString().trim());
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** When you go right, ask for `k − count[left child]`, not k: the left half's elements come first. Decreasing `count[node]` on the way down is safe because the element is certainly in this range (the input guarantees k is valid).
+
+</details>
+
+<details><summary>Solution 4 · My Calendar III</summary>
+
+**Idea.** Each booking adds +1 to every point in `[start, end)`, and the answer is the max over all points. That is a lazy segment tree with "add to a range" and "max" (Worked Q4's pattern with an add note instead of an assign note). Times go up to 10⁹ and arrive online, so children are **created on first touch** instead of compressing coordinates. Only the global max is needed, and that is the root's value.
+
+```java
+class MyCalendarThree {
+    private static final int MAX_TIME = 1_000_000_000;
+
+    private static class Node {
+        int max;                       // the most bookings overlapping any point of this node's range
+        int add;                       // pending note: "add this to every point below me"
+        Node left, right;              // created on first touch
+    }
+
+    private final Node root = new Node();
+
+    public MyCalendarThree() { }
+
+    public int book(int startTime, int endTime) {
+        update(root, 0, MAX_TIME, startTime, endTime - 1);   // [start, end) = the points start..end-1
+        return root.max;                                      // the max over all points
+    }
+
+    private void push(Node node) {     // make the children exist and hand them the note
+        if (node.left == null) node.left = new Node();
+        if (node.right == null) node.right = new Node();
+        if (node.add == 0) return;
+        for (Node child : new Node[]{node.left, node.right}) {
+            child.max += node.add;
+            child.add += node.add;
+        }
+        node.add = 0;
+    }
+
+    private void update(Node node, int l, int r, int ql, int qr) {   // +1 on [ql, qr]
+        if (qr < l || r < ql) return;
+        if (ql <= l && r <= qr) { node.max++; node.add++; return; }  // covered: note it, stop
+        push(node);
+        int mid = l + (r - l) / 2;
+        update(node.left, l, mid, ql, qr);
+        update(node.right, mid + 1, r, ql, qr);
+        node.max = Math.max(node.left.max, node.right.max);
+    }
+}
+```
+
+**Complexity:** O(log C) per booking with C = 10⁹, about 31 levels, and O(log C) new nodes per booking.
+
+**Trap:** `[start, end)` is half-open, so update the points `start .. end − 1`; touching end would make back-to-back bookings overlap. With at most 400 bookings, the `TreeMap` sweep of Ch 14 (+1 at start, −1 at end, take the running max) also passes and is shorter in an interview.
+
+</details>
+
+<details><summary>Solution 5 · CSES Salary Queries</summary>
+
+**Idea.** Count employees **per salary value** in a Fenwick tree, so "how many earn between a and b" is a range sum. Salaries go up to 10⁹, so read **all** operations first and compress every value that will ever be looked up: the starting salaries, the new salaries, and both query bounds. A salary change is −1 at the old value and +1 at the new one.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class SalaryQueries {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        PrintWriter out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.out)));
+        int n = in.nextInt(), q = in.nextInt();
+        int[] salary = new int[n + 1];
+        char[] type = new char[q];
+        int[] first = new int[q], second = new int[q];
+        int[] all = new int[n + 2 * q];                  // every value that will ever be looked up
+        int m = 0;
+        for (int i = 1; i <= n; i++) all[m++] = salary[i] = in.nextInt();
+        for (int j = 0; j < q; j++) {                    // read ALL operations first (offline)
+            type[j] = in.next().charAt(0);
+            first[j] = in.nextInt();
+            second[j] = in.nextInt();
+            if (type[j] == '!') all[m++] = second[j];
+            else { all[m++] = first[j]; all[m++] = second[j]; }
+        }
+        int[] values = Arrays.copyOf(all, m);
+        Arrays.sort(values);
+        int distinct = 0;                                // dedupe in place: values[0..distinct) distinct
+        for (int v : values) if (distinct == 0 || values[distinct - 1] != v) values[distinct++] = v;
+
+        Fenwick people = new Fenwick(distinct);          // position rank(v) = how many earn exactly v
+        for (int i = 1; i <= n; i++) people.add(rank(values, distinct, salary[i]), 1);
+        for (int j = 0; j < q; j++) {
+            if (type[j] == '!') {                        // employee k now earns x
+                int k = first[j], x = second[j];
+                people.add(rank(values, distinct, salary[k]), -1);
+                people.add(rank(values, distinct, x), 1);
+                salary[k] = x;
+            } else {                                     // how many earn between a and b
+                int lo = rank(values, distinct, first[j]), hi = rank(values, distinct, second[j]);
+                out.println(people.prefix(hi) - people.prefix(lo - 1));
+            }
+        }
+        out.flush();
+    }
+
+    static int rank(int[] values, int distinct, int v) {     // 1-based rank of a value known to be present
+        return Arrays.binarySearch(values, 0, distinct, v) + 1;
+    }
+
+    static final class Fenwick {
+        private final long[] tree;                   // tree[i] = sum of a(i - lowbit(i), i], 1-based
+
+        Fenwick(int n) { tree = new long[n + 1]; }
+
+        void add(int i, long delta) {                // a[i] += delta
+            for (; i < tree.length; i += i & -i) tree[i] += delta;
+        }
+
+        long prefix(int i) {                         // a[1] + ... + a[i]; prefix(0) = 0
+            long s = 0;
+            for (; i > 0; i -= i & -i) s += tree[i];
+            return s;
+        }
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O((n + q) log(n + q)) time, O(n + q) space.
+
+**Trap:** Compressing only the salaries is the classic bug: a query bound that no one earns then has no rank. Because the bounds are compressed too, `rank(a)` and `rank(b)` are exact and the range is `prefix(rank(b)) − prefix(rank(a) − 1)`. Read the operation type with `next()`, since it's a `?` or `!`, not a number.
+
+</details>
+
+<details><summary>Solution 6 · CSES Distinct Values Queries</summary>
+
+**Idea.** Answer the queries offline, sorted by right end. Sweep r from left to right and keep a 1 only at the **last** position of each value seen so far. When a value appears again, move its 1 from the old position to r. Then the distinct values in `[a, r]` are exactly the 1s in `[a, r]`, because each value inside the range is counted once, at its last copy.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class DistinctValuesQueries {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        PrintWriter out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.out)));
+        int n = in.nextInt(), q = in.nextInt();
+        int[] x = new int[n + 1];
+        for (int i = 1; i <= n; i++) x[i] = in.nextInt();
+        int[] left = new int[q], right = new int[q];
+        Integer[] order = new Integer[q];
+        for (int j = 0; j < q; j++) {
+            left[j] = in.nextInt();
+            right[j] = in.nextInt();
+            order[j] = j;
+        }
+        Arrays.sort(order, (s, t) -> Integer.compare(right[s], right[t]));   // offline: by right end
+
+        Fenwick marks = new Fenwick(n);                  // a 1 at the LAST occurrence of each value seen so far
+        Map<Integer, Integer> lastSeen = new HashMap<>();
+        int[] answer = new int[q];
+        int r = 0;
+        for (int j : order) {
+            while (r < right[j]) {                       // sweep r forward to this query's right end
+                r++;
+                Integer p = lastSeen.put(x[r], r);
+                if (p != null) marks.add(p, -1);         // the older copy stops counting
+                marks.add(r, 1);
+            }
+            answer[j] = (int) (marks.prefix(r) - marks.prefix(left[j] - 1));
+        }
+        for (int a : answer) out.println(a);
+        out.flush();
+    }
+
+    static final class Fenwick {
+        private final long[] tree;                   // tree[i] = sum of a(i - lowbit(i), i], 1-based
+
+        Fenwick(int n) { tree = new long[n + 1]; }
+
+        void add(int i, long delta) {                // a[i] += delta
+            for (; i < tree.length; i += i & -i) tree[i] += delta;
+        }
+
+        long prefix(int i) {                         // a[1] + ... + a[i]; prefix(0) = 0
+            long s = 0;
+            for (; i > 0; i -= i & -i) s += tree[i];
+            return s;
+        }
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O((n + q) log n) time, O(n + q) space.
+
+**Trap:** Store each answer at the query's **original** index, then print in input order. The counts fit in `int` (at most n), but the Fenwick tree from the chapter uses `long`, so cast back.
+
+</details>
+
+<details><summary>Solution 7 · Create Sorted Array through Instructions</summary>
+
+**Idea.** Worked Q2's shape: a sweep in index order plus a Fenwick tree **over values**. Before inserting v, `prefix(v − 1)` counts the values already in that are smaller, and `i − prefix(v)` counts the larger ones (everything inserted so far minus those ≤ v). Add the smaller of the two, then insert v.
+
+```java
+public int createSortedArray(int[] instructions) {
+    final int MOD = 1_000_000_007;
+    int maxValue = 0;
+    for (int v : instructions) maxValue = Math.max(maxValue, v);
+    long[] tree = new long[maxValue + 1];            // a Fenwick tree over values: how many of each value are in
+    long cost = 0;
+    for (int i = 0; i < instructions.length; i++) {
+        int v = instructions[i];
+        long smaller = prefix(tree, v - 1);
+        long larger = i - prefix(tree, v);           // inserted so far minus those <= v
+        cost += Math.min(smaller, larger);
+        for (int j = v; j <= maxValue; j += j & -j) tree[j]++;     // insert v
+    }
+    return (int) (cost % MOD);
+}
+
+private long prefix(long[] tree, int i) {            // how many inserted values are <= i
+    long s = 0;
+    for (; i > 0; i -= i & -i) s += tree[i];
+    return s;
+}
+```
+
+**Complexity:** O(n log V) time with V = 10⁵, O(V) space.
+
+**Trap:** Values equal to v are neither smaller nor larger, which is why "larger" uses `prefix(v)` and "smaller" uses `prefix(v − 1)`. The total cost reaches about 10⁵ · 5·10⁴, so keep it in a `long` and take the mod at the end. Values start at 1, so index 0 is never used and the Fenwick loop can't get stuck.
+
+</details>
+
+<details><summary>Solution 8 · Count Good Triplets in an Array</summary>
+
+**Idea.** Rename every value by its position in nums2: `p[i]` = where `nums1[i]` sits in nums2. A good triplet is now any three indices with p increasing. For each middle i, count the smaller p's on its left (a Fenwick sweep, Worked Q2) and the larger p's on its right. The right count needs no second sweep: of the `n − 1 − p[i]` values above p[i], `i − smallerLeft` are already on the left, and the rest are on the right.
+
+```java
+public long goodTriplets(int[] nums1, int[] nums2) {
+    int n = nums1.length;
+    int[] posIn2 = new int[n];
+    for (int i = 0; i < n; i++) posIn2[nums2[i]] = i;
+    int[] p = new int[n];                            // p[i] = where nums1[i] sits in nums2
+    for (int i = 0; i < n; i++) p[i] = posIn2[nums1[i]];
+
+    long[] tree = new long[n + 1];                   // Fenwick over positions 1..n (p shifted by 1)
+    long total = 0;
+    for (int i = 0; i < n; i++) {                    // p[i] is the middle of the triplet
+        long smallerLeft = prefix(tree, p[i]);       // earlier j with p[j] < p[i]
+        long largerLeft = i - smallerLeft;
+        long largerRight = (n - 1 - p[i]) - largerLeft;   // all values above p[i], minus those already left
+        total += smallerLeft * largerRight;
+        for (int j = p[i] + 1; j <= n; j += j & -j) tree[j]++;
+    }
+    return total;
+}
+
+private long prefix(long[] tree, int i) {            // how many inserted positions are < i (positions shifted by 1)
+    long s = 0;
+    for (; i > 0; i -= i & -i) s += tree[i];
+    return s;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** The answer reaches C(10⁵, 3) ≈ 1.7·10¹⁴, so the counts and the product are `long`. Positions start at 0, so shift them by 1 inside the Fenwick tree: index 0 would loop forever.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Booking Concert Tickets in Groups</summary>
+
+**Idea.** One segment tree over the rows stores both the **max** free seats in a row (for `gather`, a Worked Q3 walk to the first row with k free seats) and the **sum** of free seats (for `scatter`, a range sum over rows 0..maxRow). `scatter` then fills rows from the front. Rows before `firstOpen` are full forever, so that pointer only moves forward.
+
+```java
+class BookMyShow {
+    private final int n, m;
+    private final int[] max;                 // max[node] = most free seats in one row of the node's range
+    private final long[] sum;                // sum[node] = free seats in all rows of the node's range
+    private int firstOpen = 0;               // every row before it is full; it only moves forward
+
+    public BookMyShow(int n, int m) {
+        this.n = n;
+        this.m = m;
+        max = new int[4 * n];
+        sum = new long[4 * n];
+        build(1, 0, n - 1);
+    }
+
+    public int[] gather(int k, int maxRow) {
+        int row = firstFit(1, 0, n - 1, k);              // the first row with k free seats together
+        if (row < 0 || row > maxRow) return new int[0];
+        int free = rowFree(row);
+        set(1, 0, n - 1, row, free - k);
+        return new int[]{row, m - free};                 // the seats already taken come first
+    }
+
+    public boolean scatter(int k, int maxRow) {
+        if (total(1, 0, n - 1, 0, maxRow) < k) return false;
+        while (k > 0) {                                  // fill from the front, row by row
+            int free = rowFree(firstOpen);
+            int take = Math.min(free, k);
+            set(1, 0, n - 1, firstOpen, free - take);
+            k -= take;
+            if (free == take) firstOpen++;               // this row is now full
+        }
+        return true;
+    }
+
+    private void build(int node, int l, int r) {
+        if (l == r) { max[node] = m; sum[node] = m; return; }
+        int mid = (l + r) / 2;
+        build(2 * node, l, mid);
+        build(2 * node + 1, mid + 1, r);
+        pull(node);
+    }
+
+    private void pull(int node) {
+        max[node] = Math.max(max[2 * node], max[2 * node + 1]);
+        sum[node] = sum[2 * node] + sum[2 * node + 1];
+    }
+
+    private int firstFit(int node, int l, int r, int k) {    // the walk of Worked Q3
+        if (max[node] < k) return -1;
+        if (l == r) return l;
+        int mid = (l + r) / 2;
+        return max[2 * node] >= k ? firstFit(2 * node, l, mid, k) : firstFit(2 * node + 1, mid + 1, r, k);
+    }
+
+    private long total(int node, int l, int r, int ql, int qr) {
+        if (qr < l || r < ql) return 0;
+        if (ql <= l && r <= qr) return sum[node];
+        int mid = (l + r) / 2;
+        return total(2 * node, l, mid, ql, qr) + total(2 * node + 1, mid + 1, r, ql, qr);
+    }
+
+    private int rowFree(int row) {
+        return (int) total(1, 0, n - 1, row, row);
+    }
+
+    private void set(int node, int l, int r, int pos, int v) {   // row pos now has v free seats
+        if (l == r) { max[node] = v; sum[node] = v; return; }
+        int mid = (l + r) / 2;
+        if (pos <= mid) set(2 * node, l, mid, pos, v);
+        else set(2 * node + 1, mid + 1, r, pos, v);
+        pull(node);
+    }
+}
+```
+
+**Complexity:** O(log n) per `gather`. `scatter` is O(log n) per row it touches, and each row is filled at most once, so O((n + q) log n) in total.
+
+**Trap:** Free seats in all rows reach 5·10⁴ · 10⁹, so `sum` is `long`. The walk finds the first fitting row in the whole hall; if it's past maxRow, answer `[]`. The seat number returned is the count already taken in that row, `m − free`.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Handling Sum Queries After Update</summary>
+
+**Idea.** A type-2 query adds `p` to the sum of nums2 once for every 1 in nums1, so only two numbers matter: the sum of nums2 and the count of 1s in nums1. Keep the count in a lazy segment tree with a **flip** note: flipping a node turns its count into `length − count`, and two flips cancel. The root holds the total count.
+
+```java
+private int[] ones;                    // ones[node] = how many 1s in the node's range of nums1
+private boolean[] flip;                // flip[node] = a pending "flip every bit below me"
+
+public long[] handleQuery(int[] nums1, int[] nums2, int[][] queries) {
+    int n = nums1.length;
+    ones = new int[4 * n];
+    flip = new boolean[4 * n];
+    build(1, 0, n - 1, nums1);
+    long total = 0;                    // the sum of nums2
+    for (int x : nums2) total += x;
+    List<Long> answers = new ArrayList<>();
+    for (int[] q : queries) {
+        if (q[0] == 1) flipRange(1, 0, n - 1, q[1], q[2]);
+        else if (q[0] == 2) total += (long) q[1] * ones[1];   // every 1 in nums1 adds p
+        else answers.add(total);
+    }
+    long[] result = new long[answers.size()];
+    for (int i = 0; i < result.length; i++) result[i] = answers.get(i);
+    return result;
+}
+
+private void build(int node, int l, int r, int[] a) {
+    if (l == r) { ones[node] = a[l]; return; }
+    int mid = (l + r) / 2;
+    build(2 * node, l, mid, a);
+    build(2 * node + 1, mid + 1, r, a);
+    ones[node] = ones[2 * node] + ones[2 * node + 1];
+}
+
+private void apply(int node, int l, int r) {       // flip the whole range of this node
+    ones[node] = (r - l + 1) - ones[node];         // 1s become 0s and 0s become 1s
+    flip[node] = !flip[node];                      // two flips cancel
+}
+
+private void push(int node, int l, int r) {
+    if (!flip[node]) return;
+    int mid = (l + r) / 2;
+    apply(2 * node, l, mid);
+    apply(2 * node + 1, mid + 1, r);
+    flip[node] = false;
+}
+
+private void flipRange(int node, int l, int r, int ql, int qr) {
+    if (qr < l || r < ql) return;
+    if (ql <= l && r <= qr) { apply(node, l, r); return; }
+    push(node, l, r);
+    int mid = (l + r) / 2;
+    flipRange(2 * node, l, mid, ql, qr);
+    flipRange(2 * node + 1, mid + 1, r, ql, qr);
+    ones[node] = ones[2 * node] + ones[2 * node + 1];
+}
+```
+
+**Complexity:** O(log n) per flip, O(1) per type-2 and type-3 query, O(n) to build.
+
+**Trap:** The running total reaches 10⁵ queries · 10⁶ · 10⁵ ones, about 10¹⁶, so it's `long`, and so is `(long) q[1] * ones[1]`. Push the flip note before going below a node, and use the child's own length when applying it.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Rectangle Area II</summary>
+
+**Idea.** Sweep a vertical line over x. Each rectangle adds +1 on its y-range at its left edge and −1 at its right edge. A segment tree over the compressed y-segments stores how much of each node's range is **covered**: the full length if some rectangle covers the whole node, otherwise whatever its children cover. Between two events the covered length is constant, so the area of that strip is `covered[root] × Δx`.
+
+```java
+private int[] ys;                      // the distinct y edges; segment s is [ys[s], ys[s + 1])
+private int[] cover;                   // cover[node] = how many rectangles cover the node's WHOLE range
+private long[] covered;                // covered[node] = the covered length inside the node's range
+
+public int rectangleArea(int[][] rectangles) {
+    TreeSet<Integer> edges = new TreeSet<>();
+    for (int[] r : rectangles) { edges.add(r[1]); edges.add(r[3]); }
+    ys = new int[edges.size()];
+    int idx = 0;
+    for (int y : edges) ys[idx++] = y;
+    int segs = ys.length - 1;
+    cover = new int[4 * ys.length];                      // 4 * (segs + 1): never size 0
+    covered = new long[4 * ys.length];
+
+    int[][] events = new int[2 * rectangles.length][];   // {x, +1 or -1, y1, y2}
+    for (int i = 0; i < rectangles.length; i++) {
+        int[] r = rectangles[i];
+        events[2 * i] = new int[]{r[0], 1, r[1], r[3]};      // left edge: the y-range starts being covered
+        events[2 * i + 1] = new int[]{r[2], -1, r[1], r[3]}; // right edge: it stops
+    }
+    Arrays.sort(events, (a, b) -> Integer.compare(a[0], b[0]));
+
+    long area = 0;
+    int prevX = events[0][0];
+    for (int[] e : events) {
+        area += covered[1] * (e[0] - prevX);             // the strip since the previous event
+        prevX = e[0];
+        int lo = Arrays.binarySearch(ys, e[2]), hi = Arrays.binarySearch(ys, e[3]) - 1;
+        if (lo <= hi) update(1, 0, segs - 1, lo, hi, e[1]);
+    }
+    return (int) (area % 1_000_000_007);
+}
+
+private void update(int node, int l, int r, int ql, int qr, int delta) {
+    if (qr < l || r < ql) return;
+    if (ql <= l && r <= qr) {
+        cover[node] += delta;                            // no push: the count stays on this node
+    } else {
+        int mid = (l + r) / 2;
+        update(2 * node, l, mid, ql, qr, delta);
+        update(2 * node + 1, mid + 1, r, ql, qr, delta);
+    }
+    if (cover[node] > 0) covered[node] = ys[r + 1] - ys[l];          // fully covered
+    else if (l == r) covered[node] = 0;
+    else covered[node] = covered[2 * node] + covered[2 * node + 1];  // whatever the children cover
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** A covered length times Δx reaches 10⁹ · 10⁹ = 10¹⁸, so use `long` and take the mod only at the end (the whole area is at most 10¹⁸, which still fits). No push is needed here: a node's count only ever returns to 0 by the same rectangle's −1. Flat rectangles (zero height) give `lo > hi`, so skip them, and size the arrays so they're never empty.
+
+</details>
+
 ---
 
 ## 13. Self-test

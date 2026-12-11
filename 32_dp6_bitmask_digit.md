@@ -315,6 +315,429 @@ private int count(int pos, int mask, boolean tight, boolean started) {
 Cookies → submask DP or backtracking · Hamiltonian Flights → B2 counting · Work Sessions → B3-style (sessions, remaining time) · Elevator Rides → B3 (rides, last load) · Sufficient Team → a DP over skill masks + reconstruction · No Consecutive Ones → D2-style on binary digits · Counting Numbers → D3 (previous digit, started) · Count of Integers → D3 (digit sum), f(R) − f(L − 1) · Exam → row-mask DP · Parallel Courses II → B1 over the courses taken · Hats → iterate hats, mask over people
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Fair Distribution of Cookies</summary>
+
+**Idea.** Hand out the children one at a time. `best[mask]` = the smallest possible unfairness when the bags in mask are shared among the children handed out so far. A new child takes some submask `sub` of mask; the unfairness is then the larger of `sum[sub]` and the old best for the rest. Walking all submasks of all masks costs O(3ⁿ) per child.
+
+```java
+public int distributeCookies(int[] cookies, int k) {
+    int n = cookies.length, full = (1 << n) - 1;
+    int[] sum = new int[1 << n];                         // sum[mask] = cookies in the bags of mask
+    for (int mask = 1; mask <= full; mask++) {
+        int low = Integer.numberOfTrailingZeros(mask);   // the lowest bag in mask
+        sum[mask] = sum[mask & (mask - 1)] + cookies[low];
+    }
+    int[] best = sum.clone();                            // 1 child: that child gets all of mask
+    for (int child = 2; child <= k; child++) {
+        int[] next = new int[1 << n];
+        for (int mask = 0; mask <= full; mask++) {
+            next[mask] = best[mask];                     // the new child gets nothing
+            for (int sub = mask; sub > 0; sub = (sub - 1) & mask) {   // the new child gets sub
+                next[mask] = Math.min(next[mask], Math.max(best[mask ^ sub], sum[sub]));
+            }
+        }
+        best = next;
+    }
+    return best[full];
+}
+```
+
+**Complexity:** O(k · 3ⁿ) time (8 · 6561 for n = 8), O(2ⁿ) space.
+
+**Trap:** The submask loop `sub = (sub - 1) & mask` never reaches 0, so the "new child gets nothing" case must be set before the loop (`next[mask] = best[mask]`). `sum[mask]` is built from the mask without its lowest bit, which was computed earlier. Backtracking with pruning also passes for n ≤ 8.
+
+</details>
+
+<details><summary>Solution 2 · CSES Hamiltonian Flights</summary>
+
+**Idea.** Worked B2's state, counting instead of maximising: `ways[mask][v]` = the number of routes that start at city 1, visit exactly the cities in mask, and stand at v. Extend each route by one flight to an unvisited city. The answer is `ways[all cities][n]`.
+
+```java
+import java.util.*;
+
+public class HamiltonianFlights {
+    public static void main(String[] args) {
+        final int MOD = 1_000_000_007;
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt(), m = in.nextInt();
+        int[][] flights = new int[n][n];                 // flights[a][b] = number of flights a -> b
+        for (int i = 0; i < m; i++) flights[in.nextInt() - 1][in.nextInt() - 1]++;
+        int full = (1 << n) - 1, last = n - 1;
+        int[] ways = new int[(1 << n) * n];              // ways[mask * n + v]: routes from city 0 through mask, ending at v
+        ways[1 * n + 0] = 1;                             // only city 0 visited, standing there
+        for (int mask = 1; mask <= full; mask++) {
+            if ((mask & 1) == 0) continue;                           // every route starts at city 0
+            if ((mask >> last & 1) == 1 && mask != full) continue;   // city n-1 must be the very last
+            for (int v = 0; v < n; v++) {
+                int w = ways[mask * n + v];
+                if (w == 0) continue;                                // no route ends here
+                for (int next = 0; next < n; next++) {
+                    if (flights[v][next] == 0 || (mask >> next & 1) == 1) continue;
+                    int idx = (mask | (1 << next)) * n + next;
+                    ways[idx] = (int) ((ways[idx] + (long) w * flights[v][next]) % MOD);
+                }
+            }
+        }
+        System.out.println(ways[full * n + last]);
+    }
+}
+```
+
+**Complexity:** O(2ⁿ · n²) time in the worst case, about 2·10⁸ simple steps for n = 20, but the two `continue` checks skip half of the masks and every zero entry. Space: 2²⁰ · 20 ints = 80 MB, inside CSES's 512 MB.
+
+**Trap:** Skip any mask that contains city n but isn't full: a route that reaches city n early can never finish, and skipping those masks is what keeps Java fast enough. Flights can repeat between the same two cities, so store a **count** per pair and multiply by it, with `(long) w * count` before the `% MOD`. One flat `int[]` is far lighter than a million small `int[]` rows.
+
+</details>
+
+<details><summary>Solution 3 · Minimum Number of Work Sessions to Finish the Tasks</summary>
+
+**Idea.** Fill the sessions one after another, like Elevator Rides. For a set of finished tasks, the best state is the pair (sessions used, time used in the last session), smallest sessions first, then smallest time. To build `best[mask]`, try every task i in mask as the last one added: it fits into the current session, or it opens a new one.
+
+```java
+public int minSessions(int[] tasks, int sessionTime) {
+    int n = tasks.length;
+    int[] sessions = new int[1 << n], used = new int[1 << n];   // best[mask] = (sessions, time used in the last one)
+    sessions[0] = 1;                                            // one open, empty session
+    for (int mask = 1; mask < (1 << n); mask++) {
+        sessions[mask] = Integer.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            if ((mask >> i & 1) == 0) continue;                 // task i is the last one added
+            int prev = mask ^ (1 << i);
+            int s = sessions[prev], u = used[prev] + tasks[i];
+            if (u > sessionTime) { s++; u = tasks[i]; }         // doesn't fit: open a new session
+            if (s < sessions[mask] || (s == sessions[mask] && u < used[mask])) {
+                sessions[mask] = s;                             // fewer sessions, then less time used
+                used[mask] = u;
+            }
+        }
+    }
+    return sessions[(1 << n) - 1];
+}
+```
+
+**Complexity:** O(n · 2ⁿ) time, O(2ⁿ) space.
+
+**Trap:** Compare the pairs **lexicographically**: fewer sessions always wins, and only on a tie does less time used win. Comparing only the session count loses the information about how much room is left. Start from `(1, 0)`, one empty session, not `(0, 0)`.
+
+</details>
+
+<details><summary>Solution 4 · CSES Elevator Rides</summary>
+
+**Idea.** Worked B3's idea with a pair as the value: `best[mask]` = (rides, weight in the current ride), the smallest pair over every order of boarding the people in mask. The last person to board either joins the current ride, if the weight allows, or starts a new one. Fewer rides is always better, and with equal rides a lighter current ride leaves more room.
+
+```java
+import java.util.*;
+
+public class ElevatorRides {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        long x = in.nextLong();
+        long[] w = new long[n];
+        for (int i = 0; i < n; i++) w[i] = in.nextLong();
+        int[] rides = new int[1 << n];                  // best[mask] = (rides, weight in the current ride)
+        long[] load = new long[1 << n];
+        rides[0] = 1;                                   // one empty ride
+        for (int mask = 1; mask < (1 << n); mask++) {
+            rides[mask] = Integer.MAX_VALUE;
+            for (int i = 0; i < n; i++) {
+                if ((mask >> i & 1) == 0) continue;     // person i boards last
+                int prev = mask ^ (1 << i);
+                int r = rides[prev];
+                long l = load[prev] + w[i];
+                if (l > x) { r++; l = w[i]; }           // too heavy: start a new ride
+                if (r < rides[mask] || (r == rides[mask] && l < load[mask])) {
+                    rides[mask] = r;
+                    load[mask] = l;
+                }
+            }
+        }
+        System.out.println(rides[(1 << n) - 1]);
+    }
+}
+```
+
+**Complexity:** O(n · 2ⁿ) time, about 2·10⁷ steps for n = 20. O(2ⁿ) space.
+
+**Trap:** The load plus one more person can reach 2·10⁹, which overflows `int`, so `load` and the weights are `long`. Start from one empty ride, `rides[0] = 1`. With only 20 weights to read, `Scanner` is fine.
+
+</details>
+
+<details><summary>Solution 5 · Smallest Sufficient Team</summary>
+
+**Idea.** There are up to 60 people but only 16 skills, so the state is the set of **skills covered**, not the set of people. `size[mask]` = the smallest team covering mask. From each reachable mask, try adding each person. Store which mask and which person each state came from, and walk back from the full mask to rebuild the team.
+
+```java
+public int[] smallestSufficientTeam(String[] req_skills, List<List<String>> people) {
+    int s = req_skills.length, full = (1 << s) - 1;
+    Map<String, Integer> bit = new HashMap<>();
+    for (int i = 0; i < s; i++) bit.put(req_skills[i], i);
+    int[] has = new int[people.size()];                    // has[p] = person p's skills as a mask
+    for (int p = 0; p < people.size(); p++)
+        for (String skill : people.get(p)) has[p] |= 1 << bit.get(skill);
+
+    int[] size = new int[1 << s], fromMask = new int[1 << s], person = new int[1 << s];
+    Arrays.fill(size, Integer.MAX_VALUE);
+    size[0] = 0;
+    for (int mask = 0; mask <= full; mask++) {             // adding a person only adds bits: increasing order works
+        if (size[mask] == Integer.MAX_VALUE) continue;     // unreachable
+        for (int p = 0; p < has.length; p++) {
+            int next = mask | has[p];
+            if (size[mask] + 1 < size[next]) {
+                size[next] = size[mask] + 1;
+                fromMask[next] = mask;                     // remember how we got here
+                person[next] = p;
+            }
+        }
+    }
+    int[] team = new int[size[full]];
+    for (int mask = full, k = 0; mask != 0; mask = fromMask[mask]) team[k++] = person[mask];   // walk back
+    return team;
+}
+```
+
+**Complexity:** O(2ˢ · p) time (65 536 · 60 ≈ 4·10⁶), O(2ˢ) space.
+
+**Trap:** Without `fromMask` and `person`, you know the size of the best team but not who is in it. Increasing mask order is safe because `mask | has[p]` is never smaller than mask. Any optimal team is accepted, so your indices may differ from the example's.
+
+</details>
+
+<details><summary>Solution 6 · Non-negative Integers without Consecutive Ones</summary>
+
+**Idea.** Worked D2 on binary digits. `free[k]` counts the k-bit strings with no `11`; it follows the Fibonacci numbers (start with 0 then any `k − 1` bits, or with `10` then any `k − 2` bits). Walk n's bits from the top while staying tight: at every 1-bit, putting a 0 there instead makes all lower bits free, which adds `free[bit]`. If n itself has `11`, stop there; otherwise n counts too.
+
+```java
+public int findIntegers(int n) {
+    int[] free = new int[32];          // free[k] = k-bit strings (leading zeros allowed) with no "11"
+    free[0] = 1;
+    free[1] = 2;
+    for (int k = 2; k < 32; k++) free[k] = free[k - 1] + free[k - 2];   // start with 0, or with "10"
+    int count = 0;
+    boolean prevOne = false;
+    for (int bit = 30; bit >= 0; bit--) {               // walk n's bits from the top while tight
+        if ((n >> bit & 1) == 0) { prevOne = false; continue; }
+        count += free[bit];                             // put 0 here: the lower `bit` bits are free
+        if (prevOne) return count;                      // n has "11": can't stay tight any longer
+        prevOne = true;
+    }
+    return count + 1;                                   // tight to the end: n itself is valid
+}
+```
+
+**Complexity:** O(31) time and space.
+
+**Trap:** When n contains `11`, return right after adding `free[bit]` for the second 1: staying tight would build a number with `11`. The count includes 0, so n = 1 gives 2 (0 and 1). Forgetting the final `+ 1` for n itself is the other common slip.
+
+</details>
+
+<details><summary>Solution 7 · CSES Counting Numbers</summary>
+
+**Idea.** Worked D3 with a different property state: the **previous digit** instead of the set of digits used. `upTo(n)` counts the valid numbers in `[0, n]`, and the answer is `upTo(b) − upTo(a − 1)`. The `started` flag keeps leading zeros from acting as a previous digit, so 101 is valid but 100 is not.
+
+```java
+import java.util.*;
+
+public class CountingNumbers {
+    static char[] digits;
+    static long[][] memo;                        // memo[pos][prev], used only when free and started
+
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        long a = in.nextLong(), b = in.nextLong();
+        long answer = upTo(b) - (a == 0 ? 0 : upTo(a - 1));      // a = 0: nothing to subtract
+        System.out.println(answer);
+    }
+
+    // How many x in [0, n] have no two equal adjacent digits.
+    static long upTo(long n) {
+        digits = String.valueOf(n).toCharArray();
+        memo = new long[digits.length][10];
+        for (long[] row : memo) Arrays.fill(row, -1);
+        return count(0, 0, true, false);
+    }
+
+    static long count(int pos, int prev, boolean tight, boolean started) {
+        if (pos == digits.length) return 1;      // a complete number (all zeros = the number 0, also valid)
+        if (!tight && started && memo[pos][prev] != -1) return memo[pos][prev];
+        int limit = tight ? digits[pos] - '0' : 9;
+        long ways = 0;
+        for (int d = 0; d <= limit; d++) {
+            boolean nextTight = tight && d == limit;
+            if (!started && d == 0) ways += count(pos + 1, 0, nextTight, false);   // leading zero: no previous digit
+            else if (!started || d != prev) ways += count(pos + 1, d, nextTight, true);
+        }
+        if (!tight && started) memo[pos][prev] = ways;
+        return ways;
+    }
+}
+```
+
+**Complexity:** O(19 · 10 · 10) states and steps per call, effectively instant.
+
+**Trap:** When a = 0 there is no `upTo(-1)`: subtract nothing. The number 0 itself is valid (one digit), so the base case returns 1 even when nothing was started. Counts reach about 10¹⁸, so everything is `long`. Rebuild `memo` in each `upTo` call, because its positions refer to a different number.
+
+</details>
+
+<details><summary>Solution 8 · Count of Integers</summary>
+
+**Idea.** Worked D3 with the **digit sum** as the state, capped at `max_sum` (a bigger sum can only grow). The numbers are strings of up to 22 digits, so subtracting 1 from num1 is awkward. Instead take `upTo(num2) − upTo(num1)`, which counts `(num1, num2]`, and add num1 back if its own digit sum is in range.
+
+```java
+private static final int MOD = 1_000_000_007;
+private char[] digits;
+private int minSum, maxSum;
+private long[][] memo;                         // memo[pos][sum], used only when not tight
+
+public int count(String num1, String num2, int min_sum, int max_sum) {
+    minSum = min_sum;
+    maxSum = max_sum;
+    long answer = upTo(num2) - upTo(num1);     // the numbers in (num1, num2]
+    int s = 0;
+    for (char c : num1.toCharArray()) s += c - '0';
+    if (min_sum <= s && s <= max_sum) answer++; // add num1 itself back
+    return (int) ((answer % MOD + MOD) % MOD);
+}
+
+// How many x in [0, n] have a digit sum in [minSum, maxSum], mod MOD.
+private long upTo(String n) {
+    digits = n.toCharArray();
+    memo = new long[digits.length][maxSum + 1];
+    for (long[] row : memo) Arrays.fill(row, -1);
+    return countFrom(0, 0, true);
+}
+
+private long countFrom(int pos, int sum, boolean tight) {
+    if (sum > maxSum) return 0;                // the sum only grows: give up early
+    if (pos == digits.length) return sum >= minSum ? 1 : 0;
+    if (!tight && memo[pos][sum] != -1) return memo[pos][sum];
+    int limit = tight ? digits[pos] - '0' : 9;
+    long ways = 0;
+    for (int d = 0; d <= limit; d++) ways += countFrom(pos + 1, sum + d, tight && d == limit);
+    ways %= MOD;
+    if (!tight) memo[pos][sum] = ways;
+    return ways;
+}
+```
+
+**Complexity:** O(22 · 400 · 10) time per call, O(22 · 400) space.
+
+**Trap:** Both `upTo` values are reduced mod 10⁹ + 7, so their difference can be negative: finish with `(answer % MOD + MOD) % MOD`. Leading zeros add nothing to a digit sum and `min_sum ≥ 1` keeps 0 out, so no `started` flag is needed here. The method is called `count` by LeetCode, so the helper needs another name.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Maximum Students Taking Exam</summary>
+
+**Idea.** Go row by row. A row's seating is a mask of at most 8 bits. It's valid if it uses no broken seat and has no two students side by side (`mask & (mask >> 1)`). A student can see the two diagonal seats in the row in front, so the row's mask conflicts with the previous row's mask when `mask & (prev >> 1)` or `mask & (prev << 1)` is non-zero. `best[mask]` carries the most students so far with the last row seated as mask.
+
+```java
+public int maxStudents(char[][] seats) {
+    int rows = seats.length, cols = seats[0].length, all = 1 << cols;
+    int[] best = new int[all];                    // best[mask] = most students so far, last row seated as mask
+    Arrays.fill(best, -1);                        // -1 = impossible
+    best[0] = 0;                                  // before row 0: an "empty row above"
+    for (int r = 0; r < rows; r++) {
+        int broken = 0;
+        for (int c = 0; c < cols; c++) if (seats[r][c] == '#') broken |= 1 << c;
+        int[] next = new int[all];
+        Arrays.fill(next, -1);
+        for (int mask = 0; mask < all; mask++) {
+            if ((mask & broken) != 0 || (mask & (mask >> 1)) != 0) continue;   // broken seat, or side by side
+            for (int prev = 0; prev < all; prev++) {
+                if (best[prev] < 0) continue;
+                if ((mask & (prev >> 1)) != 0 || (mask & (prev << 1)) != 0) continue;   // diagonal conflict
+                next[mask] = Math.max(next[mask], best[prev] + Integer.bitCount(mask));
+            }
+        }
+        best = next;
+    }
+    int answer = 0;
+    for (int b : best) answer = Math.max(answer, b);
+    return answer;
+}
+```
+
+**Complexity:** O(m · 4ⁿ) time (8 · 65 536 for an 8 × 8 room), O(2ⁿ) space.
+
+**Trap:** Mark impossible states with −1 and skip them, otherwise an invalid previous row can pass a 0 forward. Students in the row behind don't matter here: the check "this row vs the row in front" already covers every pair once.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Parallel Courses II</summary>
+
+**Idea.** Worked B1's "set of things done so far": `semesters[mask]` = the fewest semesters to finish exactly the courses in mask. The courses you may take next are the ones not yet taken whose prerequisites are all in mask. If at most k are ready, take them all. Otherwise try every submask of exactly k of them.
+
+```java
+public int minNumberOfSemesters(int n, int[][] relations, int k) {
+    int[] needs = new int[n];                         // needs[c] = prerequisites of course c, as a mask
+    for (int[] r : relations) needs[r[1] - 1] |= 1 << (r[0] - 1);
+    int full = (1 << n) - 1;
+    int[] semesters = new int[1 << n];
+    Arrays.fill(semesters, Integer.MAX_VALUE);
+    semesters[0] = 0;
+    for (int mask = 0; mask < full; mask++) {
+        if (semesters[mask] == Integer.MAX_VALUE) continue;
+        int ready = 0;                                // courses not taken whose prerequisites are all in mask
+        for (int c = 0; c < n; c++)
+            if ((mask >> c & 1) == 0 && (needs[c] & mask) == needs[c]) ready |= 1 << c;
+        if (Integer.bitCount(ready) <= k) {           // take them all
+            semesters[mask | ready] = Math.min(semesters[mask | ready], semesters[mask] + 1);
+            continue;
+        }
+        for (int sub = ready; sub > 0; sub = (sub - 1) & ready) {   // otherwise: every choice of exactly k
+            if (Integer.bitCount(sub) != k) continue;
+            semesters[mask | sub] = Math.min(semesters[mask | sub], semesters[mask] + 1);
+        }
+    }
+    return semesters[full];
+}
+```
+
+**Complexity:** O(3ⁿ) for the submask loops plus O(n · 2ⁿ) for the ready sets; fast for n ≤ 15.
+
+**Trap:** Don't pick k courses greedily (for example, the ones with the most dependants): simple rules like that fail on small hand-made inputs, which is why every submask is tried. Taking **fewer** than you're allowed never helps, so only submasks of size exactly k need trying when more than k are ready.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Number of Ways to Wear Different Hats to Each Other</summary>
+
+**Idea.** A mask over 40 hats is far too big, but a mask over at most 10 people is only 1024 states. So loop over the **hats** one by one, and let `ways[mask]` count the ways the people in mask got their hats from the hats seen so far. Each hat goes to nobody, or to one person who likes it and has no hat yet.
+
+```java
+public int numberWays(List<List<Integer>> hats) {
+    final int MOD = 1_000_000_007;
+    int n = hats.size(), full = (1 << n) - 1;
+    List<List<Integer>> likedBy = new ArrayList<>();     // likedBy[h] = the people who like hat h
+    for (int h = 0; h <= 40; h++) likedBy.add(new ArrayList<>());
+    for (int p = 0; p < n; p++) for (int h : hats.get(p)) likedBy.get(h).add(p);
+
+    long[] ways = new long[1 << n];                      // ways[mask] = the people in mask have hats, from the hats so far
+    ways[0] = 1;
+    for (int h = 1; h <= 40; h++) {
+        long[] next = ways.clone();                      // hat h goes to nobody
+        for (int mask = 0; mask <= full; mask++) {
+            if (ways[mask] == 0) continue;
+            for (int p : likedBy.get(h)) {
+                if ((mask >> p & 1) == 1) continue;      // p already wears a hat
+                int nm = mask | (1 << p);
+                next[nm] = (next[nm] + ways[mask]) % MOD;
+            }
+        }
+        ways = next;
+    }
+    return (int) ways[full];
+}
+```
+
+**Complexity:** O(40 · 2ⁿ · n) time, O(2ⁿ) space.
+
+**Trap:** Write into a **copy** (`next`), not into `ways` itself. Otherwise the same hat can be handed to two people in one round. Hats are numbered 1 to 40, so `likedBy` needs 41 slots.
+
+</details>
+
 ---
 
 ## 10. Self-test
