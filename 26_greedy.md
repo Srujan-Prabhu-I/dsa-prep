@@ -262,6 +262,294 @@ For each exhibit, cover the right-hand columns, try to break the rule yourself, 
 Increasing Triplet → two best-so-far thresholds (stays ahead) · Flipping Matrix → greedy by bit weight · Bag of Tokens → sort + two pointers, exchange · Max Swap → last occurrence of each digit · Monotone Digits → fix the first drop, then fill 9s · Broken Calculator → work backwards · Parenthesis String → a range of open counts · Monsters → sort by arrival time · Patching → stays ahead on the reachable prefix · Hire K Workers → sort by ratio + heap · Marbles → contribution of each cut, sorted pair sums
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Increasing Triplet Subsequence</summary>
+
+**Idea.** Keep two thresholds: `first`, the smallest value seen so far, and `second`, the smallest value that has something smaller before it. Any value above `second` completes a triplet. Lowering either threshold never hurts (stays ahead): a smaller `first` or `second` makes every later value easier to beat. When `first` drops after `second` was set, `second` still has its own smaller value before it, so it stays valid.
+
+```java
+public boolean increasingTriplet(int[] nums) {
+    int first = Integer.MAX_VALUE;     // the smallest value seen so far
+    int second = Integer.MAX_VALUE;    // the smallest value that has a smaller value before it
+    for (int x : nums) {
+        if (x <= first) first = x;               // a new smallest value
+        else if (x <= second) second = x;        // bigger than something earlier: a cheaper middle
+        else return true;                        // bigger than a middle: that's a triplet
+    }
+    return false;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** Use `<=`, not `<`. With `<`, the input `[1, 1, 1]` puts the second 1 into `second` and the third 1 "beats" it, returning `true` for a triplet that isn't strictly increasing. Test `[2, 1, 5, 0, 4, 6]`, where `first` drops to 0 after `second` = 5 was set.
+
+</details>
+
+<details><summary>Solution 2 · Score After Flipping Matrix</summary>
+
+**Idea.** Greedy by bit weight. A row's first cell is worth more than all its other cells together (`2^(c−1) > 2^(c−2) + … + 1`), so first flip every row that starts with 0. After that, each column is independent: flip it if that gives more 1s than 0s, so it contributes `max(ones, rows − ones)` times its bit value.
+
+```java
+public int matrixScore(int[][] grid) {
+    int rows = grid.length, cols = grid[0].length;
+    for (int[] row : grid) {
+        if (row[0] == 0) {                               // the top bit outweighs all the others together
+            for (int c = 0; c < cols; c++) row[c] ^= 1;  // flip the whole row
+        }
+    }
+    int score = 0;
+    for (int c = 0; c < cols; c++) {
+        int ones = 0;
+        for (int r = 0; r < rows; r++) ones += grid[r][c];
+        int best = Math.max(ones, rows - ones);          // flip the column if that gives more 1s
+        score += best * (1 << (cols - 1 - c));           // column c is worth 2^(cols-1-c)
+    }
+    return score;
+}
+```
+
+**Complexity:** O(rows · cols) time, O(1) extra space.
+
+**Trap:** Rows first, columns second. Deciding column flips before fixing the first column can leave a 0 in the top bit, which costs more than any other column can win back. Test `[[0]]` → 1: the single row is flipped. With at most 20 columns, the score fits in `int`.
+
+</details>
+
+<details><summary>Solution 3 · Bag of Tokens</summary>
+
+**Idea.** Sort, then use two pointers. A point always costs one token face up, so buy points with the **cheapest** token (left pointer). When you run out of power, sell a point for the **largest** token (right pointer), which buys the most power for the same price. Exchange argument: swapping either choice for a different token never leaves you with more power. The score can dip after a sale, so keep the best score seen.
+
+```java
+public int bagOfTokensScore(int[] tokens, int power) {
+    Arrays.sort(tokens);
+    int lo = 0, hi = tokens.length - 1;
+    int score = 0, best = 0;
+    while (lo <= hi) {
+        if (power >= tokens[lo]) {           // face up: buy a point with the cheapest token
+            power -= tokens[lo++];
+            score++;
+            best = Math.max(best, score);
+        } else if (score > 0) {              // face down: sell a point for the most power
+            power += tokens[hi--];
+            score--;
+        } else {
+            break;                           // no power and no points: stuck
+        }
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n log n) time for the sort; the scan is O(n).
+
+**Trap:** Return the best score seen, not the final one: a sale at the end (e.g. selling the last token when nothing is left to buy) lowers the score. Test `[100]` with power 50 → 0 (no point to sell) and an empty array → 0.
+
+</details>
+
+<details><summary>Solution 4 · Maximum Swap</summary>
+
+**Idea.** The leftmost digit you can improve matters most, so scan from the left. At position `i`, look for the largest digit bigger than `digits[i]` that appears **later**, and swap with its **last** occurrence. Taking the last copy moves the smaller digit as far right as possible, where it costs the least. Recording each digit's last position first makes the check O(10) per position.
+
+```java
+public int maximumSwap(int num) {
+    char[] digits = Integer.toString(num).toCharArray();
+    int[] last = new int[10];                          // last[d] = the last index where digit d appears
+    for (int i = 0; i < digits.length; i++) last[digits[i] - '0'] = i;
+    for (int i = 0; i < digits.length; i++) {
+        for (int d = 9; d > digits[i] - '0'; d--) {    // bigger digits, largest first
+            if (last[d] > i) {                         // it appears later: swap with its last copy
+                char tmp = digits[i];
+                digits[i] = digits[last[d]];
+                digits[last[d]] = tmp;
+                return Integer.parseInt(new String(digits));
+            }
+        }
+    }
+    return num;                                        // already the largest: no swap helps
+}
+```
+
+**Complexity:** O(number of digits · 10) time, which is O(1) for an `int`.
+
+**Trap:** Swap with the **last** copy of the bigger digit: `1993` → `9913`, while swapping with the first 9 gives `9193`. Test `9973` (already the largest, return it unchanged) and a single digit.
+
+</details>
+
+<details><summary>Solution 5 · Monotone Increasing Digits</summary>
+
+**Idea.** Keep the longest prefix you can. Walk to the first place where a digit drops. That digit must go down by 1, and then every digit after it can be 9, the largest possible. If the digits before it are equal to it, lowering it would break the order with them, so move left to the first of the equal digits and lower that one instead.
+
+```java
+public int monotoneIncreasingDigits(int n) {
+    char[] d = Integer.toString(n).toCharArray();
+    int i = 0;
+    while (i + 1 < d.length && d[i] <= d[i + 1]) i++;    // walk up to the first drop
+    if (i + 1 == d.length) return n;                     // no drop: n is already monotone
+    while (i > 0 && d[i - 1] == d[i]) i--;               // 332: lower the FIRST 3, not the second
+    d[i]--;
+    for (int j = i + 1; j < d.length; j++) d[j] = '9';   // everything after: as large as possible
+    return Integer.parseInt(new String(d));              // "09" parses as 9
+}
+```
+
+**Complexity:** O(number of digits) time.
+
+**Trap:** `332` must give `299`, not `329`: lowering the second 3 leaves `3 > 2` in front of it. That's the "move left past equal digits" step. Test `10` → `9` (the leading zero disappears in `parseInt`) and `1234` (no drop, returned unchanged).
+
+</details>
+
+<details><summary>Solution 6 · Broken Calculator</summary>
+
+**Idea.** Work backwards from `target` with the reverse moves: halve (undoes a double) or add 1 (undoes a subtract). An odd target can't be the result of a double, so it must add 1. An even target above `startValue` should halve: adding 1 twice and then halving reaches the same number as halving and then adding 1, but with one more move, so halving first never loses. Once `target ≤ startValue`, only `startValue − target` subtractions remain.
+
+```java
+public int brokenCalc(int startValue, int target) {
+    int ops = 0;
+    while (target > startValue) {           // backwards: reverse moves are "halve" and "add 1"
+        if (target % 2 == 0) target /= 2;   // undo a double
+        else target++;                      // odd: it can't have come from a double
+        ops++;
+    }
+    return ops + (startValue - target);     // the rest is plain subtraction from startValue
+}
+```
+
+**Complexity:** O(log target) time, O(1) space.
+
+**Trap:** Going forwards ("double while below target") fails: from 3 to 10, doubling to 6 then 12 needs 2 more subtractions (4 moves), while 3 → 6 → 5 → 10 takes 3. Test `startValue > target` (only subtractions, the loop never runs) and `startValue == target` → 0.
+
+</details>
+
+<details><summary>Solution 7 · Valid Parenthesis String</summary>
+
+**Idea.** Don't decide what each `*` is. Track the **range** `[lo, hi]` of possible open-bracket counts over all choices so far. `(` raises both ends, `)` lowers both, and `*` widens the range (it could be `)` or `(`). If even `hi` goes negative, too many `)` arrived. `lo` is clamped at 0 because a count can't be negative. At the end, the string is valid if 0 is still possible, i.e. `lo == 0`.
+
+```java
+public boolean checkValidString(String s) {
+    int lo = 0, hi = 0;                  // the smallest and largest possible number of open '('
+    for (char c : s.toCharArray()) {
+        if (c == '(') { lo++; hi++; }
+        else if (c == ')') { lo--; hi--; }
+        else { lo--; hi++; }             // '*' can be ')', empty, or '('
+        if (hi < 0) return false;        // too many ')' even if every '*' was '('
+        lo = Math.max(lo, 0);            // drop the choices that went below zero
+    }
+    return lo == 0;                      // some choice closes every '('
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** Clamp `lo` **after** the `hi < 0` check, every step. Without the clamp, `"(*)"` ends at `lo = −1` and is wrongly rejected. Test `"*)("` → false (the final `(` can't be closed) and the empty string → true.
+
+</details>
+
+<details><summary>Solution 8 · Eliminate Maximum Number of Monsters</summary>
+
+**Idea.** Only the arrival times matter. Shoot the monsters in order of arrival, one per minute: by exchange, if you shoot a later monster before an earlier one, swapping them never makes things worse. After sorting, the monster shot at minute `i` must arrive strictly after minute `i`. Monster `i` arrives at time `dist / speed`, and rounding it **up** to a whole minute keeps the comparison exact.
+
+```java
+public int eliminateMaximum(int[] dist, int[] speed) {
+    int n = dist.length;
+    int[] arrival = new int[n];                     // the first whole minute at which the monster is at the city
+    for (int i = 0; i < n; i++) arrival[i] = (dist[i] + speed[i] - 1) / speed[i];   // ceiling division
+    Arrays.sort(arrival);                           // shoot the earliest arrival first
+    for (int minute = 0; minute < n; minute++) {
+        if (arrival[minute] <= minute) return minute;   // it got there before (or as) the weapon was ready
+    }
+    return n;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** A monster that arrives exactly when the weapon is ready still wins (`<=`, not `<`). Use integer ceiling division, not `double`, so a time like 3 / 1 isn't compared with rounding error. Test dist `[1, 1, 2, 3]`, speed all 1 → 1, where two monsters both arrive at minute 1.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Patching Array</summary>
+
+**Idea.** Keep `reach`: every sum in `[1, reach)` can already be made. A number `x ≤ reach` extends this to `[1, reach + x)`, because adding `x` to each old sum fills the next block with no gap. If the next number is bigger than `reach`, the value `reach` itself can never be made, so you must patch. Patching with `reach` is the best patch (stays ahead): it is the largest number that leaves no gap, so it doubles the coverage.
+
+```java
+public int minPatches(int[] nums, int n) {
+    long reach = 1;                  // every sum in [1, reach) can be made so far
+    int patches = 0, i = 0;
+    while (reach <= n) {
+        if (i < nums.length && nums[i] <= reach) {
+            reach += nums[i++];      // use the next number: now [1, reach + nums[i]) is covered
+        } else {
+            reach += reach;          // patch with reach itself: the largest number that leaves no gap
+            patches++;
+        }
+    }
+    return patches;
+}
+```
+
+**Complexity:** O(len + log n) time: each step uses a number or doubles `reach`. O(1) space.
+
+**Trap:** `reach` must be `long`. With `n = 2³¹ − 1`, `reach` doubles past the `int` range and an `int` would overflow to a negative value and loop forever. Test `[1, 2, 2]` with `n = 5` → 0 and an empty array with `n = 7` → 3 (patches 1, 2, 4).
+
+</details>
+
+<details><summary>Solution Stretch 2 · Minimum Cost to Hire K Workers</summary>
+
+**Idea.** In a hired group, everyone is paid at the group's highest wage/quality ratio, so the cost is `maxRatio × (sum of qualities)`. Sort workers by ratio and try each worker as the one setting the ratio. Then the best group is that worker's ratio times the **k smallest qualities** among the workers so far. A max-heap of qualities keeps the k smallest: push the new quality, and if there are more than k, drop the largest.
+
+```java
+public double mincostToHireWorkers(int[] quality, int[] wage, int k) {
+    int n = quality.length;
+    Integer[] order = new Integer[n];
+    for (int i = 0; i < n; i++) order[i] = i;
+    Arrays.sort(order, (a, b) -> Double.compare((double) wage[a] / quality[a], (double) wage[b] / quality[b]));
+    PriorityQueue<Integer> chosen = new PriorityQueue<>(Collections.reverseOrder());   // qualities, largest on top
+    long qualitySum = 0;
+    double best = Double.MAX_VALUE;
+    for (int i : order) {
+        double ratio = (double) wage[i] / quality[i];   // the highest ratio so far: everyone is paid at this rate
+        chosen.offer(quality[i]);
+        qualitySum += quality[i];
+        if (chosen.size() > k) qualitySum -= chosen.poll();   // keep only the k smallest qualities
+        if (chosen.size() == k) best = Math.min(best, qualitySum * ratio);
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n log n) time for the sort and the heap, O(n) space.
+
+**Trap:** Sort by the **ratio** `wage / quality`, not by wage or by quality alone. Divide as `double`: `wage[a] / quality[a]` in `int` division rounds 7/2 down to 3. If the newest worker is the one popped, the cost uses a ratio higher than the group needs, but that only overestimates, so the minimum is still right. Test `k = 1` (the answer is the smallest wage) and `k = n`.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Put Marbles in Bags</summary>
+
+**Idea.** Look at what each cut contributes. A bag's cost is its first plus its last marble, and the first and last marbles of the whole row are in every split. So the score is `weights[0] + weights[n−1]` plus, for each cut between `i` and `i + 1`, the amount `weights[i] + weights[i + 1]`. Any k − 1 distinct cuts are allowed, so the maximum takes the k − 1 largest pair sums, the minimum takes the k − 1 smallest, and the fixed part cancels in the difference.
+
+```java
+public long putMarbles(int[] weights, int k) {
+    int n = weights.length;
+    long[] pairSums = new long[n - 1];          // a cut between i and i+1 adds weights[i] + weights[i+1]
+    for (int i = 0; i + 1 < n; i++) pairSums[i] = (long) weights[i] + weights[i + 1];
+    Arrays.sort(pairSums);
+    long diff = 0;
+    for (int j = 0; j < k - 1; j++) {
+        diff += pairSums[n - 2 - j] - pairSums[j];   // j-th largest cut minus j-th smallest cut
+    }
+    return diff;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** Weights go up to 10⁹, so one pair sum can reach 2·10⁹ and overflows `int`: store the sums as `long`. Test `k = 1` (no cuts, answer 0) and a single marble (`pairSums` is empty).
+
+</details>
+
 ---
 
 ## 10. Self-test
