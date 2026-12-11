@@ -369,6 +369,492 @@ private int duplicateStart(Hasher h, int n, int len) {      // the start of a re
 Rotate → K1 on s + s · Repeated Match → K1 with a bounded repeat count · String Matching → K1 / K4 · Borders → K2 chain · Periods → K4 (or K2) · Revert Word → K4 at multiples of k · Echo → K5 or LCP table · Common Subpath → K5 + binary search across paths · Prefix-Suffix Pairs → K4 + trie of (prefix, suffix) pairs
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Rotate String</summary>
+
+**Idea.** Every rotation of `s` is a window of `s + s`: rotating by k means starting to read `s + s` at index k. So `goal` is a rotation exactly when the lengths match and `goal` occurs in `s + s`. Search for it with K1's KMP.
+
+```java
+public boolean rotateString(String s, String goal) {
+    if (s.length() != goal.length()) return false;
+    return occursIn(s + s, goal);                    // every rotation of s is a window of s + s
+}
+
+private boolean occursIn(String text, String pattern) {     // K1's KMP search
+    int[] pi = prefixFunction(pattern);
+    int k = 0;                                       // pattern[0..k) matches the text ending here
+    for (int i = 0; i < text.length(); i++) {
+        while (k > 0 && text.charAt(i) != pattern.charAt(k)) k = pi[k - 1];
+        if (text.charAt(i) == pattern.charAt(k)) k++;
+        if (k == pattern.length()) return true;
+    }
+    return false;
+}
+
+static int[] prefixFunction(String s) {
+    int n = s.length();
+    int[] pi = new int[n];
+    for (int i = 1; i < n; i++) {
+        int k = pi[i - 1];                                  // the longest border of s[0..i-1]
+        while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];   // next shorter border
+        if (s.charAt(i) == s.charAt(k)) k++;
+        pi[i] = k;
+    }
+    return pi;
+}
+```
+
+**Complexity:** O(n) time, O(n) space for `s + s` and the prefix function.
+
+**Trap:** Check the lengths first. `s = "aa"`, `goal = "a"` occurs in `"aaaa"`, but it isn't a rotation.
+
+</details>
+
+<details><summary>Solution 2 · Repeated String Match</summary>
+
+**Idea.** `b` needs at least q = ⌈|b| / |a|⌉ copies of `a`, just to be long enough. A match can start anywhere inside the first copy, so it may spill into one more copy, but never two more. Search once in `a` repeated q + 1 times with KMP. The first match ends earliest, and where it ends says whether q or q + 1 copies were needed.
+
+```java
+public int repeatedStringMatch(String a, String b) {
+    int q = (b.length() + a.length() - 1) / a.length();     // ceil(|b| / |a|): the fewest copies that are long enough
+    String text = a.repeat(q + 1);                          // one extra copy covers any starting offset
+    int end = firstMatchEnd(text, b);                       // index just past the first match, or -1
+    if (end < 0) return -1;
+    return end <= q * a.length() ? q : q + 1;               // did the match spill into the extra copy?
+}
+
+private int firstMatchEnd(String text, String pattern) {    // K1's KMP search
+    int[] pi = prefixFunction(pattern);
+    int k = 0;
+    for (int i = 0; i < text.length(); i++) {
+        while (k > 0 && text.charAt(i) != pattern.charAt(k)) k = pi[k - 1];
+        if (text.charAt(i) == pattern.charAt(k)) k++;
+        if (k == pattern.length()) return i + 1;
+    }
+    return -1;
+}
+
+static int[] prefixFunction(String s) {
+    int n = s.length();
+    int[] pi = new int[n];
+    for (int i = 1; i < n; i++) {
+        int k = pi[i - 1];                                  // the longest border of s[0..i-1]
+        while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];   // next shorter border
+        if (s.charAt(i) == s.charAt(k)) k++;
+        pi[i] = k;
+    }
+    return pi;
+}
+```
+
+**Complexity:** O(|a| + |b|) time and space: the text is at most |b| + 2|a| long.
+
+**Trap:** Don't stop at q copies: `a = "abcd"`, `b = "cdabcdab"` needs 3, not 2. And q copies aren't always needed: `a = "abcd"`, `b = "bc"` fits in 1. Test both, plus a `b` that never fits (`"abc"`, `"wxyz"` → −1).
+
+</details>
+
+<details><summary>Solution 3 · CSES String Matching</summary>
+
+**Idea.** K1's KMP loop, but on a full match it doesn't return. It counts the match, then falls back to `k = pi[k − 1]`, as if the next character had mismatched. That keeps the longest border of the pattern matched, so overlapping matches are found too.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class StringMatching {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        String text = in.next(), pattern = in.next();
+        int[] pi = prefixFunction(pattern);
+        int k = 0, count = 0;
+        for (int i = 0; i < text.length(); i++) {
+            while (k > 0 && text.charAt(i) != pattern.charAt(k)) k = pi[k - 1];
+            if (text.charAt(i) == pattern.charAt(k)) k++;
+            if (k == pattern.length()) {
+                count++;
+                k = pi[k - 1];                          // don't stop: the next match may overlap this one
+            }
+        }
+        System.out.println(count);
+    }
+
+    static int[] prefixFunction(String s) {
+        int n = s.length();
+        int[] pi = new int[n];
+        for (int i = 1; i < n; i++) {
+            int k = pi[i - 1];
+            while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];
+            if (s.charAt(i) == s.charAt(k)) k++;
+            pi[i] = k;
+        }
+        return pi;
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n + m) time, O(m) space.
+
+**Trap:** After a match, `k` equals the pattern length, and `pattern.charAt(k)` would throw. Fall back to `pi[k − 1]` first. Overlaps count: `"aaaa"` contains `"aa"` 3 times, not 2.
+
+</details>
+
+<details><summary>Solution 4 · CSES Finding Borders</summary>
+
+**Idea.** All the borders of `s` form the chain `pi[n − 1]`, `pi[pi[n − 1] − 1]`, … down to 0 (§2.1). Walk the chain, which gives the borders from the longest down, and print them in reverse.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class FindingBorders {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        String s = in.next();
+        int n = s.length();
+        int[] pi = prefixFunction(s);
+        int[] borders = new int[n];
+        int count = 0;
+        for (int k = pi[n - 1]; k > 0; k = pi[k - 1]) borders[count++] = k;   // the chain: longest first
+        StringBuilder out = new StringBuilder();
+        for (int i = count - 1; i >= 0; i--) {                                // print it shortest first
+            out.append(borders[i]);
+            if (i > 0) out.append(' ');
+        }
+        System.out.println(out);
+    }
+
+    static int[] prefixFunction(String s) {
+        int n = s.length();
+        int[] pi = new int[n];
+        for (int i = 1; i < n; i++) {
+            int k = pi[i - 1];
+            while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];
+            if (s.charAt(i) == s.charAt(k)) k++;
+            pi[i] = k;
+        }
+        return pi;
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** The chain gives the lengths in **decreasing** order, but the output wants them increasing. A string with no border (like `"a"`) prints an empty line. Build one `StringBuilder`: `"aaa…a"` has 10⁶ − 1 borders.
+
+</details>
+
+<details><summary>Solution 5 · CSES Finding Periods</summary>
+
+**Idea.** p is a period when the suffix starting at p agrees with the start of `s` all the way to the end. That's `z[p] == n − p`, or `p + z[p] == n`. Check every p from 1 to n − 1 with the Z-function, then add n, which is always a period.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class FindingPeriods {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        String s = in.next();
+        int n = s.length();
+        int[] z = zFunction(s);
+        StringBuilder out = new StringBuilder();
+        for (int p = 1; p < n; p++)
+            if (p + z[p] == n) out.append(p).append(' ');     // the suffix at p agrees with the start to the end
+        out.append(n);                                         // n is always a period
+        System.out.println(out);
+    }
+
+    static int[] zFunction(String s) {
+        int n = s.length();
+        int[] z = new int[n];
+        z[0] = n;
+        for (int i = 1, l = 0, r = 0; i < n; i++) {
+            if (i < r) z[i] = Math.min(r - i, z[i - l]);         // reuse the copy inside the box
+            while (i + z[i] < n && s.charAt(z[i]) == s.charAt(i + z[i])) z[i]++;
+            if (i + z[i] > r) { l = i; r = i + z[i]; }
+        }
+        return z;
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** Don't forget n itself: `"a"` prints `1`. A period here may be longer than half the string, so it doesn't have to divide n (`"abcabca"` → `3 6 7`). Equivalently, the periods are n minus each border from Solution 4.
+
+</details>
+
+<details><summary>Solution 6 · Minimum Time to Revert Word to Initial State II</summary>
+
+**Idea.** After t seconds, the original letters still in place are the suffix starting at t·k, now sitting at the front. The added letters can be anything, so the word can be back exactly when that suffix equals a prefix of the word: `z[t·k] ≥ n − t·k`. Try t = 1, 2, … in order. Once t·k ≥ n, no original letter is left and every letter can be chosen, so ⌈n / k⌉ always works.
+
+```java
+public int minimumTimeToInitialState(String word, int k) {
+    int n = word.length();
+    int[] z = zFunction(word);
+    for (int t = 1; t * k < n; t++)
+        if (z[t * k] >= n - t * k) return t;        // the kept suffix is a prefix: fill the rest to match
+    return (n + k - 1) / k;                         // every original letter is gone: always works
+}
+
+static int[] zFunction(String s) {
+    int n = s.length();
+    int[] z = new int[n];
+    z[0] = n;
+    for (int i = 1, l = 0, r = 0; i < n; i++) {
+        if (i < r) z[i] = Math.min(r - i, z[i - l]);         // reuse the copy inside the box
+        while (i + z[i] < n && s.charAt(z[i]) == s.charAt(i + z[i])) z[i]++;
+        if (i + z[i] > r) { l = i; r = i + z[i]; }
+    }
+    return z;
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** The fallback is ⌈n / k⌉, not n / k: `"abcd"` with k = 3 needs 2 seconds, and integer division gives 1. Stop the loop once t·k reaches n, or `z[t·k]` reads past the end. n is up to 10⁶, so a `startsWith` check for each t is O(n²) and times out.
+
+</details>
+
+<details><summary>Solution 7 · Distinct Echo Substrings</summary>
+
+**Idea.** An echo is a string `a + a`. For every half-length and every start, compare the two halves with the double rolling hash in O(1). To count **distinct** echoes, keep a set of the hashes of the whole echo, one set per length, and add up the set sizes.
+
+```java
+public int distinctEchoSubstrings(String text) {
+    int n = text.length(), total = 0;
+    Hasher h = new Hasher(text);
+    for (int half = 1; 2 * half <= n; half++) {
+        Set<Long> echoes = new HashSet<>();                  // distinct echoes of length 2 * half
+        for (int i = 0; i + 2 * half <= n; i++)
+            if (h.get(i, i + half) == h.get(i + half, i + 2 * half))   // the two halves are equal
+                echoes.add(h.get(i, i + 2 * half));
+        total += echoes.size();
+    }
+    return total;
+}
+
+static final class Hasher {
+    static final long M1 = 1_000_000_007L, M2 = 998_244_353L;
+    static final long B = 911 + new Random().nextInt(100_000);       // random base, fixed per run
+    final long[] h1, h2, p1, p2;                                     // prefix hashes and powers of B
+
+    Hasher(String s) {
+        int n = s.length();
+        h1 = new long[n + 1]; h2 = new long[n + 1]; p1 = new long[n + 1]; p2 = new long[n + 1];
+        p1[0] = p2[0] = 1;
+        for (int i = 0; i < n; i++) {
+            h1[i + 1] = (h1[i] * B + s.charAt(i)) % M1;
+            h2[i + 1] = (h2[i] * B + s.charAt(i)) % M2;
+            p1[i + 1] = p1[i] * B % M1;
+            p2[i + 1] = p2[i] * B % M2;
+        }
+    }
+
+    long get(int l, int r) {                                          // both hashes of s[l, r), packed in one long
+        long a = ((h1[r] - h1[l] * p1[r - l]) % M1 + M1) % M1;
+        long b = ((h2[r] - h2[l] * p2[r - l]) % M2 + M2) % M2;
+        return a * M2 + b;
+    }
+}
+```
+
+**Complexity:** O(n²) time: about n² / 4 = 10⁶ pairs at n = 2000. O(n) space per length.
+
+**Trap:** Count distinct strings, not positions: `"aaaa"` has 3 echoes `"aa"` at different starts but only 2 distinct echoes (`"aa"`, `"aaaa"`). Never call `substring` inside the double loop: that's O(n³). One set per length also means two echoes of different lengths can never be confused.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Longest Common Subpath</summary>
+
+**Idea.** If a subpath of length L is common to all paths, so is its prefix of length L − 1, so binary search on L (K5b). For one L, put the hashes of path 0's windows in a set, then keep only the hashes that path 1 also has, then path 2, and so on. The values are city numbers, so the `Hasher` reads an `int[]`, with a random base larger than every city number.
+
+```java
+public int longestCommonSubpath(int n, int[][] paths) {
+    int shortest = Integer.MAX_VALUE;
+    Hasher[] hashers = new Hasher[paths.length];
+    for (int i = 0; i < paths.length; i++) {
+        shortest = Math.min(shortest, paths[i].length);
+        hashers[i] = new Hasher(paths[i]);
+    }
+    int lo = 0, hi = shortest + 1;          // length lo is common to all (0 trivially), length hi is not
+    while (hi - lo > 1) {
+        int mid = lo + (hi - lo) / 2;
+        if (commonWindow(paths, hashers, mid)) lo = mid; else hi = mid;
+    }
+    return lo;
+}
+
+private boolean commonWindow(int[][] paths, Hasher[] hashers, int len) {   // some length-len window in every path?
+    Set<Long> common = new HashSet<>();
+    for (int s = 0; s + len <= paths[0].length; s++) common.add(hashers[0].get(s, s + len));
+    for (int i = 1; i < paths.length; i++) {
+        Set<Long> kept = new HashSet<>();                    // windows of path i that every earlier path has too
+        for (int s = 0; s + len <= paths[i].length; s++) {
+            long key = hashers[i].get(s, s + len);
+            if (common.contains(key)) kept.add(key);
+        }
+        if (kept.isEmpty()) return false;
+        common = kept;
+    }
+    return true;
+}
+
+static final class Hasher {                                  // the chapter's Hasher, over an int[] instead of a String
+    static final long M1 = 1_000_000_007L, M2 = 998_244_353L;
+    static final long B = 100_003 + new Random().nextInt(100_000);  // random base above every city number
+    final long[] h1, h2, p1, p2;
+
+    Hasher(int[] a) {
+        int n = a.length;
+        h1 = new long[n + 1]; h2 = new long[n + 1]; p1 = new long[n + 1]; p2 = new long[n + 1];
+        p1[0] = p2[0] = 1;
+        for (int i = 0; i < n; i++) {
+            h1[i + 1] = (h1[i] * B + a[i] + 1) % M1;         // + 1: city 0 must not hash like "nothing"
+            h2[i + 1] = (h2[i] * B + a[i] + 1) % M2;
+            p1[i + 1] = p1[i] * B % M1;
+            p2[i + 1] = p2[i] * B % M2;
+        }
+    }
+
+    long get(int l, int r) {                                 // both hashes of a[l, r), packed in one long
+        long x = ((h1[r] - h1[l] * p1[r - l]) % M1 + M1) % M1;
+        long y = ((h2[r] - h2[l] * p2[r - l]) % M2 + M2) % M2;
+        return x * M2 + y;
+    }
+}
+```
+
+**Complexity:** O(S log S) time, where S is the total length of all paths (about 10⁵), and O(S) space.
+
+**Trap:** Double hashing is not optional here: each check compares up to 10⁵ windows, so a single 10⁹ modulus gives false matches. Add 1 to each city number before hashing so that city 0 still adds something. The upper bound is the **shortest** path's length: a single-city path caps the answer at 1.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Count Prefix and Suffix Pairs II</summary>
+
+**Idea.** Word i is a prefix **and** a suffix of word j exactly when, for every k below |wᵢ|, the pair (wᵢ[k], wᵢ[|wᵢ| − 1 − k]) equals (wⱼ[k], wⱼ[|wⱼ| − 1 − k]). So build a trie whose letters are these **pairs**. Walking word j's pairs from the root passes through exactly the end nodes of the earlier words that qualify, so add up their counts on the way, then insert word j. (With the Z-function instead: a plain trie of prefixes, where the prefix of length d counts only if `z[n − d] ≥ d`.)
+
+```java
+public long countPrefixSuffixPairs(String[] words) {
+    int maxNodes = 1;
+    for (String w : words) maxNodes += w.length();
+    Map<Long, Integer> child = new HashMap<>();             // (node, pair) -> child node; node 0 is the root
+    int[] endsHere = new int[maxNodes];                     // how many earlier words end at each node
+    int nodes = 1;
+    long pairs = 0;                                         // up to ~5·10^9 pairs: long
+    for (String w : words) {
+        int n = w.length(), node = 0;
+        for (int k = 0; k < n; k++) {
+            int pair = (w.charAt(k) - 'a') * 26 + (w.charAt(n - 1 - k) - 'a');   // k-th letter from the front and from the back
+            long key = (long) node * 676 + pair;
+            Integer next = child.get(key);
+            if (next == null) { next = nodes++; child.put(key, next); }
+            node = next;
+            pairs += endsHere[node];                        // earlier words that are a prefix AND a suffix of w
+        }
+        endsHere[node]++;                                   // insert w only after counting: pairs need i < j
+    }
+    return pairs;
+}
+```
+
+**Complexity:** O(total length) time and space.
+
+**Trap:** Count before inserting the current word, so that only i < j pairs count, but do count equal words (`["ab", "ab", "ab"]` → 3). The answer can reach 10⁵ · (10⁵ − 1) / 2 ≈ 5·10⁹ (all words `"a"`), so it's `long`. A `HashMap` per node would be too heavy; one map keyed by `node · 676 + pair` is enough.
+
+</details>
+
 ---
 
 ## 10. Self-test

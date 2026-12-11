@@ -299,6 +299,314 @@ These aren't algorithms. They are **bounds you prove** to show that an apparentl
 Remove to Sort → keep a prefix and a suffix, two pointers · Meet in the Middle → Y2 with sorted halves · Median K → balance prefix + hashing around k's index · Two Arrays Min Diff → Y2 grouped by count · Wizards → Y1 with a monotonic stack + prefix of prefix sums · Imbalance → Y1 per element · Max Sum Queries → offline sort + monotonic stack / segment tree
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Shortest Subarray to be Removed to Make Array Sorted</summary>
+
+**Idea.** What stays is a sorted prefix `arr[0..i]` plus a sorted suffix `arr[j..n−1]`, with `arr[i] ≤ arr[j]`. First find the longest sorted prefix (ending at `left`) and the longest sorted suffix (starting at `right`). Keeping only one of them is always allowed. Then, for each prefix end i, move j forward to the first suffix value ≥ `arr[i]`. As i grows, `arr[i]` grows, so j never moves back: two pointers.
+
+```java
+public int findLengthOfShortestSubarray(int[] arr) {
+    int n = arr.length;
+    int left = 0;                                    // arr[0..left] is the longest sorted prefix
+    while (left + 1 < n && arr[left] <= arr[left + 1]) left++;
+    if (left == n - 1) return 0;                     // already sorted
+    int right = n - 1;                               // arr[right..n-1] is the longest sorted suffix
+    while (right > 0 && arr[right - 1] <= arr[right]) right--;
+    int best = Math.min(n - left - 1, right);        // keep only the prefix, or only the suffix
+    for (int i = 0, j = right; i <= left; i++) {     // keep arr[0..i] and arr[j..n-1]
+        while (j < n && arr[j] < arr[i]) j++;        // first suffix value that may follow arr[i]
+        best = Math.min(best, j - i - 1);            // remove arr[i+1..j-1]
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n) time, O(1) extra space.
+
+**Trap:** Move j only forward. `arr[i]` grows with i, so the first valid j can only move right; restarting j for every i is O(n²). Don't forget the "keep only the prefix" and "keep only the suffix" cases: `[5, 4, 3, 2, 1]` keeps one element, so the answer is 4. Equal values may stay next to each other, so compare with `<=`.
+
+</details>
+
+<details><summary>Solution 2 · CSES Meet in the Middle</summary>
+
+**Idea.** Split the numbers into two halves and list the 2^(n/2) subset sums of each, in sorted order. A subset with sum x is one left sum plus one right sum that add up to x. Walk the left sums upwards and the right sums downwards (Ch 11). On a match, count the whole run of equal sums on each side and multiply the run lengths. The sorted list is built by merging: adding one element merges the old list with the old list + that element.
+
+```java
+import java.util.*;
+
+public class MeetInTheMiddle {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        long x = in.nextLong();
+        long[] t = new long[n];
+        for (int i = 0; i < n; i++) t[i] = in.nextLong();
+        long[] left = sortedSubsetSums(t, 0, n / 2), right = sortedSubsetSums(t, n / 2, n);
+        long count = 0;                                     // up to 2^40 subsets: long
+        int i = 0, j = right.length - 1;                    // left goes up, right comes down
+        while (i < left.length && j >= 0) {
+            long sum = left[i] + right[j];
+            if (sum < x) i++;
+            else if (sum > x) j--;
+            else {                                          // a match: count whole runs of equal sums
+                long a = left[i], b = right[j], runA = 0, runB = 0;
+                while (i < left.length && left[i] == a) { i++; runA++; }
+                while (j >= 0 && right[j] == b) { j--; runB++; }
+                count += runA * runB;                       // every pair from the two runs works
+            }
+        }
+        System.out.println(count);
+    }
+
+    // All 2^(to - from) subset sums of a[from, to), in sorted order. Each new element doubles the list:
+    // the old sums, and the old sums + a[i], are both sorted, so merge them (Ch 9) instead of sorting at the end.
+    static long[] sortedSubsetSums(long[] a, int from, int to) {
+        long[] sums = new long[1 << (to - from)], merged = new long[sums.length];
+        int size = 1;                                       // sums[0] = 0: the empty subset
+        for (int i = from; i < to; i++) {
+            int p = 0, q = 0, k = 0;
+            while (p < size || q < size) {                  // merge sums[0..size) with sums[0..size) + a[i]
+                if (q == size || (p < size && sums[p] <= sums[q] + a[i])) merged[k++] = sums[p++];
+                else merged[k++] = sums[q++] + a[i];
+            }
+            long[] swap = sums; sums = merged; merged = swap;
+            size *= 2;
+        }
+        return sums;                                        // up to 20 · 10^9: long
+    }
+}
+```
+
+**Complexity:** O(2^(n/2)) time per half, plus O(2^(n/2)) for the two-pointer walk; about 10⁶ sums per half.
+
+**Trap:** Count runs, not single pairs: with many equal sums, the pairs multiply (40 ones with x = 20 gives C(40, 20) ≈ 1.4·10¹¹). So the count is `long`, and so are the sums (20 × 10⁹). The merge matters for speed: building the sums and then `Arrays.sort` took about 0.7 s cold here, close to the 1 s limit; the merge took about 0.16 s.
+
+</details>
+
+<details><summary>Solution 3 · Count Subarrays With Median K</summary>
+
+**Idea.** The values are distinct, so only "bigger than k" and "smaller than k" matter. A subarray containing k has median k exactly when (count bigger) − (count smaller) is 0 (odd length) or 1 (even length; the median is the left middle). Split the balance at k's index: store how many left extensions give each balance in a map, then for each right extension with balance b, add the left extensions with balance −b or 1 − b.
+
+```java
+public int countSubarrays(int[] nums, int k) {
+    int n = nums.length, pos = 0;
+    while (nums[pos] != k) pos++;                          // every counted subarray contains k
+    Map<Integer, Integer> leftCount = new HashMap<>();     // balance of nums[l..pos] -> how many l
+    int balance = 0;                                       // (count greater than k) - (count smaller than k)
+    for (int l = pos; l >= 0; l--) {
+        if (nums[l] > k) balance++;
+        else if (nums[l] < k) balance--;
+        leftCount.merge(balance, 1, Integer::sum);
+    }
+    int count = 0;
+    balance = 0;
+    for (int r = pos; r < n; r++) {
+        if (nums[r] > k) balance++;
+        else if (nums[r] < k) balance--;
+        // the whole subarray's balance must be 0 (odd length) or 1 (even length)
+        count += leftCount.getOrDefault(-balance, 0) + leftCount.getOrDefault(1 - balance, 0);
+    }
+    return count;
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** Both halves include k's own index, and k adds 0 to the balance, so it isn't counted twice. For an even length the median is the **left** middle, so the allowed balances are 0 and +1, not 0 and −1. Test `[1]` with k = 1 → 1.
+
+</details>
+
+<details><summary>Solution 4 · Partition Array Into Two Arrays to Minimize Sum Difference</summary>
+
+**Idea.** Y2, but the chosen half must have exactly n of the 2n numbers. So group each side's subset sums by how many elements they use. If c elements come from the left half, exactly n − c come from the right. The difference is |total − 2·s| for the chosen sum s, so for each left sum a, binary search the sorted group `right[n − c]` for the first b with 2(a + b) ≥ total, and check it and the one before.
+
+```java
+public int minimumDifference(int[] nums) {
+    int n = nums.length / 2;
+    long total = 0;
+    for (int x : nums) total += x;
+    int[][] left = sumsByCount(nums, 0, n), right = sumsByCount(nums, n, 2 * n);
+    for (int[] group : right) Arrays.sort(group);
+    long best = Long.MAX_VALUE;
+    for (int c = 0; c <= n; c++) {                       // c elements from the left half...
+        int[] partners = right[n - c];                   // ...so exactly n - c from the right half
+        for (int a : left[c]) {
+            // Ch 10: hi ends as the first partner b with 2 * (a + b) >= total
+            int lo = -1, hi = partners.length;
+            while (hi - lo > 1) {
+                int mid = lo + (hi - lo) / 2;
+                if (2L * (a + partners[mid]) >= total) hi = mid; else lo = mid;
+            }
+            if (hi < partners.length) best = Math.min(best, 2L * (a + partners[hi]) - total);
+            if (hi > 0) best = Math.min(best, total - 2L * (a + partners[hi - 1]));
+        }
+    }
+    return (int) best;                                   // |sum1 - sum2| = |total - 2 * sum1|
+}
+
+// groups[c] = the sums of all subsets of a[from, to) that use exactly c elements.
+private int[][] sumsByCount(int[] a, int from, int to) {
+    int k = to - from;
+    int[] sums = new int[1 << k], size = new int[k + 1];
+    for (int mask = 1; mask < (1 << k); mask++)
+        sums[mask] = sums[mask & (mask - 1)] + a[from + Integer.numberOfTrailingZeros(mask)];
+    for (int mask = 0; mask < (1 << k); mask++) size[Integer.bitCount(mask)]++;
+    int[][] groups = new int[k + 1][];
+    for (int c = 0; c <= k; c++) groups[c] = new int[size[c]];
+    int[] filled = new int[k + 1];
+    for (int mask = 0; mask < (1 << k); mask++) {
+        int c = Integer.bitCount(mask);
+        groups[c][filled[c]++] = sums[mask];
+    }
+    return groups;
+}
+```
+
+**Complexity:** O(2ⁿ · n) time (n ≤ 15, so 2ⁿ = 32 768 per half), O(2ⁿ) space.
+
+**Trap:** Pair group c only with group n − c, or the two arrays won't have n elements each. Comparing `2 · (a + b)` with `total` keeps everything in whole numbers, so there's no rounding of `total / 2` to think about. Test negatives: `[-36, 36]` → 72.
+
+</details>
+
+<details><summary>Solution 5 · Sum of Total Strength of Wizards</summary>
+
+**Idea.** Y1 with Ch 12's monotonic stack. Element i is the minimum of the subarrays with l in (L, i] and r in [i, R). L is the previous strictly smaller element, and R the next smaller-or-equal one, so ties have exactly one owner. Its share is strength[i] × (the sum of all those subarray sums). With P the prefix sums and PP the prefix sums of P, that inner sum is (i − L)·Σ P[r + 1] − (R − i)·Σ P[l], and each Σ is one PP difference.
+
+```java
+public int totalStrength(int[] strength) {
+    final long MOD = 1_000_000_007L;
+    int n = strength.length;
+    // Ch 12: L = previous index with a strictly smaller value, R = next index with a smaller-or-equal value,
+    // so each subarray's minimum is owned by exactly one index (the rightmost of equal minimums).
+    int[] L = new int[n], R = new int[n], stack = new int[n];
+    int top = 0;
+    for (int i = 0; i < n; i++) {
+        while (top > 0 && strength[stack[top - 1]] >= strength[i]) top--;
+        L[i] = top == 0 ? -1 : stack[top - 1];
+        stack[top++] = i;
+    }
+    top = 0;
+    for (int i = n - 1; i >= 0; i--) {
+        while (top > 0 && strength[stack[top - 1]] > strength[i]) top--;
+        R[i] = top == 0 ? n : stack[top - 1];
+        stack[top++] = i;
+    }
+    // P[i] = strength[0] + ... + strength[i-1];  PP[i] = P[0] + ... + P[i-1]   (both mod MOD)
+    long[] P = new long[n + 1], PP = new long[n + 2];
+    for (int i = 0; i < n; i++) P[i + 1] = (P[i] + strength[i]) % MOD;
+    for (int i = 0; i <= n; i++) PP[i + 1] = (PP[i] + P[i]) % MOD;
+
+    long total = 0;
+    for (int i = 0; i < n; i++) {
+        long rightSums = (PP[R[i] + 1] - PP[i + 1] + MOD) % MOD;    // P[r + 1] for r in [i, R - 1]
+        long leftSums = (PP[i + 1] - PP[L[i] + 1] + MOD) % MOD;     // P[l] for l in [L + 1, i]
+        long sumOfSums = ((i - L[i]) * rightSums % MOD - (R[i] - i) * leftSums % MOD + MOD) % MOD;
+        total = (total + strength[i] * sumOfSums) % MOD;           // min × (sum of all those subarray sums)
+    }
+    return (int) total;
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** One side strict, the other not, or equal minimums are counted twice: `[1, 3, 1, 2]` must give 44. Every subtraction mod 10⁹ + 7 needs `+ MOD` before `% MOD`, or it can go negative. Products of two values below 10⁹ + 7 fit in `long`, but take `% MOD` after each one.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Sum of Imbalance Numbers of All Subarrays</summary>
+
+**Idea.** Y1 per element, as an incremental count. The imbalance is (distinct values − 1) − (pairs of present values that differ by exactly 1). Fix the start and extend the end with a `seen[]` array. A new value adds one distinct value, then loses one for each neighbour x − 1 and x + 1 already present. A repeated value changes nothing.
+
+```java
+public int sumImbalanceNumbers(int[] nums) {
+    int n = nums.length, total = 0;
+    for (int start = 0; start < n; start++) {
+        boolean[] seen = new boolean[n + 2];             // values are 1..n; room for x - 1 and x + 1
+        int imbalance = -1;                              // (distinct values - 1) - (pairs of values differing by 1)
+        for (int end = start; end < n; end++) {
+            int x = nums[end];
+            if (!seen[x]) {                              // a repeated value changes nothing
+                seen[x] = true;
+                imbalance++;                             // one more distinct value: one more gap...
+                if (seen[x - 1]) imbalance--;            // ...unless it sits right next to x - 1
+                if (seen[x + 1]) imbalance--;            // ...or next to x + 1
+            }
+            total += imbalance;
+        }
+    }
+    return total;
+}
+```
+
+**Complexity:** O(n²) time (n ≤ 1000), O(n) space.
+
+**Trap:** Start the running imbalance at −1, not 0: a single value has 1 distinct value and imbalance 0. Size `seen` as n + 2 so that both `x − 1` (for x = 1) and `x + 1` (for x = n) are valid indices. Test `[1, 3, 3, 3, 5]` → 8, which has repeats.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Maximum Sum Queries</summary>
+
+**Idea.** Offline (§4). Sort the points by nums1 descending and the queries by x descending. Before answering a query, add every point with nums1 ≥ x; the points already added never become invalid, because x only falls. Then the query wants the max of nums1 + nums2 over added points with nums2 ≥ y: a max segment tree indexed by the compressed nums2, queried on the ranks from the first value ≥ y to the end.
+
+```java
+public int[] maximumSumQueries(int[] nums1, int[] nums2, int[][] queries) {
+    int n = nums1.length, q = queries.length;
+    int[] ys = nums2.clone();                            // compress nums2 (Ch 9 §5)
+    Arrays.sort(ys);
+    int m = 0;
+    for (int y : ys) if (m == 0 || ys[m - 1] != y) ys[m++] = y;
+
+    Integer[] points = new Integer[n], order = new Integer[q];
+    for (int i = 0; i < n; i++) points[i] = i;
+    for (int i = 0; i < q; i++) order[i] = i;
+    Arrays.sort(points, (a, b) -> nums1[b] - nums1[a]);              // nums1 descending
+    Arrays.sort(order, (a, b) -> queries[b][0] - queries[a][0]);     // x descending
+
+    int[] tree = new int[2 * m];                         // max segment tree over nums2 ranks (Ch 34 §6)
+    Arrays.fill(tree, -1);                               // -1 = no point yet
+    int[] answer = new int[q];
+    int p = 0;
+    for (int qi : order) {
+        int x = queries[qi][0], y = queries[qi][1];
+        while (p < n && nums1[points[p]] >= x) {         // add every point with nums1 >= x
+            int i = points[p++];
+            int leaf = m + Arrays.binarySearch(ys, 0, m, nums2[i]);
+            tree[leaf] = Math.max(tree[leaf], nums1[i] + nums2[i]);
+            for (leaf /= 2; leaf >= 1; leaf /= 2) tree[leaf] = Math.max(tree[2 * leaf], tree[2 * leaf + 1]);
+        }
+        answer[qi] = maxOn(tree, m, firstAtLeast(ys, m, y), m);      // ranks with nums2 >= y
+    }
+    return answer;
+}
+
+private int firstAtLeast(int[] ys, int m, int y) {      // Ch 10: the first rank whose value is >= y
+    int lo = -1, hi = m;
+    while (hi - lo > 1) {
+        int mid = lo + (hi - lo) / 2;
+        if (ys[mid] >= y) hi = mid; else lo = mid;
+    }
+    return hi;
+}
+
+private int maxOn(int[] tree, int size, int lo, int hi) {           // max over ranks [lo, hi)
+    int res = -1;
+    for (lo += size, hi += size; lo < hi; lo /= 2, hi /= 2) {
+        if ((lo & 1) == 1) res = Math.max(res, tree[lo++]);
+        if ((hi & 1) == 1) res = Math.max(res, tree[--hi]);
+    }
+    return res;
+}
+```
+
+**Complexity:** O((n + q) log n) time, O(n + q) space.
+
+**Trap:** Write each answer to `answer[qi]`, the query's original index, not in sorted order. An empty range or no added point must give −1, so the tree starts filled with −1. The sum reaches 2·10⁹, which still fits in `int` (the limit is about 2.147·10⁹), but only just.
+
+</details>
+
 ---
 
 ## 9. Self-test
