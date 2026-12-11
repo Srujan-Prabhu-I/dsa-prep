@@ -296,6 +296,264 @@ public int kInversePairs(int n, int k) {
 Two Best Events → sort + suffix max + binary search · Events II → F1 with k · 3 Subarrays → best-left / best-right prefix arrays + reconstruction · Target String → precount letters per column, then DP · Rectangle ≤ K → fix the row pair + TreeSet of prefix sums · Delivering Boxes → F2 with prefix costs · Music Playlists → counting DP with a reuse constraint
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Two Best Non-Overlapping Events</summary>
+
+**Idea.** Sort the events by start time and build a **suffix max** of the values: `suffixBest[i]` = the best single event among events i onward. For each event e, the events that may come after it are exactly those starting after e's end, which is a suffix of the sorted order. Binary search for where that suffix begins and add its best value.
+
+```java
+public int maxTwoEvents(int[][] events) {
+    int n = events.length;
+    Arrays.sort(events, (a, b) -> Integer.compare(a[0], b[0]));    // by start time
+    int[] starts = new int[n];
+    for (int i = 0; i < n; i++) starts[i] = events[i][0];
+    int[] suffixBest = new int[n + 1];                 // suffixBest[i] = best value among events i..n-1
+    for (int i = n - 1; i >= 0; i--) suffixBest[i] = Math.max(suffixBest[i + 1], events[i][2]);
+
+    int answer = 0;
+    for (int[] e : events) {
+        int j = firstGreater(starts, e[1]);            // first event starting AFTER e ends (end is inclusive)
+        answer = Math.max(answer, e[2] + suffixBest[j]);   // suffixBest[n] = 0: e alone
+    }
+    return answer;
+}
+
+// The first index whose value is > x (n if none): Ch 10's boundary search.
+private int firstGreater(int[] a, int x) {
+    int lo = -1, hi = a.length;
+    while (hi - lo > 1) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] > x) hi = mid; else lo = mid;
+    }
+    return hi;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** The end time is **inclusive**: an event ending at 3 and one starting at 3 overlap, so search for the first start **greater** than the end. `suffixBest[n] = 0` covers "attend only e". Two values are at most 2·10⁶, so `int` is enough.
+
+</details>
+
+<details><summary>Solution 2 · Maximum Number of Events That Can Be Attended II</summary>
+
+**Idea.** Worked F1 with a count. Sort by end time. `best[i][c]` = the most value using the first i events with at most c of them. The i-th event is skipped, or taken together with the best from the events that end strictly before it starts. Those events form a prefix of the sorted order, so a binary search finds where it ends, once per event.
+
+```java
+public int maxValue(int[][] events, int k) {
+    int n = events.length;
+    Arrays.sort(events, (a, b) -> Integer.compare(a[1], b[1]));    // by end time
+    int[] ends = new int[n];
+    for (int i = 0; i < n; i++) ends[i] = events[i][1];
+
+    int[][] best = new int[n + 1][k + 1];              // best[i][c]: the first i events, at most c of them
+    for (int i = 1; i <= n; i++) {
+        int[] e = events[i - 1];
+        int j = firstAtLeast(ends, e[0]);              // events 0..j-1 end strictly before e starts
+        for (int c = 1; c <= k; c++) {
+            best[i][c] = Math.max(best[i - 1][c], e[2] + best[j][c - 1]);   // skip e, or take it
+        }
+    }
+    return best[n][k];
+}
+
+// The first index whose value is >= x (n if none).
+private int firstAtLeast(int[] a, int x) {
+    int lo = -1, hi = a.length;
+    while (hi - lo > 1) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] >= x) hi = mid; else lo = mid;
+    }
+    return hi;
+}
+```
+
+**Complexity:** O(n log n + n · k) time, at most about 10⁶ cells. O(n · k) space.
+
+**Trap:** End times are inclusive, so the boundary is `end < start`: search for the first end **at least** `start` (first-greater-or-equal), not first-greater. That one character is the bug F1 warns about. k ≤ 1000 here (because k ≤ n and n · k ≤ 10⁶), so the total is at most 10⁹ and fits in an `int`.
+
+</details>
+
+<details><summary>Solution 3 · Maximum Sum of 3 Non-Overlapping Subarrays</summary>
+
+**Idea.** Compute every window sum of length k. Then `bestLeft[i]` = the best window starting at or before i, and `bestRight[i]` = the best starting at or after i. Try every middle window `mid`: the left window must start by `mid − k` and the right one at `mid + k` or later, so both partners are a single lookup. Each window is a predecessor range of the form "a prefix" or "a suffix", built once.
+
+```java
+public int[] maxSumOfThreeSubarrays(int[] nums, int k) {
+    int n = nums.length, w = n - k + 1;                // w windows; window i is nums[i..i+k-1]
+    int[] sum = new int[w];
+    int run = 0;
+    for (int i = 0; i < n; i++) {                      // sliding window sums (Ch 8)
+        run += nums[i];
+        if (i >= k) run -= nums[i - k];
+        if (i >= k - 1) sum[i - k + 1] = run;
+    }
+    int[] bestLeft = new int[w];                       // bestLeft[i] = best window starting at or before i
+    for (int i = 1; i < w; i++)
+        bestLeft[i] = sum[i] > sum[bestLeft[i - 1]] ? i : bestLeft[i - 1];      // '>': keep the earlier on ties
+    int[] bestRight = new int[w];                      // bestRight[i] = best window starting at or after i
+    bestRight[w - 1] = w - 1;
+    for (int i = w - 2; i >= 0; i--)
+        bestRight[i] = sum[i] >= sum[bestRight[i + 1]] ? i : bestRight[i + 1];  // '>=': prefer the earlier
+
+    int[] answer = null;
+    int bestTotal = -1;
+    for (int mid = k; mid + k < w; mid++) {            // the middle window, with room on both sides
+        int left = bestLeft[mid - k], right = bestRight[mid + k];
+        int total = sum[left] + sum[mid] + sum[right];
+        if (total > bestTotal) {                       // '>': the first (smallest) middle wins ties
+            bestTotal = total;
+            answer = new int[]{left, mid, right};
+        }
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** Ties must give the lexicographically smallest indices. Use `>` when building `bestLeft` (keep the earlier window), `>=` when building `bestRight` from the right (move to the earlier window), and `>` when comparing middles. All three windows together are part of the array, so their sum is at most 2·10⁴ · 65 535 ≈ 1.3·10⁹, which fits in an `int`.
+
+</details>
+
+<details><summary>Solution 4 · Number of Ways to Form a Target String Given a Dictionary</summary>
+
+**Idea.** All words have the same length, so the only thing that matters about a choice is its **column**. Count `cnt[col][letter]` once. `ways[i][col]` = the ways to form the first i characters of target using only columns before col. Column col is either not used for character i − 1, or character i − 1 is taken from column col (in `cnt` ways) after the first i − 1 characters used columns before col. The slow version would sum over every earlier column; carrying `ways[i][col]` forward is that sum kept as a running prefix.
+
+```java
+public int numWays(String[] words, String target) {
+    final int MOD = 1_000_000_007;
+    int len = words[0].length(), m = target.length();
+    int[][] cnt = new int[len][26];                    // cnt[col][letter] over all words
+    for (String w : words)
+        for (int col = 0; col < len; col++) cnt[col][w.charAt(col) - 'a']++;
+
+    long[][] ways = new long[m + 1][len + 1];          // ways[i][col]: first i target chars, using columns < col
+    for (int col = 0; col <= len; col++) ways[0][col] = 1;     // the empty prefix: one way
+    for (int i = 1; i <= m; i++) {
+        int letter = target.charAt(i - 1) - 'a';
+        for (int col = 0; col < len; col++) {
+            // column col unused for char i-1, or char i-1 taken from column col
+            ways[i][col + 1] = (ways[i][col] + ways[i - 1][col] * cnt[col][letter]) % MOD;
+        }
+    }
+    return (int) ways[m][len];
+}
+```
+
+**Complexity:** O(m · len) time and space (10⁶ cells), plus O(words · len) to count.
+
+**Trap:** `ways[i - 1][col] * cnt[col][letter]` can reach about 10⁹ · 1000, so both are `long` and the result is reduced every step. `ways[0][col] = 1` for every col, not only col 0: the empty prefix can be "finished" before any column.
+
+</details>
+
+<details><summary>Solution 5 · Max Sum of Rectangle No Larger Than K</summary>
+
+**Idea.** Fix a top row and a bottom row and squash the band between them into one array of column sums. Now the question is the largest subarray sum ≤ k. For each prefix sum P, the best start is the **smallest** earlier prefix that is ≥ `P − k`, which a `TreeSet.ceiling` finds. Loop the row pairs over the smaller dimension, so the log factor applies to the bigger one.
+
+```java
+public int maxSumSubmatrix(int[][] matrix, int k) {
+    int rows = matrix.length, cols = matrix[0].length;
+    if (rows > cols) {                                 // loop over pairs of the SMALLER dimension
+        int[][] t = new int[cols][rows];
+        for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) t[c][r] = matrix[r][c];
+        matrix = t;
+        rows = matrix.length;
+        cols = matrix[0].length;
+    }
+    int best = Integer.MIN_VALUE;
+    for (int top = 0; top < rows; top++) {
+        int[] band = new int[cols];                    // band[c] = sum of column c over rows top..bottom
+        for (int bottom = top; bottom < rows; bottom++) {
+            for (int c = 0; c < cols; c++) band[c] += matrix[bottom][c];
+            TreeSet<Integer> prefixes = new TreeSet<>();
+            prefixes.add(0);                           // the empty prefix
+            int prefix = 0;
+            for (int c = 0; c < cols; c++) {
+                prefix += band[c];
+                Integer earlier = prefixes.ceiling(prefix - k);   // smallest earlier prefix >= prefix - k
+                if (earlier != null) best = Math.max(best, prefix - earlier);
+                prefixes.add(prefix);
+            }
+        }
+    }
+    return best;
+}
+```
+
+**Complexity:** O(min² · max · log max) time, where min and max are the two dimensions. O(max) space.
+
+**Trap:** Put 0 in the set before the scan, so a subarray that starts at column 0 is counted. Kadane's algorithm doesn't work here: the best sum ≤ k is not the best sum overall. Sums are at most 100 · 100 · 100 = 10⁶, so `int` is fine.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Delivering Boxes from Storage to Ports</summary>
+
+**Idea.** `trips[i]` = the fewest trips to deliver the first i boxes. The last trip carries boxes j..i−1 and costs 2 (out and back) plus the number of port changes inside it, `changes[i − 1] − changes[j]`. So `trips[i] = changes[i − 1] + 2 + min over j of (trips[j] − changes[j])`. The allowed j's (by box count and by weight) form a window whose left edge only moves right, so a monotonic deque gives the min, as in Worked F2a.
+
+```java
+public int boxDelivering(int[][] boxes, int portsCount, int maxBoxes, int maxWeight) {
+    int n = boxes.length;
+    int[] changes = new int[n];                    // changes[x] = port changes between consecutive boxes 0..x
+    long[] weight = new long[n + 1];               // weight[x] = total weight of boxes 0..x-1
+    for (int x = 0; x < n; x++) {
+        if (x > 0) changes[x] = changes[x - 1] + (boxes[x][0] != boxes[x - 1][0] ? 1 : 0);
+        weight[x + 1] = weight[x] + boxes[x][1];
+    }
+    int[] trips = new int[n + 1];                  // trips[i] = fewest trips to deliver the first i boxes
+    ArrayDeque<Integer> window = new ArrayDeque<>();   // candidate j's; key(j) = trips[j] - changes[j] increasing
+    for (int i = 1; i <= n; i++) {
+        int j = i - 1;                             // the last trip may start at box i-1: a new candidate
+        while (!window.isEmpty() && key(trips, changes, window.peekLast()) >= key(trips, changes, j)) window.pollLast();
+        window.addLast(j);
+        while (i - window.peekFirst() > maxBoxes || weight[i] - weight[window.peekFirst()] > maxWeight)
+            window.pollFirst();                    // the trip j..i-1 is too big: j left the window for good
+        // last trip carries boxes j..i-1: 2 trips (out and back) + the port changes inside it
+        trips[i] = key(trips, changes, window.peekFirst()) + changes[i - 1] + 2;
+    }
+    return trips[n];
+}
+
+private int key(int[] trips, int[] changes, int j) {
+    return trips[j] - changes[j];
+}
+```
+
+**Complexity:** O(n) time: each j enters and leaves the deque once. O(n) space.
+
+**Trap:** Total weights reach 10⁵ · 10⁵ = 10¹⁰, so the weight prefix array is `long`. Store **indices** in the deque, not keys, because expiring the front needs the index. The new candidate j = i − 1 is always a valid start (one box always fits), so the window is never empty when you read it.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Number of Music Playlists</summary>
+
+**Idea.** `ways[i][j]` = playlists of length i that use exactly j different songs. The i-th song is either new (any of the `n − (j − 1)` songs not yet used) or a replay. A replay must not be one of the last k songs played, and those k are all different, so `j − k` songs are allowed (or none if j ≤ k). The answer is `ways[goal][n]`.
+
+```java
+public int numMusicPlaylists(int n, int goal, int k) {
+    final int MOD = 1_000_000_007;
+    long[][] ways = new long[goal + 1][n + 1];        // ways[i][j]: length i, exactly j different songs
+    ways[0][0] = 1;
+    for (int i = 1; i <= goal; i++) {
+        for (int j = 1; j <= Math.min(i, n); j++) {
+            long fresh = ways[i - 1][j - 1] * (n - (j - 1));       // a song never played before
+            long replay = ways[i - 1][j] * Math.max(j - k, 0);     // an old song not among the last k
+            ways[i][j] = (fresh + replay) % MOD;
+        }
+    }
+    return (int) ways[goal][n];
+}
+```
+
+**Complexity:** O(goal · n) time and space.
+
+**Trap:** `Math.max(j - k, 0)`: when j ≤ k there is nothing to replay, and a negative count would subtract. Each product is up to about 10⁹ · 100, so keep the table in `long` and reduce once per cell.
+
+</details>
+
 ---
 
 ## 11. Self-test
