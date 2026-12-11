@@ -331,6 +331,312 @@ For **every** problem, write the six steps of §1 before coding.
 Robber II → two runs of DP1 · Good Strings → DP1 counting · Brainpower → DP1 run backwards · Tickets → DP1 over days with three options · Perfect Squares → DP1 with many choices · Partition for Max Sum → DP2 (last segment) · Circular → Kadane on max and min (DP3) · Extra Characters → DP2 with a set or trie · Bookcase → DP2 (last shelf) · Word Break II → DP2 + reconstruction · Job Schedule → a 2D last-segment DP
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · House Robber II</summary>
+
+**Idea.** On a circle, the first and last houses are neighbours, so at least one of them is left alone. That splits the problem into two straight-line House Robber problems (DP1b): houses `0..n−2` (the last one skipped) and houses `1..n−1` (the first one skipped). Every valid plan fits in one of the two, so the larger answer is the optimum.
+
+```java
+public int rob(int[] nums) {
+    int n = nums.length;
+    if (n == 1) return nums[0];                      // one house: it has no neighbour
+    return Math.max(robLine(nums, 0, n - 2),         // skip the last house
+                    robLine(nums, 1, n - 1));        // skip the first house
+}
+
+// House Robber (DP1b) on nums[from..to], rolled down to two variables.
+private int robLine(int[] nums, int from, int to) {
+    int twoBack = 0, oneBack = 0;                    // best before the previous house, best before this one
+    for (int i = from; i <= to; i++) {
+        int current = Math.max(oneBack, twoBack + nums[i]);   // skip house i, or rob it
+        twoBack = oneBack;
+        oneBack = current;
+    }
+    return oneBack;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** `n == 1` needs its own case: both ranges would be empty and return 0 instead of `nums[0]`. Test `[2, 3, 2]` → 3, where the plain House Robber answer (4, robbing both ends) is illegal.
+
+</details>
+
+<details><summary>Solution 2 · Count Ways To Build Good Strings</summary>
+
+**Idea.** **State:** `ways[len]` = the number of strings of exactly length `len`. **Last decision:** the last append was either `zero` zeros or `one` ones. The two options end in different characters, so they never overlap and can be added. **Base:** `ways[0] = 1`, the empty string. **Answer:** the sum of `ways[len]` for `low ≤ len ≤ high`.
+
+```java
+public int countGoodStrings(int low, int high, int zero, int one) {
+    final int MOD = 1_000_000_007;
+    int[] ways = new int[high + 1];                  // ways[len] = strings of exactly this length
+    ways[0] = 1;                                     // the empty string
+    int total = 0;
+    for (int len = 1; len <= high; len++) {
+        if (len >= zero) ways[len] = (ways[len] + ways[len - zero]) % MOD;   // last append: `zero` 0s
+        if (len >= one) ways[len] = (ways[len] + ways[len - one]) % MOD;     // last append: `one` 1s
+        if (len >= low) total = (total + ways[len]) % MOD;
+    }
+    return total;
+}
+```
+
+**Complexity:** O(high) time and space.
+
+**Trap:** Reduce after **every** addition. Two values below 10⁹ + 7 add up to at most about 2·10⁹, which still fits in `int`, but a third addition wouldn't. Test `zero == one` (e.g. 1 and 1 gives 2^len strings) to see that the options really are disjoint.
+
+</details>
+
+<details><summary>Solution 3 · Solving Questions With Brainpower</summary>
+
+**Idea.** Solving question `i` affects which questions come **after** it, so define the state by the suffix and run backwards. **State:** `best[i]` = the most points from questions `i..n−1`. **Transition:** skip it (`best[i + 1]`), or solve it and jump past the blocked ones (`points + best[i + brainpower + 1]`). **Base:** `best[n] = 0`, and any jump past the end also lands on `n`. **Answer:** `best[0]`.
+
+```java
+public long mostPoints(int[][] questions) {
+    int n = questions.length;
+    long[] best = new long[n + 1];                   // best[i] = most points from questions i..n-1; best[n] = 0
+    for (int i = n - 1; i >= 0; i--) {
+        int points = questions[i][0], brainpower = questions[i][1];
+        int next = Math.min(n, i + brainpower + 1);  // the first question allowed after solving i
+        best[i] = Math.max(best[i + 1],              // skip question i
+                           points + best[next]);     // solve it, then jump
+    }
+    return best[0];
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** Up to 10⁵ questions of 10⁵ points each is 10¹⁰, so `best` must be `long`. Clamp the jump with `Math.min(n, …)` or it reads past the array. Test a single question and `[[1,1],[2,2],[3,3],[4,4],[5,5]]` → 7.
+
+</details>
+
+<details><summary>Solution 4 · Minimum Cost For Tickets</summary>
+
+**Idea.** **State:** `cost[d]` = the cheapest way to cover every travel day up to day `d`. **Transition:** on a non-travel day nothing new is needed, so `cost[d] = cost[d − 1]`. On a travel day, the last pass bought covers day `d`: a 1-day pass (`cost[d − 1] + costs[0]`), a 7-day pass bought on day `d − 6` (`cost[d − 7] + costs[1]`), or a 30-day pass (`cost[d − 30] + costs[2]`). Indices below 0 are clamped to 0. **Answer:** `cost[lastDay]`.
+
+```java
+public int mincostTickets(int[] days, int[] costs) {
+    int lastDay = days[days.length - 1];
+    boolean[] travel = new boolean[lastDay + 1];
+    for (int d : days) travel[d] = true;
+    int[] cost = new int[lastDay + 1];               // cost[d] = cheapest cover for all travel days <= d
+    for (int d = 1; d <= lastDay; d++) {
+        if (!travel[d]) {
+            cost[d] = cost[d - 1];                   // no travel today: nothing new to buy
+            continue;
+        }
+        cost[d] = Math.min(cost[d - 1] + costs[0],                   // the last pass: 1 day
+                  Math.min(cost[Math.max(0, d - 7)] + costs[1],      // 7 days, covering d-6..d
+                           cost[Math.max(0, d - 30)] + costs[2]));   // 30 days, covering d-29..d
+    }
+    return cost[lastDay];
+}
+```
+
+**Complexity:** O(lastDay) time and space, at most 365.
+
+**Trap:** Clamp `d − 7` and `d − 30` at 0: a pass bought "before day 1" is fine. Don't assume the 1-day pass is cheapest per day, or that a 30-day pass is only worth it with many trips: costs can be in any order (e.g. a 7-day pass cheaper than a 1-day pass). Test a single travel day.
+
+</details>
+
+<details><summary>Solution 5 · Perfect Squares</summary>
+
+**Idea.** **State:** `fewest[m]` = the fewest perfect squares that sum to `m`. **Last decision:** the last square used is some `k²` ≤ `m`, which leaves `m − k²` to make as cheaply as possible: `fewest[m] = 1 + min over k of fewest[m − k²]`. **Base:** `fewest[0] = 0`. **Order:** increasing `m`, since every option uses a smaller amount. **Answer:** `fewest[n]`.
+
+```java
+public int numSquares(int n) {
+    int[] fewest = new int[n + 1];                   // fewest[m] = fewest perfect squares summing to m
+    for (int m = 1; m <= n; m++) {
+        fewest[m] = m;                               // m ones always works: an upper bound
+        for (int k = 1; k * k <= m; k++) {
+            fewest[m] = Math.min(fewest[m], fewest[m - k * k] + 1);   // the last square is k*k
+        }
+    }
+    return fewest[n];
+}
+```
+
+**Complexity:** O(n·√n) time, O(n) space.
+
+**Trap:** Greedy "take the largest square first" fails: 12 = 9 + 1 + 1 + 1 (4 squares), but 4 + 4 + 4 needs only 3. Test 12 → 3, 13 → 2 and 1 → 1.
+
+</details>
+
+<details><summary>Solution 6 · Partition Array for Maximum Sum</summary>
+
+**Idea.** A segmentation, so the last decision is the **last segment** (DP2). **State:** `best[i]` = the largest sum for the first `i` elements. **Transition:** the last segment is `arr[i − len .. i − 1]` for `len` = 1…k, worth `len × its maximum`, plus `best[i − len]`. Growing the segment leftwards one element at a time keeps its maximum up to date in O(1). **Base:** `best[0] = 0`. **Answer:** `best[n]`.
+
+```java
+public int maxSumAfterPartitioning(int[] arr, int k) {
+    int n = arr.length;
+    int[] best = new int[n + 1];                     // best[i] = largest sum for the first i elements
+    for (int i = 1; i <= n; i++) {
+        int segMax = 0;
+        for (int len = 1; len <= k && len <= i; len++) {    // the last segment is arr[i-len..i-1]
+            segMax = Math.max(segMax, arr[i - len]);         // it grows leftwards: update its max
+            best[i] = Math.max(best[i], best[i - len] + segMax * len);
+        }
+    }
+    return best[n];
+}
+```
+
+**Complexity:** O(n·k) time, O(n) space.
+
+**Trap:** Stop at `len <= i` as well as `len <= k`, or `arr[i − len]` goes below index 0. Keep `segMax` across the inner loop instead of rescanning the segment each time, which would make it O(n·k²). Test `[1]` with `k = 1` → 1 and `k = n` (one segment: n × max).
+
+</details>
+
+<details><summary>Solution 7 · Maximum Sum Circular Subarray</summary>
+
+**Idea.** A circular subarray either doesn't wrap, which is ordinary Kadane (the best sum ending at each index), or it wraps around the end. A wrapping subarray is everything **except** a middle block, so the best one is `total − (the smallest subarray sum)`. Run Kadane for the maximum and the minimum in the same pass (keeping both extremes, as in DP3). If every number is negative, the "wrap" would remove the whole array and leave an empty subarray, so return the Kadane maximum.
+
+```java
+public int maxSubarraySumCircular(int[] nums) {
+    int total = 0;
+    int maxEnding = 0, bestMax = Integer.MIN_VALUE;  // Kadane for the largest sum
+    int minEnding = 0, bestMin = Integer.MAX_VALUE;  // Kadane for the smallest sum
+    for (int x : nums) {
+        total += x;
+        maxEnding = Math.max(x, maxEnding + x);      // extend, or start again at x
+        bestMax = Math.max(bestMax, maxEnding);
+        minEnding = Math.min(x, minEnding + x);
+        bestMin = Math.min(bestMin, minEnding);
+    }
+    if (bestMax < 0) return bestMax;                 // all negative: the wrap case would be empty
+    return Math.max(bestMax, total - bestMin);       // no wrap, or everything except the smallest middle
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** The all-negative case: on `[−3, −2, −3]`, `total − bestMin` = 0, which is the empty subarray and not allowed. The answer is −2. Test `[5, −3, 5]` → 10, which needs the wrap.
+
+</details>
+
+<details><summary>Solution 8 · Extra Characters in a String</summary>
+
+**Idea.** A segmentation like Word Break (DP2), with a cost. **State:** `fewest[i]` = the fewest extra characters in the first `i` characters. **Last decision:** either character `i − 1` is extra (`fewest[i − 1] + 1`), or some dictionary word `s[j, i)` ends at `i` (`fewest[j]`). **Base:** `fewest[0] = 0`. **Answer:** `fewest[n]`. A `HashSet` of the words makes each check one lookup.
+
+```java
+public int minExtraChar(String s, String[] dictionary) {
+    Set<String> words = new HashSet<>(Arrays.asList(dictionary));
+    int n = s.length();
+    int[] fewest = new int[n + 1];                   // fewest[i] = fewest extra characters in the first i
+    for (int i = 1; i <= n; i++) {
+        fewest[i] = fewest[i - 1] + 1;               // character i-1 is extra
+        for (int j = 0; j < i; j++) {                // or a dictionary word s[j, i) ends here
+            if (words.contains(s.substring(j, i))) fewest[i] = Math.min(fewest[i], fewest[j]);
+        }
+    }
+    return fewest[n];
+}
+```
+
+**Complexity:** O(n³) time with the substring hashing (n ≤ 50), O(n + dictionary) space.
+
+**Trap:** Unlike Word Break, the answer is never "impossible": skipping a character is always an option, so `fewest[i − 1] + 1` is the starting value. Test `"sayhelloworld"` → 3 and a string with no dictionary word in it (answer `n`).
+
+</details>
+
+<details><summary>Solution Stretch 1 · Filling Bookcase Shelves</summary>
+
+**Idea.** The books stay in order, so this is a segmentation: the last decision is the **last shelf**. **State:** `best[i]` = the least total height for the first `i` books. **Transition:** the last shelf holds books `j..i−1`, as long as their widths fit; it costs their tallest height, plus `best[j]`. Walking `j` leftwards from `i − 1` updates the width and the height in O(1) and can stop as soon as the shelf is too wide. **Base:** `best[0] = 0`. **Answer:** `best[n]`.
+
+```java
+public int minHeightShelves(int[][] books, int shelfWidth) {
+    int n = books.length;
+    int[] best = new int[n + 1];                     // best[i] = least total height for the first i books
+    for (int i = 1; i <= n; i++) {
+        best[i] = Integer.MAX_VALUE;
+        int width = 0, height = 0;
+        for (int j = i - 1; j >= 0; j--) {           // the last shelf holds books j..i-1
+            width += books[j][0];
+            if (width > shelfWidth) break;           // too wide: more books only make it wider
+            height = Math.max(height, books[j][1]);  // the shelf is as tall as its tallest book
+            best[i] = Math.min(best[i], best[j] + height);
+        }
+    }
+    return best[n];
+}
+```
+
+**Complexity:** O(n²) time in the worst case, O(n) space.
+
+**Trap:** Greedy "fill each shelf as full as possible" fails: putting a short book on a shelf with a tall one can be cheaper than finishing the current shelf. Every book is at most `shelfWidth` wide, so `j = i − 1` always fits and `best[i]` never stays at `MAX_VALUE`. Test a single book.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Word Break II</summary>
+
+**Idea.** Word Break, but you must list every split, not just say whether one exists. Memoise, per start index, the list of all sentences that split `s[start..]`. A sentence is a first word `s[start, end)` from the dictionary followed by any sentence for `s[end..]`. **Base:** at the end of the string there is exactly one split, the empty sentence. The memo means each suffix is solved once, however many paths reach it.
+
+```java
+public List<String> wordBreak(String s, List<String> wordDict) {
+    return sentencesFrom(s, 0, new HashSet<>(wordDict), new HashMap<>());
+}
+
+// Every way to split s[start..] into words, each joined into a sentence. Memoised per start index.
+private List<String> sentencesFrom(String s, int start, Set<String> words, Map<Integer, List<String>> memo) {
+    if (memo.containsKey(start)) return memo.get(start);
+    List<String> result = new ArrayList<>();
+    if (start == s.length()) {
+        result.add("");                                   // one way to split nothing: the empty sentence
+    } else {
+        for (int end = start + 1; end <= s.length(); end++) {
+            String word = s.substring(start, end);        // the first word is s[start, end)
+            if (!words.contains(word)) continue;
+            for (String rest : sentencesFrom(s, end, words, memo)) {
+                result.add(rest.isEmpty() ? word : word + " " + rest);
+            }
+        }
+    }
+    memo.put(start, result);
+    return result;
+}
+```
+
+**Complexity:** O(n² + total output size): n suffixes, each trying n first words, plus building every sentence. The output itself can be exponential in n, which is why n ≤ 20.
+
+**Trap:** The base case must return a list holding `""`, not an empty list. An empty list means "no way to split", and then no sentence is ever built. Don't add a space after the last word: join with `" "` only when `rest` is non-empty. Test `"catsandog"` → `[]`.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Minimum Difficulty of a Job Schedule</summary>
+
+**Idea.** A segmentation with a fixed number of pieces, so the state needs the day count too. **State:** `best[day][i]` = the least total difficulty for the first `i` jobs done in exactly `day` days. **Transition:** the last day does jobs `j..i−1` and costs their maximum, plus `best[day − 1][j]`. Every day needs at least one job, so `i ≥ day` and `j ≥ day − 1`. **Base:** `best[0][0] = 0`. **Answer:** `best[d][n]`, or −1 when there are fewer jobs than days.
+
+```java
+public int minDifficulty(int[] jobDifficulty, int d) {
+    int n = jobDifficulty.length;
+    if (n < d) return -1;                                // every day needs at least one job
+    final int INF = Integer.MAX_VALUE / 2;
+    int[][] best = new int[d + 1][n + 1];                // best[day][i] = least difficulty, first i jobs in `day` days
+    for (int[] row : best) Arrays.fill(row, INF);
+    best[0][0] = 0;
+    for (int day = 1; day <= d; day++) {
+        for (int i = day; i <= n; i++) {                 // at least one job per day so far
+            int dayMax = 0;
+            for (int j = i - 1; j >= day - 1; j--) {     // the last day does jobs j..i-1
+                dayMax = Math.max(dayMax, jobDifficulty[j]);
+                best[day][i] = Math.min(best[day][i], best[day - 1][j] + dayMax);
+            }
+        }
+    }
+    return best[d][n];
+}
+```
+
+**Complexity:** O(d·n²) time, O(d·n) space (n ≤ 300, d ≤ 10).
+
+**Trap:** Check `n < d` first: the problem wants −1, not `INF`. Use `INF = MAX_VALUE / 2` so that `INF + dayMax` can't overflow. Test `[9, 9, 9]` with `d = 4` → −1 and `[1, 1, 1]` with `d = 3` → 3.
+
+</details>
+
 ---
 
 ## 11. Self-test
