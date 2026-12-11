@@ -387,6 +387,300 @@ The last row is worth remembering. **Hashing finds prefixes *equal* to a target.
 Block Sum → P1 (2D) · Binary Subarrays → P2 · Car Pooling → P5 · Nice Subarrays → P2 after the odd → 1 transform · Continuous Subarray Sum → P3 with the earliest index · Equal XOR → P4 prefix XOR + pair counting · Divisible by P → P3 with the latest index · Wonderful → P4, equal or one flag apart · Submatrices → P1 rows + P2 columns · Stamping → 2D P1 + 2D P5
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Matrix Block Sum</summary>
+
+**Idea.** Every answer cell is the sum of a rectangle: rows `r − k … r + k` and columns `c − k … c + k`, cut off at the grid's edges. Build the 2D prefix array once (Worked P1b). Then each rectangle costs one inclusion–exclusion step. Clamp the corners and write them half-open, and the formula stays the same everywhere.
+
+```java
+public int[][] matrixBlockSum(int[][] mat, int k) {
+    int rows = mat.length, cols = mat[0].length;
+    int[][] prefix = new int[rows + 1][cols + 1];      // prefix[r][c] = sum of rows [0, r) × columns [0, c)
+    for (int r = 0; r < rows; r++)
+        for (int c = 0; c < cols; c++)
+            prefix[r + 1][c + 1] = prefix[r][c + 1] + prefix[r + 1][c] - prefix[r][c] + mat[r][c];
+    int[][] answer = new int[rows][cols];
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            // The block around (r, c), clamped to the grid, as half-open [r1, r2) × [c1, c2).
+            int r1 = Math.max(0, r - k), r2 = Math.min(rows, r + k + 1);
+            int c1 = Math.max(0, c - k), c2 = Math.min(cols, c + k + 1);
+            answer[r][c] = prefix[r2][c2] - prefix[r1][c2] - prefix[r2][c1] + prefix[r1][c1];
+        }
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(m·n) time, O(m·n) space.
+
+**Trap:** Clamp before you look anything up: `r − k` can be negative and `r + k + 1` can pass `rows`. With the half-open `[r1, r2)`, the upper bound is clamped to `rows`, not `rows − 1`. Test `k` larger than the grid: every cell holds the total.
+
+</details>
+
+<details><summary>Solution 2 · Binary Subarrays With Sum</summary>
+
+**Idea.** The first row of the §2 table: for each right end, count the earlier prefixes equal to `prefix − goal`. The values are 0 or 1, so every prefix sum is in `[0, n]`, and an `int[n + 1]` replaces the hash map.
+
+```java
+public int numSubarraysWithSum(int[] nums, int goal) {
+    int[] countOfPrefix = new int[nums.length + 1];    // prefix sums of 0s and 1s lie in [0, n]: an array is enough
+    countOfPrefix[0] = 1;                               // P[0] = 0: the empty prefix
+    int prefix = 0, count = 0;
+    for (int x : nums) {
+        prefix += x;                                                      // prefix == P[r+1]
+        if (prefix - goal >= 0) count += countOfPrefix[prefix - goal];    // query first...
+        countOfPrefix[prefix]++;                                          // ...then insert
+    }
+    return count;
+}
+```
+
+**Complexity:** O(n) time, O(n) space.
+
+**Trap:** Seed `countOfPrefix[0] = 1` for the empty prefix, and query before inserting: with `goal = 0`, inserting first counts empty subarrays. `[0, 0, 0, 0, 0], goal 0` → 15. Guard `prefix − goal ≥ 0` before using it as an index.
+
+</details>
+
+<details><summary>Solution 3 · Car Pooling</summary>
+
+**Idea.** A difference array over locations (Worked P5). A trip adds its passengers at `from` and removes them at `to`. One prefix-sum pass then gives the number of people in the car at each location; if it ever passes `capacity`, the answer is `false`.
+
+```java
+public boolean carPooling(int[][] trips, int capacity) {
+    int[] diff = new int[1001];                  // locations 0..1000
+    for (int[] trip : trips) {
+        diff[trip[1]] += trip[0];                // they get in at `from`...
+        diff[trip[2]] -= trip[0];                // ...and are out again at `to`: half-open [from, to)
+    }
+    int inCar = 0;
+    for (int change : diff) {
+        inCar += change;                         // passengers in the car at this location
+        if (inCar > capacity) return false;
+    }
+    return true;
+}
+```
+
+**Complexity:** O(n + L) time for L = 1001 locations, O(L) space.
+
+**Trap:** Passengers leave **at** `to`, so a trip covers the half-open `[from, to)`. A trip ending at 5 and another starting at 5 never share the car: `[[2,1,5],[3,5,7]]` with capacity 3 is `true`. The array needs index 1000, so its size is 1001.
+
+</details>
+
+<details><summary>Solution 4 · Count Number of Nice Subarrays</summary>
+
+**Idea.** Transform first (Worked P2): odd → 1, even → 0. A nice subarray then has sum exactly `k`, which is Binary Subarrays again. The prefix is the number of odd values so far, so an array of size `n + 1` holds the counts.
+
+```java
+public int numberOfSubarrays(int[] nums, int k) {
+    int[] countOfPrefix = new int[nums.length + 1];   // prefix = how many odd values so far, in [0, n]
+    countOfPrefix[0] = 1;                              // P[0] = 0
+    int odds = 0, count = 0;
+    for (int x : nums) {
+        odds += x % 2;                                 // odd -> 1, even -> 0 (the values are positive)
+        if (odds >= k) count += countOfPrefix[odds - k];   // query first...
+        countOfPrefix[odds]++;                             // ...then insert
+    }
+    return count;
+}
+```
+
+**Complexity:** O(n) time, O(n) space.
+
+**Trap:** `x % 2` is 1 for odd numbers only because the values are positive; for negatives it gives −1, so use `x & 1` or `Math.floorMod` in that case. Test `[2, 4, 6], k = 1` → 0.
+
+</details>
+
+<details><summary>Solution 5 · Continuous Subarray Sum</summary>
+
+**Idea.** Worked P3: a subarray sum is a multiple of `k` exactly when its two prefixes leave the same remainder. Here the length must be at least 2, so store the **first** index of each remainder (as Worked P2 does) and check that the current index is at least 2 past it.
+
+```java
+public boolean checkSubarraySum(int[] nums, int k) {
+    Map<Integer, Integer> firstIndexOf = new HashMap<>();   // remainder -> earliest i with P[i] % k == remainder
+    firstIndexOf.put(0, 0);                                  // P[0] = 0
+    long prefix = 0;                                         // a remainder below k (up to 2^31 - 1) plus 10^9: long
+    for (int i = 0; i < nums.length; i++) {
+        prefix = (prefix + nums[i]) % k;                     // nums[i] >= 0, so % is never negative here
+        Integer first = firstIndexOf.putIfAbsent((int) prefix, i + 1);   // keeps only the FIRST index
+        if (first != null && i + 1 - first >= 2) return true;            // equal remainders, length >= 2
+    }
+    return false;
+}
+```
+
+**Complexity:** O(n) time, O(min(n, k)) space.
+
+**Trap:** `k` can be as large as 2³¹ − 1, so a remainder plus `nums[i]` (up to 10⁹) overflows `int`: keep the running prefix in a `long`. Keep the **first** index, never overwrite it: `[5, 0, 0, 0], k = 3` must be `true`. `[0], k = 1` is `false` (length 1), and `[0, 0], k = 1` is `true`.
+
+</details>
+
+<details><summary>Solution 6 · Count Triplets That Can Form Two Arrays of Equal XOR</summary>
+
+**Idea.** `a == b` exactly when `a ^ b == 0`, and `a ^ b` is the XOR of the whole range `arr[i..k]`. With prefix XORs (§4), that range is 0 exactly when `prefix[i] == prefix[k + 1]`. The split point `j` doesn't matter then, so each such pair `(i, k)` gives `k − i` triplets.
+
+```java
+public int countTriplets(int[] arr) {
+    int n = arr.length;
+    int[] prefix = new int[n + 1];                     // prefix[i] = XOR of arr[0, i)
+    for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] ^ arr[i];
+    int count = 0;
+    for (int i = 0; i < n; i++) {
+        for (int k = i + 1; k < n; k++) {
+            // a == b  <=>  a ^ b == 0  <=>  XOR of arr[i..k] is 0  <=>  prefix[i] == prefix[k + 1]
+            if (prefix[i] == prefix[k + 1]) count += k - i;   // then every j in (i, k] works
+        }
+    }
+    return count;
+}
+```
+
+**Complexity:** O(n²) time, which is fine for n ≤ 300; O(n) space. A map that keeps the count and the sum of the indices of each prefix value brings it down to O(n).
+
+**Trap:** `j` ranges over `i + 1 … k`, which is `k − i` choices, not `k − i + 1`. `k` starts at `i + 1`, because `j` needs room on both sides. Test `[1, 1, 1, 1, 1]` → 10.
+
+</details>
+
+<details><summary>Solution 7 · Make Sum Divisible by P</summary>
+
+**Idea.** Let `need = total % p`. Removing a subarray works exactly when its sum leaves the remainder `need`, i.e. when `P[l] ≡ P[r] − need (mod p)`. For each right end, look up the **latest** index whose remainder is `(prefix − need) mod p`, because the latest left end gives the shortest subarray.
+
+```java
+public int minSubarray(int[] nums, int p) {
+    long total = 0;                                          // up to 10^5 × 10^9: long
+    for (int x : nums) total += x;
+    int need = (int) (total % p);                            // the removed part must leave this remainder
+    if (need == 0) return 0;                                 // already divisible: remove nothing
+    Map<Integer, Integer> lastIndexOf = new HashMap<>();     // remainder -> LATEST i with P[i] % p == remainder
+    lastIndexOf.put(0, 0);                                   // P[0] = 0
+    int prefix = 0, best = nums.length;
+    for (int i = 0; i < nums.length; i++) {
+        prefix = (int) (((long) prefix + nums[i]) % p);      // long: prefix + nums[i] can pass 2^31
+        int want = Math.floorMod(prefix - need, p);          // P[l] must leave this remainder
+        Integer l = lastIndexOf.get(want);
+        if (l != null) best = Math.min(best, i + 1 - l);
+        lastIndexOf.put(prefix, i + 1);                      // overwrite: the latest index gives the shortest
+    }
+    return best == nums.length ? -1 : best;                  // removing the whole array is not allowed
+}
+```
+
+**Complexity:** O(n) time, O(min(n, p)) space.
+
+**Trap:** Three traps. The total is up to 10¹⁴, so use `long`. `prefix − need` can be negative, so use `Math.floorMod`, not `%`. And removing the whole array is not allowed, so an answer of length `n` means −1: `[1, 2, 3], p = 7` → −1. If the total is already divisible, return 0.
+
+</details>
+
+<details><summary>Solution 8 · Number of Wonderful Substrings</summary>
+
+**Idea.** A 10-bit parity state per prefix, as in Worked P4. A substring has at most one odd letter when its two prefix states are **equal** (no odd letter) or differ in **exactly one** bit (one odd letter). So for each prefix, add the count of the equal state and of the 10 states one flip away. Then record the current state.
+
+```java
+public long wonderfulSubstrings(String word) {
+    long[] countOfState = new long[1 << 10];   // parity state of letters a..j -> how many prefixes had it
+    countOfState[0] = 1;                       // the empty prefix: every count is even
+    int state = 0;
+    long count = 0;                            // up to ~n²/2 = 5·10^9 substrings: long
+    for (int i = 0; i < word.length(); i++) {
+        state ^= 1 << (word.charAt(i) - 'a');  // flip this letter's parity flag
+        count += countOfState[state];          // equal states: every letter even
+        for (int b = 0; b < 10; b++) {
+            count += countOfState[state ^ (1 << b)];   // one flag apart: only letter b is odd
+        }
+        countOfState[state]++;                 // only now does this prefix join the past
+    }
+    return count;
+}
+```
+
+**Complexity:** O(10 · n) time, O(2¹⁰) space.
+
+**Trap:** The answer can reach about n²/2 = 5·10⁹, so `count` must be `long`. Seed the empty prefix (`countOfState[0] = 1`), and look up before you insert, or each prefix counts itself. Test `"aba"` → 4 and `"he"` → 2.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Number of Submatrices That Sum to Target</summary>
+
+**Idea.** Fix the top row and the bottom row. Collapse the rows between them into one array: `colSum[c]` is the sum of column `c` from `top` to `bottom`, updated by adding one row as `bottom` moves down. Every submatrix with those rows is a subarray of `colSum`, so count the subarrays with sum `target` using Worked P2a's prefix map.
+
+```java
+public int numSubmatrixSumTarget(int[][] matrix, int target) {
+    int rows = matrix.length, cols = matrix[0].length;
+    int count = 0;
+    for (int top = 0; top < rows; top++) {
+        int[] colSum = new int[cols];          // colSum[c] = sum of column c over rows [top, bottom]
+        for (int bottom = top; bottom < rows; bottom++) {
+            for (int c = 0; c < cols; c++) colSum[c] += matrix[bottom][c];
+            // Rows top..bottom are fixed: now it's 1D. Count subarrays of colSum with sum == target (Worked P2a).
+            Map<Integer, Integer> countOfPrefix = new HashMap<>();
+            countOfPrefix.put(0, 1);           // P[0] = 0
+            int prefix = 0;
+            for (int c = 0; c < cols; c++) {
+                prefix += colSum[c];
+                count += countOfPrefix.getOrDefault(prefix - target, 0);
+                countOfPrefix.merge(prefix, 1, Integer::sum);
+            }
+        }
+    }
+    return count;
+}
+```
+
+**Complexity:** O(rows² · cols) time, O(cols) space. Fix the shorter side for speed.
+
+**Trap:** Use a fresh map (seeded with `{0 → 1}`) for every `(top, bottom)` pair: prefixes from another pair of rows mean nothing here. Negative values are allowed, so a sliding window won't work. Test `[[1, −1], [−1, 1]], 0` → 5.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Stamping the Grid</summary>
+
+**Idea.** Three passes. (1) 2D prefix sums of the occupied cells tell, in O(1), whether a stamp-sized rectangle is completely empty. (2) Stamps may overlap, so place one at **every** position where it fits; record each with a 2D difference array (+1, −1, −1, +1 at its four corners). (3) 2D prefix sums of that difference array give how many stamps cover each cell. Every empty cell needs at least one.
+
+```java
+public boolean possibleToStamp(int[][] grid, int stampHeight, int stampWidth) {
+    int rows = grid.length, cols = grid[0].length;
+    // 1. 2D prefix sums of the occupied cells, to ask "is this rectangle completely empty?" in O(1).
+    int[][] occupied = new int[rows + 1][cols + 1];
+    for (int r = 0; r < rows; r++)
+        for (int c = 0; c < cols; c++)
+            occupied[r + 1][c + 1] = occupied[r][c + 1] + occupied[r + 1][c] - occupied[r][c] + grid[r][c];
+    // 2. Place a stamp at every top-left corner where it covers only empty cells. Stamps may
+    //    overlap, so placing all of them is safe. Mark each in a 2D difference array: 4 corners.
+    int[][] diff = new int[rows + 1][cols + 1];
+    for (int r = 0; r + stampHeight <= rows; r++) {
+        for (int c = 0; c + stampWidth <= cols; c++) {
+            int r2 = r + stampHeight, c2 = c + stampWidth;          // the stamp covers [r, r2) × [c, c2)
+            int inside = occupied[r2][c2] - occupied[r][c2] - occupied[r2][c] + occupied[r][c];
+            if (inside == 0) {
+                diff[r][c]++;
+                diff[r][c2]--;
+                diff[r2][c]--;
+                diff[r2][c2]++;
+            }
+        }
+    }
+    // 3. 2D prefix sums of diff: covered[r + 1][c + 1] = how many stamps cover cell (r, c).
+    int[][] covered = new int[rows + 1][cols + 1];
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            covered[r + 1][c + 1] = covered[r][c + 1] + covered[r + 1][c] - covered[r][c] + diff[r][c];
+            if (grid[r][c] == 0 && covered[r + 1][c + 1] == 0) return false;   // an empty cell no stamp reaches
+        }
+    }
+    return true;
+}
+```
+
+**Complexity:** O(m·n) time and space.
+
+**Trap:** The two 2D steps use the same inclusion–exclusion signs; re-derive them from the A/B/C/D picture. The difference array needs one extra row and column for the `−1` at `r2` and `c2`. A stamp larger than the grid fits nowhere, so any empty cell makes the answer `false`; a grid with no empty cell is always `true`.
+
+</details>
+
 ---
 
 ## 11. Self-test

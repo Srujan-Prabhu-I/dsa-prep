@@ -552,6 +552,525 @@ For each problem, write the **contract** (what the recursive function returns or
 Circular Game → B1 (Josephus recurrence `(winner(n − 1, k) + k) % n`) · Subsets II → B2 + skip rule · Phone → B2 product of choices · Combination Sum → B4 with reuse · Palindrome Partitioning → B4 over cut positions · IP → B5 with length pruning · Add Parentheses → B1 divide and conquer · Concatenated Unique → B2 with a 26-letter `boolean[]` · Matchsticks → B5 (sort descending, skip equal sides) · Sudoku → B5 with `boolean` tables · Add Operators → B7 carrying the last term · K Equal Subsets → B5 pruning (bitmask DP in Ch 32) · Invalid Parentheses → B7 with a minimum-removal bound
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Find the Winner of the Circular Game</summary>
+
+**Idea.** Contract: `winner(n, k)` returns the 0-indexed seat of the winner. With one friend, it's seat 0. With n friends, the first one out sits at `(k − 1) % n`, and the game restarts from the next seat, `k % n`, with n − 1 friends. Renumber the survivors from that seat: the winner is `winner(n − 1, k)` there, which is `k` seats further on in the old numbering, wrapped with `% n`. That replaces the simulation with a five-line recurrence.
+
+```java
+public int findTheWinner(int n, int k) {
+    return winner(n, k) + 1;                // the problem numbers the friends from 1
+}
+
+// Contract: the 0-indexed position of the winner among n friends in a circle, counting k.
+private int winner(int n, int k) {
+    if (n == 1) return 0;                   // one friend left: they win
+    // The first friend out sits at (k - 1) % n, and counting restarts at k % n.
+    // Renumber the n - 1 survivors from there: the winner is winner(n - 1, k) in the new
+    // numbering, which is k places further on in the old one.
+    return (winner(n - 1, k) + k) % n;
+}
+```
+
+**Complexity:** O(n) time, O(n) stack depth (n ≤ 500, so safe). Simulating with a list costs O(n²).
+
+**Trap:** The recurrence works on 0-indexed seats; the problem numbers friends from 1, so add 1 only once, at the outside. Test `n = 1` (answer 1) and `k = 1` (the last friend, n, wins).
+
+</details>
+
+<details><summary>Solution 2 · Subsets II</summary>
+
+**Idea.** Worked B2's second shape (choose the next element from `start`), on a sorted copy, plus Combination Sum II's same-level skip. Two equal values tried as the *same next element* would build the same subsets, so skip a value equal to the one just before it at this level. Using equal values at different levels is still allowed, which is how `[2, 2]` appears.
+
+```java
+public List<List<Integer>> subsetsWithDup(int[] nums) {
+    int[] sorted = nums.clone();
+    Arrays.sort(sorted);                                    // equal values become adjacent
+    List<List<Integer>> result = new ArrayList<>();
+    extend(sorted, 0, new ArrayList<>(), result);
+    return result;
+}
+
+// Record `chosen`, then try each possible NEXT element from nums[start..].
+private void extend(int[] nums, int start, List<Integer> chosen, List<List<Integer>> result) {
+    result.add(new ArrayList<>(chosen));                    // every node is a subset
+    for (int i = start; i < nums.length; i++) {
+        if (i > start && nums[i] == nums[i - 1]) continue;  // this value was already tried as the next element
+        chosen.add(nums[i]);
+        extend(nums, i + 1, chosen, result);
+        chosen.remove(chosen.size() - 1);                   // undo
+    }
+}
+```
+
+**Complexity:** O(n · 2ⁿ) time in the worst case (all values distinct), O(n) extra space besides the output.
+
+**Trap:** Sort first, or equal values aren't next to each other and the skip misses them. The test is `i > start`, not `i > 0`: with `i > 0`, `[2, 2]` and `[1, 2, 2]` disappear from `[1, 2, 2]`.
+
+</details>
+
+<details><summary>Solution 3 · Letter Combinations of a Phone Number</summary>
+
+**Idea.** One level per digit; the choices at a level are that digit's letters. A shared `StringBuilder` holds the letters chosen so far: append, recurse, delete. A full-length string is one answer, so the output is the product of the choices.
+
+```java
+private static final String[] LETTERS = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+
+public List<String> letterCombinations(String digits) {
+    List<String> result = new ArrayList<>();
+    if (digits.isEmpty()) return result;               // no digits: an empty list, not [""]
+    build(digits, 0, new StringBuilder(), result);
+    return result;
+}
+
+// sb holds one letter for each digit in digits[0..i); choose a letter for digits[i].
+private void build(String digits, int i, StringBuilder sb, List<String> result) {
+    if (i == digits.length()) {
+        result.add(sb.toString());
+        return;
+    }
+    for (char c : LETTERS[digits.charAt(i) - '0'].toCharArray()) {
+        sb.append(c);
+        build(digits, i + 1, sb, result);
+        sb.deleteCharAt(sb.length() - 1);              // undo
+    }
+}
+```
+
+**Complexity:** O(4ⁿ · n) time for n digits (at most 4 letters each, and each answer costs n to copy).
+
+**Trap:** An empty `digits` must return an empty list. Without the early return, the base case fires at once and returns `[""]`. Remember that 7 and 9 have four letters each.
+
+</details>
+
+<details><summary>Solution 4 · Combination Sum</summary>
+
+**Idea.** Worked B4 with two changes. The candidates are distinct, so no skip rule is needed. And a candidate may be reused, so the recursive call passes `i` instead of `i + 1`. Only looking forward from `start` still makes each combination appear once, in non-decreasing order.
+
+```java
+public List<List<Integer>> combinationSum(int[] candidates, int target) {
+    int[] c = candidates.clone();
+    Arrays.sort(c);                                         // sorted, so we can stop early
+    List<List<Integer>> result = new ArrayList<>();
+    combine(c, 0, target, new ArrayList<>(), result);
+    return result;
+}
+
+// Choose the next element from c[start..]; `remaining` is how much is still needed.
+private void combine(int[] c, int start, int remaining, List<Integer> path, List<List<Integer>> result) {
+    if (remaining == 0) {
+        result.add(new ArrayList<>(path));
+        return;
+    }
+    for (int i = start; i < c.length; i++) {
+        if (c[i] > remaining) break;                        // sorted: nothing later fits either
+        path.add(c[i]);
+        combine(c, i, remaining - c[i], path, result);      // i, not i + 1: c[i] may be used again
+        path.remove(path.size() - 1);
+    }
+}
+```
+
+**Complexity:** Exponential: the number of nodes is bounded by the number of non-decreasing sequences with sum ≤ target. LeetCode keeps the answer count below 150.
+
+**Trap:** Recursing with `start = 0` instead of `i` gives `[2, 2, 3]`, `[2, 3, 2]` and `[3, 2, 2]` as separate answers. `break` (not `continue`) is correct only because the array is sorted. Test `[2], target 1` → `[]`.
+
+</details>
+
+<details><summary>Solution 5 · Palindrome Partitioning</summary>
+
+**Idea.** The decision at each level is where the next piece ends. From `start`, try every `end`; recurse only when `s[start..end)` is a palindrome. When `start` reaches the end of the string, the pieces so far are one answer. It's Worked B4's "choose the next one from `start`" over cut positions.
+
+```java
+public List<List<String>> partition(String s) {
+    List<List<String>> result = new ArrayList<>();
+    cut(s, 0, new ArrayList<>(), result);
+    return result;
+}
+
+// `pieces` splits s[0..start) into palindromes; decide where the next piece s[start..end) ends.
+private void cut(String s, int start, List<String> pieces, List<List<String>> result) {
+    if (start == s.length()) {
+        result.add(new ArrayList<>(pieces));
+        return;
+    }
+    for (int end = start + 1; end <= s.length(); end++) {
+        if (!isPalindrome(s, start, end - 1)) continue;     // only palindromic pieces
+        pieces.add(s.substring(start, end));
+        cut(s, end, pieces, result);
+        pieces.remove(pieces.size() - 1);                   // undo
+    }
+}
+
+private boolean isPalindrome(String s, int lo, int hi) {   // inclusive [lo, hi]
+    while (lo < hi) {
+        if (s.charAt(lo++) != s.charAt(hi--)) return false;
+    }
+    return true;
+}
+```
+
+**Complexity:** O(n · 2ⁿ) time in the worst case (`"aaaa…"`: every cut works), O(n) stack depth.
+
+**Trap:** Save a **copy** of `pieces`. `end` runs up to and including `s.length()`, so the last piece can reach the end of the string. Test `"a"` → `[["a"]]` and `"aab"`.
+
+</details>
+
+<details><summary>Solution 6 · Restore IP Addresses</summary>
+
+**Idea.** Exactly four levels, one per piece; each piece is 1–3 digits. The prune at the top does the heavy lifting: the characters left must fit the pieces left, at least 1 and at most 3 each. A piece is valid when it is ≤ 255 and has no leading zero (only `"0"` itself may start with 0).
+
+```java
+public List<String> restoreIpAddresses(String s) {
+    List<String> result = new ArrayList<>();
+    place(s, 0, new ArrayList<>(), result);
+    return result;
+}
+
+// `parts` holds the pieces cut from s[0..start); choose the next piece of 1-3 digits.
+private void place(String s, int start, List<String> parts, List<String> result) {
+    int left = s.length() - start, piecesLeft = 4 - parts.size();
+    if (left < piecesLeft || left > 3 * piecesLeft) return;     // prune: the rest can't fit
+    if (piecesLeft == 0) {                                       // here left == 0 as well
+        result.add(String.join(".", parts));
+        return;
+    }
+    for (int len = 1; len <= 3 && start + len <= s.length(); len++) {
+        String piece = s.substring(start, start + len);
+        if (len > 1 && piece.charAt(0) == '0') break;            // leading zero: longer pieces have it too
+        if (Integer.parseInt(piece) > 255) break;                // longer pieces are bigger still
+        parts.add(piece);
+        place(s, start + len, parts, result);
+        parts.remove(parts.size() - 1);                          // undo
+    }
+}
+```
+
+**Complexity:** At most 3⁴ = 81 leaves, so O(1) work for any input (the prune rejects strings longer than 12 at once).
+
+**Trap:** `"0"` is a valid piece but `"01"` and `"00"` are not. Both `break`s are safe because a longer piece keeps the leading zero and only grows. Test `"0000"` → `["0.0.0.0"]` and `"101023"` (five answers).
+
+</details>
+
+<details><summary>Solution 7 · Different Ways to Add Parentheses</summary>
+
+**Idea.** Divide and conquer with a contract: the method returns every value its expression can take. Every full parenthesisation has one operator that is done **last**. Try each operator as that last one, get all values of the left part and of the right part from the contract, and combine every pair. An expression with no operator is just a number: that's the base case.
+
+```java
+// Contract: returns the value of every way to fully parenthesise `expression` (repeats included).
+public List<Integer> diffWaysToCompute(String expression) {
+    List<Integer> values = new ArrayList<>();
+    for (int i = 0; i < expression.length(); i++) {
+        char op = expression.charAt(i);
+        if (op != '+' && op != '-' && op != '*') continue;
+        // Let op be the LAST operation done: split around it and trust the contract on both halves.
+        List<Integer> left = diffWaysToCompute(expression.substring(0, i));
+        List<Integer> right = diffWaysToCompute(expression.substring(i + 1));
+        for (int a : left) {
+            for (int b : right) {
+                values.add(op == '+' ? a + b : op == '-' ? a - b : a * b);
+            }
+        }
+    }
+    if (values.isEmpty()) values.add(Integer.parseInt(expression));   // base case: no operator, just a number
+    return values;
+}
+```
+
+**Complexity:** Exponential: the number of results is a Catalan number, about 4ⁿ / n^1.5 for n operators. The expression has at most 20 characters, so it runs instantly.
+
+**Trap:** Keep the duplicates: `"2*3-4*5"` returns −10 twice, because two different parenthesisations give it. The base case is "no operator found", so check `values.isEmpty()` **after** the loop; `"11"` must return `[11]`.
+
+</details>
+
+<details><summary>Solution 8 · Maximum Length of a Concatenated String with Unique Characters</summary>
+
+**Idea.** Worked B2's in/out decision for each string, returning a number instead of listing subsets. Contract: `best(i, used)` is the most letters we can still add from `arr[i..]`, given the letters already `used`. A string goes "in" only if it repeats none of its own letters and shares none with `used`; then mark its letters, recurse, and unmark them.
+
+```java
+public int maxLength(List<String> arr) {
+    return best(arr, 0, new boolean[26]);
+}
+
+// Contract: the most letters we can still ADD using arr[i..], given the letters already `used`.
+private int best(List<String> arr, int i, boolean[] used) {
+    if (i == arr.size()) return 0;
+    int answer = best(arr, i + 1, used);                      // arr[i] out
+    String word = arr.get(i);
+    if (fits(word, used)) {                                   // arr[i] in, if nothing clashes
+        for (char c : word.toCharArray()) used[c - 'a'] = true;
+        answer = Math.max(answer, word.length() + best(arr, i + 1, used));
+        for (char c : word.toCharArray()) used[c - 'a'] = false;   // undo
+    }
+    return answer;
+}
+
+// True when word repeats none of its own letters and shares none with `used`.
+private boolean fits(String word, boolean[] used) {
+    boolean[] mine = new boolean[26];
+    for (char c : word.toCharArray()) {
+        if (used[c - 'a'] || mine[c - 'a']) return false;
+        mine[c - 'a'] = true;
+    }
+    return true;
+}
+```
+
+**Complexity:** O(2ⁿ · 26) time for n ≤ 16 strings, O(n) stack depth.
+
+**Trap:** A string like `"aa"` clashes with itself, so it can never be used; checking only against `used` lets it in. The undo is safe because `fits` proved none of the word's letters were in `used` before. Test `["aa", "bb"]` → 0.
+
+</details>
+
+<details><summary>Solution 9 · Matchsticks to Square</summary>
+
+**Idea.** Four sides, each needing `total / 4`. Place the sticks one at a time, longest first, trying each side that won't overflow. Two prunings make it fast. Long sticks first means bad branches fail near the top. And if a side has the same length as an earlier side, putting the stick there gives the same search again, so skip it (this also tries only one empty side).
+
+```java
+public boolean makesquare(int[] matchsticks) {
+    int total = 0;
+    for (int m : matchsticks) total += m;                 // at most 15 × 10^8 = 1.5·10^9: fits in int
+    if (total % 4 != 0) return false;
+    int side = total / 4;
+    int[] sticks = matchsticks.clone();
+    Arrays.sort(sticks);
+    reverse(sticks);                                      // longest first: bad branches fail sooner
+    if (sticks[0] > side) return false;
+    return place(sticks, 0, new int[4], side);
+}
+
+// Contract: can sticks[i..] be added to the four sides so that every side reaches exactly `side`?
+private boolean place(int[] sticks, int i, int[] sides, int side) {
+    if (i == sticks.length) return true;                  // none overfilled and the total is 4·side: all equal
+    for (int j = 0; j < 4; j++) {
+        if (sides[j] + sticks[i] > side) continue;        // would overfill this side
+        if (sameAsEarlierSide(sides, j)) continue;        // same length as an earlier side: same search again
+        sides[j] += sticks[i];
+        if (place(sticks, i + 1, sides, side)) return true;
+        sides[j] -= sticks[i];                            // undo
+    }
+    return false;
+}
+
+private boolean sameAsEarlierSide(int[] sides, int j) {
+    for (int k = 0; k < j; k++) {
+        if (sides[k] == sides[j]) return true;
+    }
+    return false;
+}
+
+private void reverse(int[] a) {
+    for (int lo = 0, hi = a.length - 1; lo < hi; lo++, hi--) {
+        int t = a[lo];
+        a[lo] = a[hi];
+        a[hi] = t;
+    }
+}
+```
+
+**Complexity:** O(4ⁿ) in the worst case for n ≤ 15 sticks; the prunings make real inputs run in milliseconds.
+
+**Trap:** Check `total % 4` and "longest stick ≤ side" before searching. The base case needs no check: every stick is placed, no side is over `side`, and the total is `4 · side`, so all four are exactly `side`. The total is at most 1.5·10⁹, which still fits in `int`.
+
+</details>
+
+<details><summary>Solution 10 · Sudoku Solver</summary>
+
+**Idea.** Walk the cells in order, `cell = r * 9 + c`. Skip given digits; at an empty cell, try each digit that is free in its row, column and box, using three `boolean` tables (box index from Ch 5). Return `true` up the whole chain as soon as cell 81 is reached, so the filled board stays in place.
+
+```java
+public void solveSudoku(char[][] board) {
+    boolean[][] inRow = new boolean[9][9], inCol = new boolean[9][9], inBox = new boolean[9][9];
+    for (int r = 0; r < 9; r++) {
+        for (int c = 0; c < 9; c++) {
+            if (board[r][c] == '.') continue;
+            int d = board[r][c] - '1';                            // digit '1'..'9' → index 0..8
+            inRow[r][d] = inCol[c][d] = inBox[(r / 3) * 3 + c / 3][d] = true;
+        }
+    }
+    fill(board, 0, inRow, inCol, inBox);
+}
+
+// Contract: fills every empty cell from cell number `cell` (= r * 9 + c) onwards; true if it can.
+private boolean fill(char[][] board, int cell, boolean[][] inRow, boolean[][] inCol, boolean[][] inBox) {
+    if (cell == 81) return true;                                  // every cell is filled
+    int r = cell / 9, c = cell % 9;
+    if (board[r][c] != '.') return fill(board, cell + 1, inRow, inCol, inBox);   // a given digit: skip it
+    int b = (r / 3) * 3 + c / 3;
+    for (int d = 0; d < 9; d++) {
+        if (inRow[r][d] || inCol[c][d] || inBox[b][d]) continue;  // prune immediately
+        board[r][c] = (char) ('1' + d);
+        inRow[r][d] = inCol[c][d] = inBox[b][d] = true;
+        if (fill(board, cell + 1, inRow, inCol, inBox)) return true;   // solved: keep the board as it is
+        inRow[r][d] = inCol[c][d] = inBox[b][d] = false;          // undo
+        board[r][c] = '.';
+    }
+    return false;
+}
+```
+
+**Complexity:** Exponential in the worst case, but the tables prune so hard that real puzzles take milliseconds.
+
+**Trap:** Load the givens into the tables **before** searching. When the search succeeds, return immediately without undoing; otherwise the undo wipes the answer and the board ends up back at the start. Undo both the table entries and the cell on failure.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Expression Add Operators</summary>
+
+**Idea.** At each level, choose the next operand `num[i..j]` and the operator in front of it. Carry the expression's `value` and its `last` term, with its sign. `+` and `−` just add or subtract the operand. For `*`, the last term binds tighter, so take it back out and put the product in: `value − last + last × next`, and the new last term is `last × next`. Like Worked B7, only valid expressions are ever built.
+
+```java
+public List<String> addOperators(String num, int target) {
+    List<String> result = new ArrayList<>();
+    build(num, target, 0, 0, 0, new StringBuilder(), result);
+    return result;
+}
+
+// sb holds an expression for num[0..i) whose value is `value`; `last` is its last term, with
+// its sign. A '*' has to take that term back out: value - last + last * next.
+private void build(String num, int target, int i, long value, long last,
+                   StringBuilder sb, List<String> result) {
+    if (i == num.length()) {
+        if (value == target) result.add(sb.toString());
+        return;
+    }
+    int lengthBefore = sb.length();
+    long next = 0;
+    for (int j = i; j < num.length(); j++) {
+        if (j > i && num.charAt(i) == '0') break;          // "05" is not a number; only "0" is
+        next = next * 10 + (num.charAt(j) - '0');          // the operand num[i..j]; long: up to 10 digits
+        String operand = num.substring(i, j + 1);
+        if (i == 0) {                                      // the first operand has no operator before it
+            sb.append(operand);
+            build(num, target, j + 1, next, next, sb, result);
+            sb.setLength(lengthBefore);                    // undo
+        } else {
+            sb.append('+').append(operand);
+            build(num, target, j + 1, value + next, next, sb, result);
+            sb.setLength(lengthBefore);
+            sb.append('-').append(operand);
+            build(num, target, j + 1, value - next, -next, sb, result);
+            sb.setLength(lengthBefore);
+            sb.append('*').append(operand);
+            build(num, target, j + 1, value - last + last * next, last * next, sb, result);
+            sb.setLength(lengthBefore);
+        }
+    }
+}
+```
+
+**Complexity:** O(4ⁿ · n) time for n ≤ 10 digits (three operators or "keep going" between digits, and copying each answer).
+
+**Trap:** Use `long`: a 10-digit operand like `9999999999` overflows `int`. A multi-digit operand can't start with `0`, so `"05"` is cut off, but `"0"` alone is fine: `"105", 5` gives `"1*0+5"` and `"10-5"`. The first operand gets no operator.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Partition to K Equal Sum Subsets</summary>
+
+**Idea.** Matchsticks with k buckets instead of 4. Each bucket must reach `total / k`. Place the numbers largest first, into any bucket that won't overflow, and skip a bucket whose current sum equals an earlier bucket's, because that branch would repeat a search already done.
+
+```java
+public boolean canPartitionKSubsets(int[] nums, int k) {
+    int total = 0;
+    for (int x : nums) total += x;
+    if (total % k != 0) return false;
+    int target = total / k;
+    int[] sorted = nums.clone();
+    Arrays.sort(sorted);
+    reverse(sorted);                                       // largest first: bad branches fail sooner
+    if (sorted[0] > target) return false;
+    return place(sorted, 0, new int[k], target);
+}
+
+// Contract: can nums[i..] be added to the buckets so that every bucket reaches exactly `target`?
+private boolean place(int[] nums, int i, int[] buckets, int target) {
+    if (i == nums.length) return true;                     // none overfilled and the total is k·target: all equal
+    for (int b = 0; b < buckets.length; b++) {
+        if (buckets[b] + nums[i] > target) continue;       // would overfill this bucket
+        if (sameAsEarlierBucket(buckets, b)) continue;     // same sum as an earlier bucket: same search again
+        buckets[b] += nums[i];
+        if (place(nums, i + 1, buckets, target)) return true;
+        buckets[b] -= nums[i];                             // undo
+    }
+    return false;
+}
+
+private boolean sameAsEarlierBucket(int[] buckets, int b) {
+    for (int j = 0; j < b; j++) {
+        if (buckets[j] == buckets[b]) return true;
+    }
+    return false;
+}
+
+private void reverse(int[] a) {
+    for (int lo = 0, hi = a.length - 1; lo < hi; lo++, hi--) {
+        int t = a[lo];
+        a[lo] = a[hi];
+        a[hi] = t;
+    }
+}
+```
+
+**Complexity:** O(kⁿ) in the worst case for n ≤ 16; sorting and the equal-bucket skip make it run in milliseconds. Bitmask DP (Ch 32) gives a guaranteed O(n · 2ⁿ).
+
+**Trap:** Without the equal-bucket skip, an impossible input like 16 numbers into 8 buckets explores every bucket order and times out. Check `total % k` and "largest ≤ target" first.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Remove Invalid Parentheses</summary>
+
+**Idea.** First count the minimum removals: scan left to right, matching each `)` with an earlier `(`; unmatched ones of each kind must go. Then backtrack, removing exactly that many `(` and `)`, and keep the strings that are valid. Like Worked B4, removals go in increasing index order (`start`), and among a run of equal characters only the first is tried, since removing any of them gives the same string.
+
+```java
+public List<String> removeInvalidParentheses(String s) {
+    int removeOpen = 0, removeClose = 0;              // the minimum number of each that MUST go
+    for (char c : s.toCharArray()) {
+        if (c == '(') {
+            removeOpen++;
+        } else if (c == ')') {
+            if (removeOpen > 0) removeOpen--;         // closes an earlier '('
+            else removeClose++;                       // nothing to close: must be removed
+        }
+    }
+    List<String> result = new ArrayList<>();
+    remove(s, 0, removeOpen, removeClose, result);
+    return result;
+}
+
+// Remove exactly `open` '(' and `close` ')' from s, choosing only indices >= start.
+private void remove(String s, int start, int open, int close, List<String> result) {
+    if (open == 0 && close == 0) {
+        if (isValid(s)) result.add(s);
+        return;
+    }
+    for (int i = start; i < s.length(); i++) {
+        char c = s.charAt(i);
+        if (i > start && c == s.charAt(i - 1)) continue;   // removing either of two equal neighbours: same string
+        String without = s.substring(0, i) + s.substring(i + 1);
+        if (c == '(' && open > 0) remove(without, i, open - 1, close, result);
+        else if (c == ')' && close > 0) remove(without, i, open, close - 1, result);
+    }
+}
+
+private boolean isValid(String s) {
+    int balance = 0;
+    for (char c : s.toCharArray()) {
+        if (c == '(') balance++;
+        else if (c == ')' && --balance < 0) return false;   // a ')' with nothing to close
+    }
+    return balance == 0;
+}
+```
+
+**Complexity:** O(2ⁿ · n) in the worst case for n ≤ 25, but the exact-count bound keeps it small.
+
+**Trap:** After removing index `i`, the next search starts at `i`, not `i + 1`, because the string got one shorter. The equal-neighbour skip is what keeps duplicates out of the answer: `"())"` must return `["()"]` once. Strings with only letters, like `"a"`, and `")("` → `[""]` are the edge cases.
+
+</details>
+
 ---
 
 ## 10. Self-test

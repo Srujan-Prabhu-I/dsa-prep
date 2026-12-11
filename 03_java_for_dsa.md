@@ -691,6 +691,164 @@ Easiest first. Each problem exercises a trap from this chapter, and the key name
 Sqrt → J1 overflow: use `long mid` or compare `mid <= x / mid` · Pow → J1: copy `n` into a `long` before negating · atoi → J1 guarded accumulation · Divide → J1 edge case `MIN_VALUE / -1` · Fraction → J1 `long` + hashing remainders
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Sqrt(x)</summary>
+
+**Idea.** Binary search on the answer. The answer is the largest `r` with `r · r ≤ x`, and that test is "yes" for small `r` and "no" from some point on. So keep the last `mid` that passed and move right; on a fail, move left.
+
+```java
+public int mySqrt(int x) {
+    int lo = 0, hi = x, answer = 0;            // the answer lies in [0, x]
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;          // not (lo + hi) / 2: lo + hi can pass MAX_VALUE
+        if ((long) mid * mid <= x) {           // long: 46341 * 46341 overflows int
+            answer = mid;                      // mid fits; try something bigger
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(log x) time, O(1) space.
+
+**Trap:** `mid * mid` in `int` overflows once `mid` reaches 46 341, turns negative and passes the test. Cast to `long` first (or compare `mid <= x / mid`, with `mid ≥ 1`). Test `x = 0`, `x = 1` and `x = 2147483647` (answer 46340).
+
+</details>
+
+<details><summary>Solution 2 · Pow(x, n)</summary>
+
+**Idea.** Fast power. Each loop step halves the exponent: if it is odd, one `x` goes into the result; then the base is squared. That is xⁿ = (x · x)^(n/2), times one extra `x` when n is odd, so about 31 steps instead of 2·10⁹. A negative exponent becomes a positive one with base `1 / x`.
+
+```java
+public double myPow(double x, int n) {
+    long e = n;                     // copy into long BEFORE negating: -Integer.MIN_VALUE overflows int
+    if (e < 0) {
+        x = 1 / x;                  // x^(-e) = (1/x)^e
+        e = -e;
+    }
+    double result = 1;
+    while (e > 0) {
+        if (e % 2 == 1) result *= x;   // odd exponent: take one x out
+        x *= x;                         // x^e = (x·x)^(e/2)
+        e /= 2;
+    }
+    return result;
+}
+```
+
+**Complexity:** O(log |n|) time, O(1) space.
+
+**Trap:** `-n` for `n = Integer.MIN_VALUE` is still `Integer.MIN_VALUE` in `int`, so the loop never runs as intended. Copy `n` into a `long` before negating. Test `myPow(1.0, Integer.MIN_VALUE)` → 1 and `myPow(2.0, Integer.MIN_VALUE)` → 0.
+
+</details>
+
+<details><summary>Solution 3 · String to Integer (atoi)</summary>
+
+**Idea.** Three plain steps: skip the spaces, read one optional sign, read digits until the first non-digit. Build the magnitude like Worked J1, and check **before** each `result * 10 + digit` whether it would pass `Integer.MAX_VALUE`. If it would, clamp at once.
+
+```java
+public int myAtoi(String s) {
+    int i = 0, n = s.length();
+    while (i < n && s.charAt(i) == ' ') i++;                 // 1. skip leading spaces
+    int sign = 1;
+    if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
+        if (s.charAt(i) == '-') sign = -1;                   // 2. at most one sign
+        i++;
+    }
+    int result = 0;                                          // the magnitude, built digit by digit
+    while (i < n && s.charAt(i) >= '0' && s.charAt(i) <= '9') {
+        int digit = s.charAt(i) - '0';
+        // 3. Guard BEFORE result * 10 + digit can overflow (Worked J1).
+        if (result > Integer.MAX_VALUE / 10
+                || (result == Integer.MAX_VALUE / 10 && digit > 7)) {
+            return sign == 1 ? Integer.MAX_VALUE : Integer.MIN_VALUE;   // clamp
+        }
+        result = result * 10 + digit;
+        i++;
+    }
+    return sign * result;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** One guard is enough for both signs. `"-2147483648"` trips the guard on its last digit (8 > 7) and returns `MIN_VALUE`, which is the right answer. Test `"+-12"` → 0, `"   -042"` → −42, `"2147483648"` → `MAX_VALUE` and `"-91283472332"` → `MIN_VALUE`.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Divide Two Integers</summary>
+
+**Idea.** Handle the single overflowing case, `MIN_VALUE / -1`, first. Then work with absolute values in `long`. Repeatedly double the divisor while it still fits in what's left, subtract that biggest chunk, and add the matching power of two to the quotient. This is long division in base 2, using only addition and subtraction.
+
+```java
+public int divide(int dividend, int divisor) {
+    if (dividend == Integer.MIN_VALUE && divisor == -1) return Integer.MAX_VALUE;  // the one overflow
+    boolean negative = (dividend < 0) != (divisor < 0);
+    long a = Math.abs((long) dividend), b = Math.abs((long) divisor);   // long: |MIN_VALUE| fits
+    long quotient = 0;
+    while (a >= b) {
+        long chunk = b, times = 1;              // chunk = b · times
+        while (chunk + chunk <= a) {            // double while the doubled chunk still fits
+            chunk += chunk;
+            times += times;
+        }
+        a -= chunk;                             // take the biggest doubled chunk out
+        quotient += times;
+    }
+    return (int) (negative ? -quotient : quotient);
+}
+```
+
+**Complexity:** O(log² n) time: up to 31 chunks, each found by up to 31 doublings. O(1) space.
+
+**Trap:** `Math.abs(Integer.MIN_VALUE)` is still negative in `int`, so cast to `long` before `abs`. The true answer of `MIN_VALUE / -1` is 2³¹, one more than `MAX_VALUE`, so it must return `MAX_VALUE`. Test `MIN_VALUE / 1`, `MIN_VALUE / MIN_VALUE` and `1 / MIN_VALUE`.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Fraction to Recurring Decimal</summary>
+
+**Idea.** Do long division by hand. After the integer part, each step multiplies the remainder by 10 and writes one digit. The digits depend only on the remainder, so the first time a remainder comes back, everything from its first appearance repeats. A `HashMap` from remainder to the position of its digit tells you where to put the `(`.
+
+```java
+public String fractionToDecimal(int numerator, int denominator) {
+    if (numerator == 0) return "0";                     // avoids "-0"
+    StringBuilder sb = new StringBuilder();
+    if ((numerator < 0) != (denominator < 0)) sb.append('-');
+    long num = Math.abs((long) numerator);              // long: Math.abs(Integer.MIN_VALUE) is negative in int
+    long den = Math.abs((long) denominator);
+    sb.append(num / den);                               // the integer part
+    long remainder = num % den;
+    if (remainder == 0) return sb.toString();
+    sb.append('.');
+    Map<Long, Integer> positionOf = new HashMap<>();    // remainder -> index in sb of the digit it produces
+    while (remainder != 0) {
+        int start = positionOf.getOrDefault(remainder, -1);
+        if (start >= 0) {                               // seen this remainder before: digits repeat from there
+            sb.insert(start, '(');
+            sb.append(')');
+            return sb.toString();
+        }
+        positionOf.put(remainder, sb.length());
+        remainder *= 10;                                // long division: bring down a 0
+        sb.append(remainder / den);
+        remainder %= den;
+    }
+    return sb.toString();                               // the decimal ended
+}
+```
+
+**Complexity:** O(d) time and space, where d is the number of digits written (at most the denominator, since there are only that many remainders).
+
+**Trap:** Use `long`: `Math.abs(Integer.MIN_VALUE)` overflows in `int`, and `remainder * 10` can pass 2³¹. Work out the sign separately, and return `"0"` early so that `0 / -5` doesn't print `"-0"`. Test `-50 / 8` → `"-6.25"`, `1 / 6` → `"0.1(6)"` and `Integer.MIN_VALUE / -1` → `"2147483648"`.
+
+</details>
+
 ---
 
 ## 20. Ready to move on when

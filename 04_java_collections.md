@@ -315,6 +315,80 @@ System.out.println("all 100000 operations agree");
 Sort by Frequency → J2 comparator + `StringBuilder` · Multiset lab → J2 TreeMap idioms (§6)
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Sort Characters By Frequency</summary>
+
+**Idea.** Count each character in an `int[128]`, since every character is ASCII. Put the distinct characters in a list and sort it by count, highest first, with `Integer.compare`. Then write each character `count` times into one `StringBuilder`. Only the distinct characters are sorted, so the sort is tiny.
+
+```java
+public String frequencySort(String s) {
+    int[] count = new int[128];                       // s holds letters and digits: all ASCII
+    for (char c : s.toCharArray()) count[c]++;
+    List<Character> distinct = new ArrayList<>();
+    for (char c = 0; c < 128; c++) {
+        if (count[c] > 0) distinct.add(c);
+    }
+    distinct.sort((a, b) -> Integer.compare(count[b], count[a]));   // higher count first
+    StringBuilder sb = new StringBuilder(s.length());
+    for (char c : distinct) {
+        for (int k = 0; k < count[c]; k++) sb.append(c);
+    }
+    return sb.toString();
+}
+```
+
+**Complexity:** O(n + d log d) time for d distinct characters (d ≤ 62), so O(n). O(n) space for the output.
+
+**Trap:** Build the result with a `StringBuilder`. `result += c` in a loop copies the whole string every time, which is O(n²) on a long input. Ties may come out in either order: `"tree"` → `"eert"` and `"eetr"` are both accepted. Upper and lower case are different characters (`"Aabb"`).
+
+</details>
+
+<details><summary>Solution 2 · TreeMap multiset lab</summary>
+
+**Idea.** A `TreeMap` from value to count, where every stored count is at least 1. Then the map's keys are exactly the distinct values present, so `firstKey`, `lastKey`, `floorKey` and `higherKey` answer `min`, `max`, `floor` and `higher` directly. A separate `size` field counts copies, because `counts.size()` only counts distinct keys. Put it in a file with `import java.util.*;` and run the chapter's stress test against it.
+
+```java
+final class IntMultiset {
+    private final TreeMap<Integer, Integer> counts = new TreeMap<>();   // value -> copies (always >= 1)
+    private int size = 0;                                               // total copies, kept up to date
+
+    void add(int x) {
+        counts.merge(x, 1, Integer::sum);
+        size++;
+    }
+
+    boolean removeOne(int x) {
+        Integer c = counts.get(x);
+        if (c == null) return false;          // check FIRST: merge(x, -1, ...) would insert a count of -1
+        if (c == 1) counts.remove(x);         // the last copy: drop the key, so min/max/floor never see it
+        else counts.put(x, c - 1);
+        size--;
+        return true;
+    }
+
+    int count(int x) { return counts.getOrDefault(x, 0); }
+
+    int size() { return size; }               // O(1): a TreeMap's size() counts keys, not copies
+
+    Integer min() { return counts.isEmpty() ? null : counts.firstKey(); }   // firstKey() throws when empty
+
+    Integer max() { return counts.isEmpty() ? null : counts.lastKey(); }
+
+    Integer floor(int x) { return counts.floorKey(x); }       // null when nothing is <= x: keep it Integer
+
+    Integer higher(int x) { return counts.higherKey(x); }
+}
+```
+
+**Complexity:** O(log n) for every operation except `size()`, which is O(1). O(d) space for d distinct values.
+
+**Trap:** Two traps, both caught by the stress test. `removeOne` of a missing value must return `false` **without** touching the map: `merge(x, -1, …)` would store a count of −1, and `min()` would then report a value that isn't there. And a key whose count reaches 0 must be removed, or `floor`/`higher` keep finding it. Test `min()` on an empty multiset (`firstKey()` throws there) and `removeOne` on an empty one.
+
+</details>
+
 ---
 
 ## 12. Ready to move on when
