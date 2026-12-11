@@ -350,6 +350,393 @@ O(|s| · |t|). The final answer is guaranteed to fit in 32 bits. Intermediate en
 Uncrossed → Q2 (it's LCS) · ASCII Delete → weighted Q2 · String Chain → Q1-style over sorted lengths · Divisible Subset → Q1 + reconstruction · Number of LIS → Q1 with counts · Insertion Steps → Q3 (n − LPS) · Interleaving → Q2 on a prefix grid · Ideal Subsequence → a DP over the last letter · Russian Doll → sort (w ↑, h ↓) + Q1 · Mountain → Q1 from both sides · Wildcard → Q4 · Partitioning II → Q3 table + a cut DP · Supersequence → Q2 + reconstruction
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Uncrossed Lines</summary>
+
+**Idea.** A set of lines that don't cross connects equal numbers in the same order in both arrays, and that is exactly a common subsequence. So the answer is the LCS of the two arrays, and the code is Q2a with `int` arrays in place of strings.
+
+```java
+public int maxUncrossedLines(int[] nums1, int[] nums2) {
+    int n = nums1.length, m = nums2.length;
+    int[][] lines = new int[n + 1][m + 1];      // lines[i][j] = the answer for nums1[0..i) and nums2[0..j)
+    for (int i = 1; i <= n; i++)
+        for (int j = 1; j <= m; j++)
+            lines[i][j] = (nums1[i - 1] == nums2[j - 1])
+                    ? lines[i - 1][j - 1] + 1                         // connect the two last numbers
+                    : Math.max(lines[i - 1][j], lines[i][j - 1]);    // one of them stays unconnected
+    return lines[n][m];
+}
+```
+
+**Complexity:** O(n·m) time and space.
+
+**Trap:** The picture is the whole problem: once you see "no crossing = same order on both sides", there is nothing new to code. Test arrays with no common value (answer 0).
+
+</details>
+
+<details><summary>Solution 2 · Minimum ASCII Delete Sum for Two Strings</summary>
+
+**Idea.** Same table shape as LCS, but now each deleted character costs its ASCII value and we minimise. If the last characters are equal, keep both for free. Otherwise one of them must be deleted: try both and pay that character's code.
+
+```java
+public int minimumDeleteSum(String s1, String s2) {
+    int n = s1.length(), m = s2.length();
+    int[][] cost = new int[n + 1][m + 1];       // cost[i][j] = cheapest way to make s1[0..i) and s2[0..j) equal
+    for (int i = 1; i <= n; i++) cost[i][0] = cost[i - 1][0] + s1.charAt(i - 1);   // delete all of s1's prefix
+    for (int j = 1; j <= m; j++) cost[0][j] = cost[0][j - 1] + s2.charAt(j - 1);   // delete all of s2's prefix
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= m; j++) {
+            char a = s1.charAt(i - 1), b = s2.charAt(j - 1);
+            if (a == b) {
+                cost[i][j] = cost[i - 1][j - 1];                  // keep both last characters, free
+            } else {
+                cost[i][j] = Math.min(cost[i - 1][j] + a,         // delete s1's last character
+                                      cost[i][j - 1] + b);        // delete s2's last character
+            }
+        }
+    }
+    return cost[n][m];
+}
+```
+
+**Complexity:** O(n·m) time and space.
+
+**Trap:** Row 0 and column 0 are not zeros here. Turning a prefix into the empty string means deleting every character, so they hold running ASCII sums. `cost[i - 1][j] + a` adds the `char` as its number, which is what we want.
+
+</details>
+
+<details><summary>Solution 3 · Longest String Chain</summary>
+
+**Idea.** A predecessor is always one character shorter, so sorting by length puts every predecessor before its word. Then `best[word]` = 1 + the best over the words you get by deleting one character, like Q1's "ending at i" state. A map finds each candidate predecessor in O(1).
+
+```java
+public int longestStrChain(String[] words) {
+    Arrays.sort(words, (x, y) -> x.length() - y.length());   // every predecessor comes before its word
+    Map<String, Integer> best = new HashMap<>();             // best[word] = longest chain ending at word
+    int answer = 0;
+    for (String word : words) {
+        int len = 1;                                         // the word on its own
+        for (int i = 0; i < word.length(); i++) {
+            String pred = word.substring(0, i) + word.substring(i + 1);   // remove character i
+            len = Math.max(len, best.getOrDefault(pred, 0) + 1);
+        }
+        best.put(word, len);
+        answer = Math.max(answer, len);
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(n log n + n·L²) time, where L ≤ 16 is the word length (L deletions, each building a string of length L). O(n·L) space for the map.
+
+**Trap:** Generate predecessors by **removing** a character from the current word, not by inserting into a shorter one (26 letters × L positions is much more work). A word whose predecessor isn't in the list still has a chain of length 1.
+
+</details>
+
+<details><summary>Solution 4 · Largest Divisible Subset</summary>
+
+**Idea.** After sorting, a set is valid exactly when each element divides the next one, because divisibility chains: if a | b and b | c, then a | c. So this is Q1 with "divides" in place of "is smaller": `len[i]` = the longest chain ending at `nums[i]`. A `parent` array rebuilds the chain.
+
+```java
+public List<Integer> largestDivisibleSubset(int[] nums) {
+    Arrays.sort(nums);                          // now "divides" can only point from left to right
+    int n = nums.length;
+    int[] len = new int[n], parent = new int[n];
+    int last = 0;                               // where the best chain ends
+    for (int i = 0; i < n; i++) {
+        len[i] = 1;
+        parent[i] = -1;
+        for (int j = 0; j < i; j++) {
+            if (nums[i] % nums[j] == 0 && len[j] + 1 > len[i]) {
+                len[i] = len[j] + 1;            // extend the chain that ends at j
+                parent[i] = j;
+            }
+        }
+        if (len[i] > len[last]) last = i;
+    }
+    List<Integer> subset = new ArrayList<>();
+    for (int i = last; i != -1; i = parent[i]) subset.add(nums[i]);   // walk the chain back
+    return subset;
+}
+```
+
+**Complexity:** O(n²) time, O(n) space.
+
+**Trap:** Without sorting, `nums[i] % nums[j] == 0` misses pairs where the bigger number comes first. Any order of the answer is accepted. A single element is a valid subset of size 1.
+
+</details>
+
+<details><summary>Solution 5 · Number of Longest Increasing Subsequence</summary>
+
+**Idea.** Q1's O(n²) DP, but each index keeps a pair: the longest length ending there, and how many subsequences reach that length. A longer length from j replaces the count; the same length from another j adds to it. At the end, add the counts of every index that reaches the overall best length.
+
+```java
+public int findNumberOfLIS(int[] nums) {
+    int n = nums.length;
+    int[] len = new int[n], count = new int[n];  // the longest length ending at i, and how many reach it
+    int bestLen = 0, answer = 0;
+    for (int i = 0; i < n; i++) {
+        len[i] = 1;
+        count[i] = 1;                            // nums[i] on its own
+        for (int j = 0; j < i; j++) {
+            if (nums[j] >= nums[i]) continue;    // must be strictly increasing
+            if (len[j] + 1 > len[i]) {           // a longer length: start counting again
+                len[i] = len[j] + 1;
+                count[i] = count[j];
+            } else if (len[j] + 1 == len[i]) {   // the same length another way: add the counts
+                count[i] += count[j];
+            }
+        }
+        if (len[i] > bestLen) { bestLen = len[i]; answer = count[i]; }
+        else if (len[i] == bestLen) answer += count[i];
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(n²) time, O(n) space.
+
+**Trap:** The answer is a sum over **all** indices with the best length, not just one. `[2, 2, 2, 2, 2]` gives 5: each single element is its own LIS. When a longer length appears, **reset** the count to `count[j]`; don't add to the old one.
+
+</details>
+
+<details><summary>Solution 6 · Minimum Insertion Steps to Make a String Palindrome</summary>
+
+**Idea.** Keep the longest palindromic subsequence (Q3b) as the core. Every other character needs one inserted copy on the opposite side to mirror it. So the answer is `n − LPS`, and fewer insertions are impossible, because the characters we never mirror form a palindromic subsequence.
+
+```java
+public int minInsertions(String s) {
+    int n = s.length();
+    int[][] lps = new int[n][n];                // lps[i][j] = longest palindromic subsequence of s[i..j]
+    for (int i = n - 1; i >= 0; i--) {
+        lps[i][i] = 1;
+        for (int j = i + 1; j < n; j++) {
+            if (s.charAt(i) == s.charAt(j)) lps[i][j] = lps[i + 1][j - 1] + 2;
+            else lps[i][j] = Math.max(lps[i + 1][j], lps[i][j - 1]);
+        }
+    }
+    return n - lps[0][n - 1];                   // every character outside the LPS needs a mirror inserted
+}
+```
+
+**Complexity:** O(n²) time and space.
+
+**Trap:** The fill order: `i` goes **down** and `j` goes **up**, so the inner substrings are ready. For `j = i + 1` with equal ends, `lps[i + 1][j − 1]` reads an empty range, which is 0 in a fresh array; that's correct. A string that is already a palindrome gives 0.
+
+</details>
+
+<details><summary>Solution 7 · Interleaving String</summary>
+
+**Idea.** A prefix grid like Q2: `ok[i][j]` asks whether the first `i + j` characters of `s3` can be built from `s1[0..i)` and `s2[0..j)`. The last of those characters came either from `s1` (then `ok[i−1][j]` must hold) or from `s2` (then `ok[i][j−1]` must hold).
+
+```java
+public boolean isInterleave(String s1, String s2, String s3) {
+    int n = s1.length(), m = s2.length();
+    if (n + m != s3.length()) return false;
+    boolean[][] ok = new boolean[n + 1][m + 1]; // ok[i][j] = s3[0..i+j) interleaves s1[0..i) and s2[0..j)
+    ok[0][0] = true;
+    for (int i = 0; i <= n; i++) {
+        for (int j = 0; j <= m; j++) {
+            char last = (i + j > 0) ? s3.charAt(i + j - 1) : ' ';
+            if (i > 0 && ok[i - 1][j] && s1.charAt(i - 1) == last) ok[i][j] = true;   // last came from s1
+            if (j > 0 && ok[i][j - 1] && s2.charAt(j - 1) == last) ok[i][j] = true;   // last came from s2
+        }
+    }
+    return ok[n][m];
+}
+```
+
+**Complexity:** O(n·m) time and space.
+
+**Trap:** Check `n + m == s3.length()` first, or index `i + j − 1` may run off `s3`. Row 0 and column 0 are filled by the same loop (one of the two cases simply doesn't apply), and `ok[0][0]` covers three empty strings.
+
+</details>
+
+<details><summary>Solution 8 · Longest Ideal Subsequence</summary>
+
+**Idea.** For a subsequence, only its **last letter** matters for the future. So the state is a letter, not an index: `best[c]` = the longest ideal subsequence seen so far that ends with letter `c`. A new letter `c` can follow any letter within `k` of it, so it extends the best of those.
+
+```java
+public int longestIdealString(String s, int k) {
+    int[] best = new int[26];                   // best[c] = longest ideal subsequence so far ending with letter c
+    for (int i = 0; i < s.length(); i++) {
+        int c = s.charAt(i) - 'a';
+        int longest = 0;
+        for (int d = Math.max(0, c - k); d <= Math.min(25, c + k); d++) {   // letters within k of c
+            longest = Math.max(longest, best[d]);
+        }
+        best[c] = longest + 1;                  // append this letter to the best of them
+    }
+    int answer = 0;
+    for (int b : best) answer = Math.max(answer, b);
+    return answer;
+}
+```
+
+**Complexity:** O(26·n) time, O(26) space.
+
+**Trap:** The range of letters to check must be clamped to `0..25`. The letter itself is in its own range (`|c − c| = 0`), so repeated letters are fine, even with `k = 0`.
+
+</details>
+
+<details><summary>Solution 9 · Russian Doll Envelopes</summary>
+
+**Idea.** Sort by width, and then a chain is an increasing subsequence of heights, which Q1's `tails` method finds in O(n log n). Envelopes of the **same** width can't nest, so sort their heights **descending**: then no two of them can be in one strictly increasing run.
+
+```java
+public int maxEnvelopes(int[][] envelopes) {
+    // Width ascending; for equal widths, height DESCENDING, so two of the same width can't chain.
+    Arrays.sort(envelopes, (x, y) -> x[0] != y[0] ? x[0] - y[0] : y[1] - x[1]);
+    int[] tails = new int[envelopes.length];    // Q1's tails, over the heights
+    int size = 0;
+    for (int[] e : envelopes) {
+        int h = e[1];
+        int lo = -1, hi = size;                  // the first k with tails[k] >= h
+        while (hi - lo > 1) {
+            int mid = lo + (hi - lo) / 2;
+            if (tails[mid] >= h) hi = mid; else lo = mid;
+        }
+        tails[hi] = h;
+        if (hi == size) size++;
+    }
+    return size;
+}
+```
+
+**Complexity:** O(n log n) time, O(n) space.
+
+**Trap:** With heights ascending inside the same width, `[1,1], [1,2], [1,3]` would count as a chain of 3, but none of them fits in another. The answer must be 1. n goes up to 10⁵, so the O(n²) DP is too slow here.
+
+</details>
+
+<details><summary>Solution 10 · Minimum Number of Removals to Make Mountain Array</summary>
+
+**Idea.** The kept elements must rise to a peak and then fall. Run Q1 from the left (`up[i]` = LIS ending at i) and from the right (`down[i]` = longest strictly decreasing subsequence starting at i). The longest mountain with peak i has `up[i] + down[i] − 1` elements; remove everything else.
+
+```java
+public int minimumMountainRemovals(int[] nums) {
+    int n = nums.length;
+    int[] up = new int[n], down = new int[n];   // LIS ending at i; longest decreasing from i
+    for (int i = 0; i < n; i++) {               // Q1's O(n²) DP from the left
+        up[i] = 1;
+        for (int j = 0; j < i; j++) if (nums[j] < nums[i]) up[i] = Math.max(up[i], up[j] + 1);
+    }
+    for (int i = n - 1; i >= 0; i--) {          // the same DP from the right
+        down[i] = 1;
+        for (int j = i + 1; j < n; j++) if (nums[j] < nums[i]) down[i] = Math.max(down[i], down[j] + 1);
+    }
+    int longest = 0;                            // the longest mountain we can keep
+    for (int i = 0; i < n; i++) {
+        if (up[i] >= 2 && down[i] >= 2) {       // a peak needs something on both sides
+            longest = Math.max(longest, up[i] + down[i] - 1);   // the peak is counted twice
+        }
+    }
+    return n - longest;
+}
+```
+
+**Complexity:** O(n²) time (n ≤ 1000), O(n) space. The `tails` method would make it O(n log n).
+
+**Trap:** A peak needs at least one element on **each** side, so skip any i with `up[i] == 1` or `down[i] == 1`. Without that check, a sorted run would count as a mountain. Equal neighbours don't count: both sides are strict.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Wildcard Matching</summary>
+
+**Idea.** Q4's prefix table with simpler cases. `?` matches any one character. A `*` either matches nothing (`match[i][j−1]`) or absorbs the last character of `s` and stays in play for more (`match[i−1][j]`). That second case is the same "keep j" move as in the regex problem.
+
+```java
+public boolean isMatch(String s, String p) {
+    int n = s.length(), m = p.length();
+    boolean[][] match = new boolean[n + 1][m + 1];   // match[i][j] = s[0..i) matches p[0..j)
+    match[0][0] = true;
+    for (int j = 1; j <= m; j++) match[0][j] = p.charAt(j - 1) == '*' && match[0][j - 1];   // only stars match ""
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= m; j++) {
+            char pc = p.charAt(j - 1);
+            if (pc == '*') {
+                match[i][j] = match[i][j - 1]        // the star matches nothing
+                           || match[i - 1][j];       // the star absorbs s[i-1] and stays available
+            } else {
+                match[i][j] = (pc == '?' || pc == s.charAt(i - 1)) && match[i - 1][j - 1];
+            }
+        }
+    }
+    return match[n][m];
+}
+```
+
+**Complexity:** O(n·m) time and space.
+
+**Trap:** The base row: an empty `s` is matched only by a pattern made of stars, so `match[0][j]` is true only while every character so far is `*`. Test `s = ""` with `p = "***"` (true) and `p = "?"` (false).
+
+</details>
+
+<details><summary>Solution Stretch 2 · Palindrome Partitioning II</summary>
+
+**Idea.** First build Q3's palindrome table `pal[i][j]`. Then a cut DP over prefixes: `pieces[i]` = the fewest palindromes that make up `s[0..i)`, found by trying every possible last piece `s[j..i)` that is a palindrome. The cuts are the pieces minus one.
+
+```java
+public int minCut(String s) {
+    int n = s.length();
+    boolean[][] pal = new boolean[n][n];        // pal[i][j] = s[i..j] is a palindrome
+    for (int i = n - 1; i >= 0; i--) {
+        for (int j = i; j < n; j++) {
+            pal[i][j] = s.charAt(i) == s.charAt(j) && (j - i < 2 || pal[i + 1][j - 1]);
+        }
+    }
+    int[] pieces = new int[n + 1];              // pieces[i] = fewest palindromes that make up s[0..i)
+    for (int i = 1; i <= n; i++) {
+        pieces[i] = i;                          // worst case: every character on its own
+        for (int j = 0; j < i; j++) {
+            if (pal[j][i - 1]) pieces[i] = Math.min(pieces[i], pieces[j] + 1);   // last piece is s[j..i)
+        }
+    }
+    return pieces[n] - 1;                       // k pieces need k - 1 cuts
+}
+```
+
+**Complexity:** O(n²) time and space (n ≤ 2000).
+
+**Trap:** In the table, `j − i < 2` covers lengths 1 and 2, where there is no inside to check; without it, `pal[i + 1][j − 1]` reads a cell that was never meant to be used. Counting pieces and subtracting 1 at the end avoids a confusing `−1` base case. A palindrome already needs 0 cuts.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Shortest Common Supersequence</summary>
+
+**Idea.** The LCS characters can be shared, and every other character must appear once. So build Q2a's LCS table, then walk back from `(n, m)` like the reconstruction in §3. A shared character is written once; on any other step, write the character of the side you step back on. Finally copy whatever is left of either string.
+
+```java
+public String shortestCommonSupersequence(String a, String b) {
+    int n = a.length(), m = b.length();
+    int[][] lcs = new int[n + 1][m + 1];        // Q2a's table
+    for (int i = 1; i <= n; i++)
+        for (int j = 1; j <= m; j++)
+            lcs[i][j] = (a.charAt(i - 1) == b.charAt(j - 1))
+                    ? lcs[i - 1][j - 1] + 1
+                    : Math.max(lcs[i - 1][j], lcs[i][j - 1]);
+    StringBuilder sb = new StringBuilder();     // built backwards
+    int i = n, j = m;
+    while (i > 0 && j > 0) {
+        if (a.charAt(i - 1) == b.charAt(j - 1)) { sb.append(a.charAt(i - 1)); i--; j--; }   // shared: once
+        else if (lcs[i - 1][j] >= lcs[i][j - 1]) { sb.append(a.charAt(i - 1)); i--; }      // a's character
+        else { sb.append(b.charAt(j - 1)); j--; }                                           // b's character
+    }
+    while (i > 0) sb.append(a.charAt(--i));     // whatever is left of a
+    while (j > 0) sb.append(b.charAt(--j));     // or of b
+    return sb.reverse().toString();
+}
+```
+
+**Complexity:** O(n·m) time and space.
+
+**Trap:** Don't forget the two `while` loops after the main walk: when one string runs out, the rest of the other must still be written. The result is built backwards, so reverse it. Its length must be `n + m − LCS`.
+
+</details>
+
 ---
 
 ## 11. Self-test
