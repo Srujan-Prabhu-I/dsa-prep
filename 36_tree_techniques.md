@@ -398,6 +398,434 @@ O((n + q) log n). **Each node is pushed at most once**, so the stack never holds
 Company I → L1 · Planets Queries I → L1 on a functional graph · Cycle Length → LCA in an implicit heap · Counting Paths → L2 + difference on tree · Path Queries → L4 with range update / point query
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · CSES Company Queries I</summary>
+
+**Idea.** "The k-th boss of x" is the k-th ancestor of x in the tree rooted at the general director. That's L1 exactly: build the lifting table with −1 past the root, then take the 2ʲ jump for every set bit j of k. Only the input and output change: the bosses come as a list, and everything is 1-based.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class CompanyQueriesI {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), q = in.nextInt();
+        int[] parent = new int[n];
+        parent[0] = -1;                                   // the general director has no boss
+        for (int i = 1; i < n; i++) parent[i] = in.nextInt() - 1;   // 0-based
+        TreeAncestor bosses = new TreeAncestor(n, parent);
+        StringBuilder out = new StringBuilder();
+        while (q-- > 0) {
+            int x = in.nextInt() - 1, k = in.nextInt();
+            int boss = bosses.getKthAncestor(x, k);
+            out.append(boss < 0 ? -1 : boss + 1).append('\n');      // back to 1-based
+        }
+        System.out.print(out);
+    }
+
+    static final class TreeAncestor {                    // L1's class
+        private final int[][] up;                         // up[j][v] = the 2^j-th ancestor of v, or -1
+
+        TreeAncestor(int n, int[] parent) {
+            int levels = 32 - Integer.numberOfLeadingZeros(n);       // 2^levels > n > any depth
+            up = new int[levels][];
+            up[0] = parent.clone();
+            for (int j = 1; j < levels; j++) {
+                up[j] = new int[n];
+                for (int v = 0; v < n; v++) {
+                    int half = up[j - 1][v];
+                    up[j][v] = half < 0 ? -1 : up[j - 1][half];
+                }
+            }
+        }
+
+        int getKthAncestor(int node, int k) {
+            if (k >= up[0].length) return -1;              // deeper than any node can be
+            for (int j = 0; k > 0 && node >= 0; j++, k >>= 1)
+                if ((k & 1) == 1) node = up[j][node];      // take the 2^j jump if bit j of k is set
+            return node;
+        }
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n log n) to build, O(log n) per query, O(n log n) memory.
+
+**Trap:** Keep the −1 convention and stop jumping once the node is −1, or `up[j][-1]` throws. Convert to 0-based on input and back on output, but print −1 as it is, not as 0. Test k larger than x's depth (the sample's `4 3` → −1).
+
+</details>
+
+<details><summary>Solution 2 · CSES Planets Queries I</summary>
+
+**Idea.** Each planet has exactly one teleport target, so "after k teleports" is the k-th step along a fixed `next` link: binary lifting works on this functional graph just as on a tree. `up[0]` is the target, and `up[j][v] = up[j − 1][up[j − 1][v]]`. Every planet has a next planet, so there's no −1 to guard, and cycles cause no trouble.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class PlanetsQueriesI {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), q = in.nextInt();
+        int levels = 30;                                  // 2^30 > 10^9 >= k
+        int[][] up = new int[levels][];
+        up[0] = new int[n];
+        for (int v = 0; v < n; v++) up[0][v] = in.nextInt() - 1;    // every planet has a target: no -1 anywhere
+        for (int j = 1; j < levels; j++) {
+            up[j] = new int[n];
+            for (int v = 0; v < n; v++) up[j][v] = up[j - 1][up[j - 1][v]];   // 2^j steps = 2^(j-1) steps, twice
+        }
+        StringBuilder out = new StringBuilder();
+        while (q-- > 0) {
+            int x = in.nextInt() - 1, k = in.nextInt();
+            for (int j = 0; k > 0; j++, k >>= 1)
+                if ((k & 1) == 1) x = up[j][x];           // take the 2^j jump if bit j of k is set
+            out.append(x + 1).append('\n');
+        }
+        System.out.print(out);
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n log k) to build, O(log k) per query; 30 levels × 2·10⁵ ints ≈ 24 MB.
+
+**Trap:** k goes up to 10⁹, not n, so the number of levels comes from k: 30 levels, since 2³⁰ > 10⁹. `32 − numberOfLeadingZeros(n)` would be too few. Test a planet that teleports to itself with k = 10⁹.
+
+</details>
+
+<details><summary>Solution 3 · Cycle Length Queries in a Tree</summary>
+
+**Idea.** The tree is labelled like a heap, so the parent of v is v / 2 and no table is needed. A larger label is never shallower than a smaller one, so repeatedly halve the **larger** of the two labels until they meet (at their LCA), counting the edges. The cycle is that path plus the one new edge.
+
+```java
+public int[] cycleLengthQueries(int n, int[][] queries) {
+    int[] answer = new int[queries.length];
+    for (int i = 0; i < queries.length; i++) {
+        int a = queries[i][0], b = queries[i][1], edges = 0;
+        while (a != b) {                       // a larger label is never shallower: lift it first
+            if (a > b) a /= 2;                 // the parent of v is v / 2 (heap labels)
+            else b /= 2;
+            edges++;
+        }
+        answer[i] = edges + 1;                 // the tree path, plus the new edge that closes the cycle
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(n) per query (at most 2n halvings), O(1) extra space.
+
+**Trap:** Add 1 for the new edge: the path from 5 to 3 has 3 edges, and the answer is 4. Halve the larger label, not both at once: at different depths, halving both can skip past the LCA.
+
+</details>
+
+<details><summary>Solution 4 · CSES Counting Paths</summary>
+
+**Idea.** A difference array on the tree. For a path (a, b) with LCA l, add +1 at a and at b, −1 at l, and −1 at l's parent. Then each node's answer is the sum of `diff` over its subtree. Inside the path, the two +1s reach exactly the path's nodes; l collects both, so it gives one back; above l nothing remains. Subtree sums come from adding each node into its parent in reverse BFS order.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class CountingPaths {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), m = in.nextInt();
+        List<List<Integer>> adj = new ArrayList<>();
+        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+        for (int i = 0; i < n - 1; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1;
+            adj.get(a).add(b);
+            adj.get(b).add(a);
+        }
+        int[] parent = new int[n], depth = new int[n];
+        int[] order = rootAt0(adj, parent, depth);
+        Lca lca = new Lca(parent, depth);
+
+        int[] diff = new int[n];                          // difference on the tree
+        while (m-- > 0) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1, l = lca.lca(a, b);
+            diff[a]++;
+            diff[b]++;
+            diff[l]--;                                    // a and b both counted l: keep it once
+            if (l != 0) diff[parent[l]]--;                // and stop the count above l
+        }
+        for (int i = n - 1; i > 0; i--) {                 // reverse BFS order: children before parents
+            int v = order[i];
+            diff[parent[v]] += diff[v];                   // diff[v] is now v's subtree sum
+        }
+        StringBuilder out = new StringBuilder();
+        for (int v = 0; v < n; v++) {
+            if (v > 0) out.append(' ');
+            out.append(diff[v]);
+        }
+        System.out.println(out);
+    }
+
+    // L2a's rootAt0, now also returning the BFS order (parent[0] = 0).
+    static int[] rootAt0(List<List<Integer>> adj, int[] parent, int[] depth) {
+        int n = adj.size();
+        int[] queue = new int[n];
+        boolean[] seen = new boolean[n];
+        seen[0] = true;
+        for (int head = 0, tail = 1; head < tail; head++) {
+            int u = queue[head];
+            for (int v : adj.get(u)) {
+                if (seen[v]) continue;
+                seen[v] = true;
+                parent[v] = u;
+                depth[v] = depth[u] + 1;
+                queue[tail++] = v;
+            }
+        }
+        return queue;
+    }
+
+    static final class Lca {                              // L2a, unchanged
+        final int[][] up;
+        final int[] depth;
+
+        Lca(int[] parent, int[] depth) {                   // parent[root] == root
+            int n = parent.length, levels = 32 - Integer.numberOfLeadingZeros(n);
+            this.depth = depth;
+            up = new int[levels][];
+            up[0] = parent;
+            for (int j = 1; j < levels; j++) {
+                up[j] = new int[n];
+                for (int v = 0; v < n; v++) up[j][v] = up[j - 1][up[j - 1][v]];
+            }
+        }
+
+        int lift(int v, int k) {                           // the k-th ancestor; k <= depth[v]
+            for (int j = 0; k > 0; j++, k >>= 1) if ((k & 1) == 1) v = up[j][v];
+            return v;
+        }
+
+        int lca(int a, int b) {
+            if (depth[a] < depth[b]) { int t = a; a = b; b = t; }
+            a = lift(a, depth[a] - depth[b]);              // step 1: same depth
+            if (a == b) return a;
+            for (int j = up.length - 1; j >= 0; j--)       // step 2: the largest jumps that keep them apart
+                if (up[j][a] != up[j][b]) { a = up[j][a]; b = up[j][b]; }
+            return up[0][a];                               // step 3
+        }
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O((n + m) log n) time, O(n log n) memory for the lifting table.
+
+**Trap:** Skip the "−1 at l's parent" when l is the root. With the saturating convention `parent[0]` is 0 itself, so it would cancel the root's own count. A path from a node to itself (a = b) still counts that node once. The tree can be a path of 2·10⁵ nodes, so no recursion.
+
+</details>
+
+<details><summary>Solution 5 · CSES Path Queries</summary>
+
+**Idea.** The answer for s is the sum of the values on the root-to-s path. Node u's value appears in that sum for every s in u's subtree, and the subtree is the Euler range `[tin[u], tin[u] + size[u] − 1]` (L4). So store a range add per node, and answer a query as a point read. That's a Fenwick tree over the difference array: a range add is two point adds, and a point read is a prefix sum.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class PathQueries {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), q = in.nextInt();
+        long[] value = new long[n];
+        for (int i = 0; i < n; i++) value[i] = in.nextInt();
+        List<List<Integer>> adj = new ArrayList<>();
+        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+        for (int i = 0; i < n - 1; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1;
+            adj.get(a).add(b);
+            adj.get(b).add(a);
+        }
+
+        int[] tin = new int[n], size = new int[n], order = new int[n], parent = new int[n];
+        int[] stack = new int[n];
+        int top = 0, timer = 0;
+        stack[top++] = 0;
+        parent[0] = -1;
+        while (top > 0) {                                  // iterative preorder (L4)
+            int u = stack[--top];
+            tin[u] = timer;
+            order[timer++] = u;
+            for (int v : adj.get(u)) if (v != parent[u]) { parent[v] = u; stack[top++] = v; }
+        }
+        for (int i = n - 1; i >= 0; i--) {
+            int u = order[i];
+            size[u] += 1;
+            if (parent[u] >= 0) size[parent[u]] += size[u];
+        }
+
+        // Point tin[v] + 1 holds the root-to-v sum. Node u's value is added to every node in its subtree:
+        // a range add on [tin[u] + 1, tin[u] + size[u]], stored as a Fenwick tree over the differences.
+        Fenwick diff = new Fenwick(n + 1);
+        for (int u = 0; u < n; u++) addOnSubtree(diff, tin[u], size[u], value[u]);
+        StringBuilder out = new StringBuilder();
+        while (q-- > 0) {
+            if (in.nextInt() == 1) {
+                int s = in.nextInt() - 1;
+                long x = in.nextInt();
+                addOnSubtree(diff, tin[s], size[s], x - value[s]);    // every root path through s changes
+                value[s] = x;
+            } else {
+                int s = in.nextInt() - 1;
+                out.append(diff.prefix(tin[s] + 1)).append('\n');   // point query = prefix of the differences
+            }
+        }
+        System.out.print(out);
+    }
+
+    static void addOnSubtree(Fenwick diff, int tin, int size, long delta) {
+        diff.add(tin + 1, delta);                          // the range starts here...
+        diff.add(tin + size + 1, -delta);                  // ...and ends just before here
+    }
+
+    static final class Fenwick {                           // Ch 34 §3
+        private final long[] tree;                         // tree[i] = sum of a(i - lowbit(i), i], 1-based
+
+        Fenwick(int n) { tree = new long[n + 1]; }
+
+        void add(int i, long delta) {                      // a[i] += delta
+            for (; i < tree.length; i += i & -i) tree[i] += delta;
+        }
+
+        long prefix(int i) {                               // a[1] + ... + a[i]; prefix(0) = 0
+            long s = 0;
+            for (; i > 0; i -= i & -i) s += tree[i];
+            return s;
+        }
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O((n + q) log n) time, O(n) space.
+
+**Trap:** The roles are swapped from L4: the update is on a **range** (the subtree) and the query on a **point**. The range end `tin + size + 1` can be n + 1, so the Fenwick tree needs room for it. Sums reach 2·10⁵ × 10⁹ = 2·10¹⁴, so use `long`. An update sets a value, so add `x − value[s]` and remember the new value.
+
+</details>
+
 ---
 
 ## 8. Self-test
