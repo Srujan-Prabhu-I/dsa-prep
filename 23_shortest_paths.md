@@ -482,6 +482,606 @@ public int findTheCity(int n, int[][] edges, int distanceThreshold) {
 Routes I → SP1 with `long` and fast I/O · Max Probability → SP1 maximising a product · Obstacle Removal → SP3 · Swim → SP2 (or binary search + BFS, or DSU) · Routes II → SP7 · High Score → Bellman–Ford + two-way reachability for negative cycles · Edges in Shortest Paths → Dijkstra from both ends · Destination in Time → SP4 (city, time) · Weighted Subgraph → three Dijkstras, one reversed · Second Minimum → BFS keeping two distances · Visit a Cell → SP1 with waiting parity
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · CSES Shortest Routes I</summary>
+
+**Idea.** This is SP1 on a bigger input. Every price is ≥ 1, so Dijkstra with lazy deletion gives the cheapest cost from city 1 to every city. The only changes are `long` distances, fast input, and printing all n distances at once.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class ShortestRoutesI {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), m = in.nextInt();
+        List<List<int[]>> adj = new ArrayList<>();                   // adj.get(u) holds {v, price}
+        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+        for (int i = 0; i < m; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1, c = in.nextInt();
+            adj.get(a).add(new int[] {b, c});                        // one-way flight
+        }
+        long[] dist = new long[n];                                   // many flights of 10^9 each: long
+        Arrays.fill(dist, Long.MAX_VALUE);
+        dist[0] = 0;
+        PriorityQueue<long[]> pq = new PriorityQueue<>((x, y) -> Long.compare(x[0], y[0]));   // {distance, city}
+        pq.offer(new long[] {0, 0});
+        while (!pq.isEmpty()) {
+            long[] top = pq.poll();
+            long d = top[0];
+            int u = (int) top[1];
+            if (d > dist[u]) continue;                               // stale entry: skip
+            for (int[] e : adj.get(u)) {
+                long nd = d + e[1];
+                if (nd < dist[e[0]]) {
+                    dist[e[0]] = nd;
+                    pq.offer(new long[] {nd, e[0]});
+                }
+            }
+        }
+        StringBuilder out = new StringBuilder();                     // n numbers: print once
+        for (int v = 0; v < n; v++) out.append(dist[v]).append(v + 1 < n ? ' ' : '\n');
+        System.out.print(out);
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O((n + m) log m) time, O(n + m) space.
+
+**Trap:** A route can use up to 10⁵ flights of 10⁹ each, about 10¹⁴, so `dist` and the heap entries must be `long`, compared with `Long.compare`. Flights are one-way: add each edge once. Test a long chain of 10⁹ prices and parallel flights between the same two cities.
+
+</details>
+
+<details><summary>Solution 2 · Path with Maximum Probability</summary>
+
+**Idea.** A path's value is the product of its edge probabilities. Each probability is ≤ 1, so extending a path never makes it better. That is the mirror image of "never cheaper", so Dijkstra works: a **max-heap** pops the most likely unfinished node, and that value is final.
+
+```java
+public double maxProbability(int n, int[][] edges, double[] succProb, int start_node, int end_node) {
+    List<List<int[]>> adj = new ArrayList<>();                   // adj.get(u) holds {v, edge index}
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int i = 0; i < edges.length; i++) {
+        adj.get(edges[i][0]).add(new int[] {edges[i][1], i});    // undirected: both directions
+        adj.get(edges[i][1]).add(new int[] {edges[i][0], i});
+    }
+    double[] best = new double[n];                               // best probability so far; 0 = not reached
+    best[start_node] = 1.0;
+    PriorityQueue<double[]> pq = new PriorityQueue<>((a, b) -> Double.compare(b[0], a[0]));   // max-heap: {prob, node}
+    pq.offer(new double[] {1.0, start_node});
+    while (!pq.isEmpty()) {
+        double[] top = pq.poll();
+        double p = top[0];
+        int u = (int) top[1];
+        if (p < best[u]) continue;                               // stale entry: skip
+        if (u == end_node) return p;                             // popped means final
+        for (int[] e : adj.get(u)) {
+            double np = p * succProb[e[1]];                      // multiplying by ≤ 1 never makes it better
+            if (np > best[e[0]]) {
+                best[e[0]] = np;
+                pq.offer(new double[] {np, e[0]});
+            }
+        }
+    }
+    return 0.0;                                                  // end_node can't be reached
+}
+```
+
+**Complexity:** O((V + E) log V) time, O(V + E) space.
+
+**Trap:** The heap must be a max-heap (`Double.compare(b[0], a[0])`), and the stale check flips to `p < best[u]`. The graph is undirected, so add both directions. If the end can't be reached, return `0.0` (example 3). An edge with probability 0 must not count as a way to reach a node.
+
+</details>
+
+<details><summary>Solution 3 · Minimum Obstacle Removal to Reach Corner</summary>
+
+**Idea.** Moving into an empty cell costs 0 and moving into an obstacle costs 1 (you remove it). With only 0 and 1 weights, use 0-1 BFS exactly as in SP3: a 0-move goes to the front of the deque, a 1-move to the back.
+
+```java
+public int minimumObstacles(int[][] grid) {
+    int rows = grid.length, cols = grid[0].length;
+    int[][] removed = new int[rows][cols];                       // fewest obstacles removed to reach each cell
+    for (int[] row : removed) Arrays.fill(row, Integer.MAX_VALUE);
+    removed[0][0] = 0;
+    ArrayDeque<int[]> deque = new ArrayDeque<>();
+    deque.offerFirst(new int[] {0, 0});
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    while (!deque.isEmpty()) {
+        int[] cell = deque.pollFirst();
+        int r = cell[0], c = cell[1];
+        for (int d = 0; d < 4; d++) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+            int w = grid[nr][nc];                                // entering an obstacle costs 1, an empty cell 0
+            if (removed[r][c] + w < removed[nr][nc]) {
+                removed[nr][nc] = removed[r][c] + w;
+                if (w == 0) deque.offerFirst(new int[] {nr, nc});   // the same distance: front
+                else deque.offerLast(new int[] {nr, nc});           // distance + 1: back
+            }
+        }
+    }
+    return removed[rows - 1][cols - 1];
+}
+```
+
+**Complexity:** O(m·n) time and space. Each cell enters the deque at most twice.
+
+**Trap:** The weight belongs to the cell you **enter**, `grid[nr][nc]`, not the cell you leave. Don't mark cells visited when pushed: a cell first reached through an obstacle can later be reached for free. Test a 1×2 grid and a grid with no obstacles (answer 0).
+
+</details>
+
+<details><summary>Solution 4 · Swim in Rising Water</summary>
+
+**Idea.** You can reach a cell at time t only if every cell on your path is ≤ t. So a path's cost is its **highest** cell, the same `max` cost as SP2. Extending a path never lowers its maximum, so Dijkstra applies with `max(t, grid[nr][nc])` in place of a sum.
+
+```java
+public int swimInWater(int[][] grid) {
+    int n = grid.length;
+    int[][] time = new int[n][n];                                // earliest time each cell can be reached
+    for (int[] row : time) Arrays.fill(row, Integer.MAX_VALUE);
+    time[0][0] = grid[0][0];                                     // even the start cell must be under water
+    PriorityQueue<int[]> pq = new PriorityQueue<>((a, b) -> Integer.compare(a[0], b[0]));   // {time, r, c}
+    pq.offer(new int[] {grid[0][0], 0, 0});
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    while (!pq.isEmpty()) {
+        int[] top = pq.poll();
+        int t = top[0], r = top[1], c = top[2];
+        if (t > time[r][c]) continue;                            // stale entry: skip
+        if (r == n - 1 && c == n - 1) return t;                  // popped means final
+        for (int d = 0; d < 4; d++) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+            int nt = Math.max(t, grid[nr][nc]);                  // a path's cost is its highest cell
+            if (nt < time[nr][nc]) {
+                time[nr][nc] = nt;
+                pq.offer(new int[] {nt, nr, nc});
+            }
+        }
+    }
+    return -1;                                                   // never reached: the grid is connected
+}
+```
+
+**Complexity:** O(n² log n) time, O(n²) space.
+
+**Trap:** Start at `grid[0][0]`, not 0: you must wait for your own cell too. Test `[[3,2],[1,0]]`, where the start is the highest cell (answer 3), and a 1×1 grid (answer `grid[0][0]`).
+
+</details>
+
+<details><summary>Solution 5 · CSES Shortest Routes II</summary>
+
+**Idea.** With n ≤ 500 and up to 10⁵ questions about different pairs, compute every pair once with Floyd–Warshall (SP7), then answer each query by a table lookup. INF = `Long.MAX_VALUE / 4` means "no route" and is printed as −1.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class ShortestRoutesII {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), m = in.nextInt(), q = in.nextInt();
+        final long INF = Long.MAX_VALUE / 4;                         // INF + INF still fits in long
+        long[][] dist = new long[n][n];
+        for (long[] row : dist) Arrays.fill(row, INF);
+        for (int i = 0; i < n; i++) dist[i][i] = 0;
+        for (int i = 0; i < m; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1;
+            long c = in.nextLong();
+            if (c < dist[a][b]) {                                    // keep only the cheapest of parallel roads
+                dist[a][b] = c;
+                dist[b][a] = c;                                      // roads go both ways
+            }
+        }
+        for (int k = 0; k < n; k++)                                  // k MUST be the outermost loop
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++)
+                    if (dist[i][k] + dist[k][j] < dist[i][j]) dist[i][j] = dist[i][k] + dist[k][j];
+        StringBuilder out = new StringBuilder();                     // up to 10^5 answers: print once
+        for (int i = 0; i < q; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1;
+            out.append(dist[a][b] == INF ? -1 : dist[a][b]).append('\n');
+        }
+        System.out.print(out);
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n³ + m + q) time, O(n²) space. About 1.25·10⁸ simple steps; it took about 0.3–0.45 s on a max-size test.
+
+**Trap:** Roads are two-way, and there can be several roads between the same pair: keep the **cheapest** one, don't overwrite it with the last one read. A road joining a city to itself must not change `dist[i][i] = 0`. Sums reach about 5·10¹¹, so use `long`. Unreachable pairs stay exactly INF, because INF plus a non-negative number is never smaller than INF.
+
+</details>
+
+<details><summary>Solution 6 · CSES High Score</summary>
+
+**Idea.** Maximising the score is the same as minimising its negative, so negate every weight and run Bellman–Ford from room 1 for n − 1 rounds. Then do one more check round without updating. An edge that can still improve belongs to, or comes after, a negative cycle (an endlessly growing score). The answer is −1 only if such an edge leads into a room that can still **reach room n**. A reverse BFS from n finds those rooms.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class HighScore {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), m = in.nextInt();
+        int[][] edges = new int[m][];                                // {from, to, score}
+        List<List<Integer>> radj = new ArrayList<>();                // the reversed graph
+        for (int i = 0; i < n; i++) radj.add(new ArrayList<>());
+        for (int i = 0; i < m; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1, x = in.nextInt();
+            edges[i] = new int[] {a, b, x};
+            radj.get(b).add(a);
+        }
+        // 1. Which rooms can reach room n? BFS from n on the reversed graph.
+        boolean[] reachesEnd = new boolean[n];
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+        reachesEnd[n - 1] = true;
+        queue.offer(n - 1);
+        while (!queue.isEmpty()) {
+            int u = queue.poll();
+            for (int v : radj.get(u)) {
+                if (!reachesEnd[v]) {
+                    reachesEnd[v] = true;
+                    queue.offer(v);
+                }
+            }
+        }
+        // 2. Bellman–Ford on the negated scores: maximising a score = minimising its negative.
+        final long INF = Long.MAX_VALUE / 4;
+        long[] dist = new long[n];
+        Arrays.fill(dist, INF);
+        dist[0] = 0;
+        for (int round = 1; round < n; round++)
+            for (int[] e : edges)
+                if (dist[e[0]] != INF && dist[e[0]] - e[2] < dist[e[1]]) dist[e[1]] = dist[e[0]] - e[2];
+        // 3. Round n: an edge that still improves, into a room that can reach n, means an endless score.
+        for (int[] e : edges) {
+            if (dist[e[0]] != INF && dist[e[0]] - e[2] < dist[e[1]] && reachesEnd[e[1]]) {
+                System.out.println(-1);
+                return;
+            }
+        }
+        System.out.println(-dist[n - 1]);                            // undo the negation
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n·m) time, about 1.25·10⁷ steps; O(n + m) space.
+
+**Trap:** A positive cycle that you can't reach from room 1, or that can't reach room n, does **not** make the answer −1 (the tests check both cases). `dist[u] != INF` covers "reachable from 1", and `reachesEnd` covers "can reach n". Scores can sum to −2.5·10¹² or less, so use `long`. Remember to print the negated distance.
+
+</details>
+
+<details><summary>Solution 7 · Find Edges in Shortest Paths</summary>
+
+**Idea.** Run Dijkstra twice: from 0 (`fromStart`) and from n − 1 (`fromEnd`). An edge u–v of weight w lies on some shortest path exactly when going 0 → u, across the edge, then v → n − 1 costs the shortest distance: `fromStart[u] + w + fromEnd[v] == shortest`. The edge is undirected, so try both directions.
+
+```java
+public boolean[] findAnswer(int n, int[][] edges) {
+    List<List<int[]>> adj = new ArrayList<>();                   // adj.get(u) holds {v, w}
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int[] e : edges) {
+        adj.get(e[0]).add(new int[] {e[1], e[2]});
+        adj.get(e[1]).add(new int[] {e[0], e[2]});
+    }
+    long[] fromStart = dijkstra(adj, 0), fromEnd = dijkstra(adj, n - 1);
+    long shortest = fromStart[n - 1];
+    boolean[] answer = new boolean[edges.length];
+    if (shortest == INF) return answer;                          // n − 1 unreachable: every edge is false
+    for (int i = 0; i < edges.length; i++) {
+        int u = edges[i][0], v = edges[i][1], w = edges[i][2];
+        answer[i] = fromStart[u] + w + fromEnd[v] == shortest    // used as u → v
+                 || fromStart[v] + w + fromEnd[u] == shortest;   // or as v → u
+    }
+    return answer;
+}
+
+private static final long INF = Long.MAX_VALUE / 4;             // INF + w + INF still fits in long
+
+private long[] dijkstra(List<List<int[]>> adj, int source) {
+    long[] dist = new long[adj.size()];
+    Arrays.fill(dist, INF);
+    dist[source] = 0;
+    PriorityQueue<long[]> pq = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));   // {distance, node}
+    pq.offer(new long[] {0, source});
+    while (!pq.isEmpty()) {
+        long[] top = pq.poll();
+        long d = top[0];
+        int u = (int) top[1];
+        if (d > dist[u]) continue;
+        for (int[] e : adj.get(u)) {
+            if (d + e[1] < dist[e[0]]) {
+                dist[e[0]] = d + e[1];
+                pq.offer(new long[] {dist[e[0]], e[0]});
+            }
+        }
+    }
+    return dist;
+}
+```
+
+**Complexity:** O((n + m) log n) time, O(n + m) space.
+
+**Trap:** If n − 1 can't be reached, every answer is `false`: return early. Use INF = `Long.MAX_VALUE / 4`, so that adding an unreachable side never overflows into a wrong match. Distances reach about 5·10⁹, so use `long`. Test example 2 and a graph where n − 1 is unreachable.
+
+</details>
+
+<details><summary>Solution 8 · Minimum Cost to Reach Destination in Time</summary>
+
+**Idea.** Fees are the cost to minimise, but time is a limit. So, as in SP4, the state is `(city, time used)`, and Dijkstra orders the states by fee. Moves that would go over `maxTime` are pruned. The first time city n − 1 is popped, its fee is the cheapest one that arrives in time.
+
+```java
+public int minCost(int maxTime, int[][] edges, int[] passingFees) {
+    int n = passingFees.length;
+    List<List<int[]>> adj = new ArrayList<>();                   // adj.get(u) holds {v, minutes}
+    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+    for (int[] e : edges) {
+        adj.get(e[0]).add(new int[] {e[1], e[2]});
+        adj.get(e[1]).add(new int[] {e[0], e[2]});
+    }
+    int[][] fee = new int[n][maxTime + 1];                       // fee[city][time]: cheapest fees for this state
+    for (int[] row : fee) Arrays.fill(row, Integer.MAX_VALUE);
+    fee[0][0] = passingFees[0];                                  // the start city's fee is paid too
+    PriorityQueue<int[]> pq = new PriorityQueue<>((a, b) -> Integer.compare(a[0], b[0]));   // {fee, city, time}
+    pq.offer(new int[] {passingFees[0], 0, 0});
+    while (!pq.isEmpty()) {
+        int[] top = pq.poll();
+        int f = top[0], u = top[1], t = top[2];
+        if (f > fee[u][t]) continue;                             // stale entry: skip
+        if (u == n - 1) return f;                                // the cheapest state at the target, in time
+        for (int[] e : adj.get(u)) {
+            int v = e[0], nt = t + e[1];
+            if (nt > maxTime) continue;                          // too late: prune this state
+            int nf = f + passingFees[v];
+            if (nf < fee[v][nt]) {
+                fee[v][nt] = nf;
+                pq.offer(new int[] {nf, v, nt});
+            }
+        }
+    }
+    return -1;                                                   // no route within maxTime
+}
+```
+
+**Complexity:** O(S log S) time with S ≤ n·(maxTime + 1) states plus their moves; O(n·maxTime) space.
+
+**Trap:** Minimising fees alone (plain Dijkstra on cities) fails: the cheapest route may be too slow, and a dearer one may be needed (examples 1 and 2 give 11 and 48). The fee of the **start** city counts too. Return −1 when nothing arrives in time (example 3).
+
+</details>
+
+<details><summary>Solution Stretch 1 · Minimum Weighted Subgraph With the Required Paths</summary>
+
+**Idea.** In the best subgraph, the two paths meet at some node m and share the rest of the way to `dest`. So the answer is the minimum over all m of `d₁[m] + d₂[m] + d₃[m]`. Here d₁ and d₂ are Dijkstra from src1 and src2, and d₃[m], the distance from m **to** dest, is Dijkstra from dest on the **reversed** graph.
+
+```java
+public long minimumWeight(int n, int[][] edges, int src1, int src2, int dest) {
+    List<List<int[]>> adj = new ArrayList<>(), radj = new ArrayList<>();   // {v, w}; radj = reversed edges
+    for (int i = 0; i < n; i++) {
+        adj.add(new ArrayList<>());
+        radj.add(new ArrayList<>());
+    }
+    for (int[] e : edges) {
+        adj.get(e[0]).add(new int[] {e[1], e[2]});
+        radj.get(e[1]).add(new int[] {e[0], e[2]});
+    }
+    long[] d1 = dijkstra(adj, src1), d2 = dijkstra(adj, src2);
+    long[] d3 = dijkstra(radj, dest);                            // d3[m] = distance from m TO dest
+    long best = INF;
+    for (int m = 0; m < n; m++) {                                // m = where the two paths meet
+        if (d1[m] == INF || d2[m] == INF || d3[m] == INF) continue;
+        best = Math.min(best, d1[m] + d2[m] + d3[m]);
+    }
+    return best == INF ? -1 : best;
+}
+
+private static final long INF = Long.MAX_VALUE / 4;
+
+private long[] dijkstra(List<List<int[]>> adj, int source) {
+    long[] dist = new long[adj.size()];
+    Arrays.fill(dist, INF);
+    dist[source] = 0;
+    PriorityQueue<long[]> pq = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));   // {distance, node}
+    pq.offer(new long[] {0, source});
+    while (!pq.isEmpty()) {
+        long[] top = pq.poll();
+        long d = top[0];
+        int u = (int) top[1];
+        if (d > dist[u]) continue;
+        for (int[] e : adj.get(u)) {
+            if (d + e[1] < dist[e[0]]) {
+                dist[e[0]] = d + e[1];
+                pq.offer(new long[] {dist[e[0]], e[0]});
+            }
+        }
+    }
+    return dist;
+}
+```
+
+**Complexity:** O((n + m) log n) time for three Dijkstras, O(n + m) space.
+
+**Trap:** The edges are directed, so d₃ must come from the reversed graph. Skip any m where one of the three is INF before adding, otherwise the sum of INFs looks like a real answer. The total can reach about 10¹⁰, which is why the method returns `long`. It was checked against trying every subset of edges on small graphs.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Second Minimum Time to Reach Destination</summary>
+
+**Idea.** Every edge takes the same time, and waiting at signals only depends on the time so far, so more edges always means a **later** arrival. The second minimum time therefore comes from the second smallest **distinct** number of edges on a walk from 1 to n. BFS keeps two values per node, `first` and `second`. Then a short simulation turns that edge count into a time.
+
+```java
+public int secondMinimum(int n, int[][] edges, int time, int change) {
+    List<List<Integer>> adj = new ArrayList<>();
+    for (int i = 0; i <= n; i++) adj.add(new ArrayList<>());     // nodes are 1..n
+    for (int[] e : edges) {
+        adj.get(e[0]).add(e[1]);
+        adj.get(e[1]).add(e[0]);
+    }
+    int[] first = new int[n + 1], second = new int[n + 1];       // the two smallest DISTINCT edge counts
+    Arrays.fill(first, Integer.MAX_VALUE);
+    Arrays.fill(second, Integer.MAX_VALUE);
+    first[1] = 0;
+    ArrayDeque<int[]> queue = new ArrayDeque<>();                // {node, edges used}
+    queue.offer(new int[] {1, 0});
+    while (!queue.isEmpty()) {
+        int[] cur = queue.poll();
+        int steps = cur[1] + 1;
+        for (int v : adj.get(cur[0])) {
+            if (steps < first[v]) {                              // a new smallest count
+                first[v] = steps;
+                queue.offer(new int[] {v, steps});
+            } else if (steps > first[v] && steps < second[v]) {  // strictly bigger: the second smallest
+                second[v] = steps;
+                queue.offer(new int[] {v, steps});
+            }
+        }
+    }
+    int t = 0;                                                   // more edges always means a later arrival
+    for (int i = 0; i < second[n]; i++) {
+        if ((t / change) % 2 == 1) t = (t / change + 1) * change;    // red signal: wait for green
+        t += time;
+    }
+    return t;
+}
+```
+
+**Complexity:** O(V + E) time for the BFS (each node is queued at most twice), plus O(steps) for the time calculation.
+
+**Trap:** The second value must be **strictly** larger than the first, so `steps > first[v]` is required. Walks may revisit nodes: going back and forth along one edge gives `first + 2`, so a second value always exists. Signals are green during even blocks of `change`, so you wait only when `(t / change) % 2 == 1`. Check example 2 (11).
+
+</details>
+
+<details><summary>Solution Stretch 3 · Minimum Time to Visit a Cell In a Grid</summary>
+
+**Idea.** This is Dijkstra on the earliest arrival time, with a waiting rule. You can't stand still, but you can step back and forth between two cells, which costs 2 minutes per round trip. So if you arrive too early, the arrival time becomes `grid` when the gap is even, or `grid + 1` when it's odd. The only way to get stuck is at the start: if both first moves are blocked, return −1.
+
+```java
+public int minimumTime(int[][] grid) {
+    if (grid[0][1] > 1 && grid[1][0] > 1) return -1;             // stuck at the start: nowhere to bounce
+    int rows = grid.length, cols = grid[0].length;
+    int[][] best = new int[rows][cols];                          // earliest arrival time at each cell
+    for (int[] row : best) Arrays.fill(row, Integer.MAX_VALUE);
+    best[0][0] = 0;
+    PriorityQueue<int[]> pq = new PriorityQueue<>((a, b) -> Integer.compare(a[0], b[0]));   // {time, r, c}
+    pq.offer(new int[] {0, 0, 0});
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    while (!pq.isEmpty()) {
+        int[] top = pq.poll();
+        int t = top[0], r = top[1], c = top[2];
+        if (t > best[r][c]) continue;                            // stale entry: skip
+        if (r == rows - 1 && c == cols - 1) return t;
+        for (int d = 0; d < 4; d++) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+            int nt = t + 1;
+            if (nt < grid[nr][nc]) {                             // too early: bounce back and forth first
+                int gap = grid[nr][nc] - nt;                     // each bounce costs 2 minutes,
+                nt = grid[nr][nc] + gap % 2;                     // so an odd gap costs one extra minute
+            }
+            if (nt < best[nr][nc]) {
+                best[nr][nc] = nt;
+                pq.offer(new int[] {nt, nr, nc});
+            }
+        }
+    }
+    return -1;
+}
+```
+
+**Complexity:** O(m·n log(m·n)) time, O(m·n) space.
+
+**Trap:** The −1 check is only for the very first move. After one step there is always a cell to bounce on. Getting the parity backwards gives answers that are off by one. Test example 2 (−1) and `[[0,1],[1,1]]` (answer 2).
+
+</details>
+
 ---
 
 ## 15. Self-test

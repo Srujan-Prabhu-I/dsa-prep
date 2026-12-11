@@ -367,6 +367,402 @@ Each vertex is stamped once, so this is **O(n)**. Count Visited Nodes (practice)
 Flight Routes Check → reachability on G and reversed G · Mail Delivery → C4 circuit + degree check · Count Visited → C5 cycle lengths + tail DP · Valid Arrangement → C4 on a directed graph · Disconnect Island → answer ≤ 2; C2 or brute force · Cracking the Safe → C4 on a de Bruijn graph · Max Employees → C5 (2-cycles + chains versus the longest cycle)
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · CSES Flight Routes Check</summary>
+
+**Idea.** Every city reaches every other exactly when city 1 reaches all cities **and** all cities reach city 1: any a → b can then go a → 1 → b. The first is a BFS from 1 on the graph. The second is a BFS from 1 on the **reversed** graph, as in Kosaraju's second pass. A city missed by either BFS gives the counterexample pair.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class FlightRoutesCheck {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), m = in.nextInt();
+        List<List<Integer>> g = new ArrayList<>(), rg = new ArrayList<>();
+        for (int i = 0; i < n; i++) { g.add(new ArrayList<>()); rg.add(new ArrayList<>()); }
+        for (int i = 0; i < m; i++) {
+            int a = in.nextInt() - 1, b = in.nextInt() - 1;
+            g.get(a).add(b);
+            rg.get(b).add(a);                                        // the reversed graph
+        }
+        int v = firstUnreached(g);                                   // a city that city 1 can't reach
+        if (v != -1) {
+            System.out.println("NO\n1 " + (v + 1));
+            return;
+        }
+        v = firstUnreached(rg);                                      // a city that can't reach city 1
+        if (v != -1) {
+            System.out.println("NO\n" + (v + 1) + " 1");
+            return;
+        }
+        System.out.println("YES");                                   // 1 reaches all, all reach 1: so all reach all
+    }
+
+    // BFS from vertex 0; returns the first vertex it can't reach, or -1 if it reaches them all.
+    static int firstUnreached(List<List<Integer>> graph) {
+        boolean[] seen = new boolean[graph.size()];
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+        seen[0] = true;
+        queue.offer(0);
+        while (!queue.isEmpty()) {
+            int u = queue.poll();
+            for (int w : graph.get(u)) {
+                if (!seen[w]) {
+                    seen[w] = true;
+                    queue.offer(w);
+                }
+            }
+        }
+        for (int i = 0; i < seen.length; i++) if (!seen[i]) return i;
+        return -1;
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n + m) time and space.
+
+**Trap:** The order of the pair matters. A city v missed by the forward BFS gives `1 v` (1 can't reach v), and one missed on the reversed graph gives `v 1` (v can't reach 1). On the sample this prints `4 1`, not the sample's `4 2`; CSES accepts any valid pair. Both BFSs are iterative, so 10⁵ cities can't overflow the stack.
+
+</details>
+
+<details><summary>Solution 2 · CSES Mail Delivery</summary>
+
+**Idea.** The route uses every street exactly once and returns to 1, so it's an Euler circuit in an undirected graph. It exists only if every degree is even and every street can be reached from 1. Run Hierholzer (C4) with an explicit stack: mark each street used when you walk it, and pop a vertex into the circuit when it has no unused streets left. If the circuit has fewer than m + 1 vertices, some street was out of reach.
+
+```java
+import java.io.*;
+import java.util.*;
+
+public class MailDelivery {
+    public static void main(String[] args) throws IOException {
+        FastReader in = new FastReader(System.in);
+        int n = in.nextInt(), m = in.nextInt();
+        int[] from = new int[m], to = new int[m];
+        List<List<Integer>> adj = new ArrayList<>();                 // adj.get(u) holds edge ids
+        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
+        for (int id = 0; id < m; id++) {
+            from[id] = in.nextInt() - 1;
+            to[id] = in.nextInt() - 1;
+            adj.get(from[id]).add(id);
+            adj.get(to[id]).add(id);
+        }
+        for (int u = 0; u < n; u++) {
+            if (adj.get(u).size() % 2 != 0) {                        // an odd degree: no circuit
+                System.out.println("IMPOSSIBLE");
+                return;
+            }
+        }
+        // Hierholzer with an explicit stack: walk unused edges; when stuck, the vertex is finished.
+        boolean[] used = new boolean[m];
+        int[] next = new int[n];                                     // next[u]: the first edge of u not yet checked
+        ArrayDeque<Integer> stack = new ArrayDeque<>();
+        List<Integer> circuit = new ArrayList<>();
+        stack.push(0);
+        while (!stack.isEmpty()) {
+            int u = stack.peek();
+            List<Integer> edges = adj.get(u);
+            while (next[u] < edges.size() && used[edges.get(next[u])]) next[u]++;   // used from the other end
+            if (next[u] == edges.size()) {
+                circuit.add(stack.pop());                            // stuck: u is finished
+            } else {
+                int id = edges.get(next[u]++);
+                used[id] = true;                                     // delete the edge from both ends at once
+                stack.push(from[id] == u ? to[id] : from[id]);
+            }
+        }
+        if (circuit.size() != m + 1) {                               // some streets can't be reached from 1
+            System.out.println("IMPOSSIBLE");
+            return;
+        }
+        Collections.reverse(circuit);                                // vertices were added as they finished
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < circuit.size(); i++) out.append(circuit.get(i) + 1).append(i + 1 < circuit.size() ? ' ' : '\n');
+        System.out.print(out);
+    }
+
+    static final class FastReader {
+        private final BufferedReader reader;
+        private StringTokenizer tokens;
+
+        FastReader(InputStream stream) {
+            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
+        }
+
+        /** Next whitespace-separated token, or null at end of input. */
+        String next() throws IOException {
+            while (tokens == null || !tokens.hasMoreTokens()) {
+                String line = reader.readLine();
+                if (line == null) return null;          // end of input
+                tokens = new StringTokenizer(line);
+            }
+            return tokens.nextToken();
+        }
+
+        int nextInt() throws IOException { return Integer.parseInt(next()); }
+        long nextLong() throws IOException { return Long.parseLong(next()); }
+        double nextDouble() throws IOException { return Double.parseDouble(next()); }
+
+        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
+        String nextLine() throws IOException {
+            tokens = null;
+            return reader.readLine();
+        }
+    }
+}
+```
+
+**Complexity:** O(n + m) time and space. The `next[u]` pointer means each street is checked at most twice.
+
+**Trap:** Each street is in **two** adjacency lists, so one `used[id]` flag must delete it from both ends. Recursion 2·10⁵ deep would overflow the stack, so the stack is explicit. Check the degrees first; then `circuit.size() != m + 1` catches streets that 1 can't reach (test two separate loops: IMPOSSIBLE). With no streets at all, the answer is just `1`.
+
+</details>
+
+<details><summary>Solution 3 · Count Visited Nodes in a Directed Graph</summary>
+
+**Idea.** Every node has one outgoing edge, so this is a functional graph (§6). Walk from each unvisited node, stamping it with the walk's id and its step, exactly as in C5. If the walk comes back into itself, the nodes from that point on form a cycle, and each of them visits exactly the cycle's length. Every earlier node on the walk is a tail node: it visits itself plus everything its next node visits, so fill them in **reverse** walk order.
+
+```java
+public int[] countVisitedNodes(List<Integer> edges) {
+    int n = edges.size();
+    int[] answer = new int[n];
+    int[] walk = new int[n];                                     // which walk first reached each node (0 = none)
+    int[] step = new int[n];                                     // its position in that walk
+    for (int start = 0; start < n; start++) {
+        if (walk[start] != 0) continue;
+        int id = start + 1, u = start;
+        List<Integer> path = new ArrayList<>();                  // this walk's nodes, in order
+        while (walk[u] == 0) {                                   // the path is unique: just follow it
+            walk[u] = id;
+            step[u] = path.size();
+            path.add(u);
+            u = edges.get(u);
+        }
+        int tailEnd = path.size();                               // path[0 .. tailEnd-1] are tail nodes
+        if (walk[u] == id) {                                     // came back into this walk: a new cycle
+            int cycleLength = path.size() - step[u];
+            for (int k = step[u]; k < path.size(); k++) answer[path.get(k)] = cycleLength;
+            tailEnd = step[u];
+        }
+        for (int k = tailEnd - 1; k >= 0; k--) {                 // tails, from the one nearest the cycle outwards
+            int v = path.get(k);
+            answer[v] = 1 + answer[edges.get(v)];                // v itself, then everything its next node visits
+        }
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(n) time and space. Every node is stamped once.
+
+**Trap:** Fill the tail nodes from the one **nearest** the cycle outwards. In walk order, `answer[next]` isn't known yet. When a walk runs into an earlier walk, there's no new cycle, and every node on it is a tail node. Everything is iterative, so a tail of 10⁵ nodes is fine. Check example 1, `[1,2,0,0]` → `[3,3,3,4]`.
+
+</details>
+
+<details><summary>Solution 4 · Valid Arrangement of Pairs</summary>
+
+**Idea.** Each pair is a directed edge, and a valid arrangement is an Euler path through all of them (C4). Start at the vertex with out-degree = in-degree + 1 if there is one; otherwise every vertex is balanced, and any start gives a circuit. Hierholzer with an explicit stack builds the vertex sequence, and consecutive vertices become the pairs.
+
+```java
+public int[][] validArrangement(int[][] pairs) {
+    Map<Integer, ArrayDeque<Integer>> out = new HashMap<>();     // vertex -> its unused outgoing edges
+    Map<Integer, Integer> balance = new HashMap<>();             // out-degree minus in-degree
+    for (int[] p : pairs) {
+        out.computeIfAbsent(p[0], k -> new ArrayDeque<>()).push(p[1]);
+        balance.merge(p[0], 1, Integer::sum);
+        balance.merge(p[1], -1, Integer::sum);
+    }
+    int start = pairs[0][0];                                     // all balanced: a circuit can start anywhere
+    for (Map.Entry<Integer, Integer> e : balance.entrySet())
+        if (e.getValue() == 1) start = e.getKey();               // out = in + 1: the path must start here
+    // Hierholzer with an explicit stack: walk unused edges; when stuck, the vertex is finished.
+    ArrayDeque<Integer> stack = new ArrayDeque<>();
+    List<Integer> path = new ArrayList<>();
+    stack.push(start);
+    while (!stack.isEmpty()) {
+        int u = stack.peek();
+        ArrayDeque<Integer> next = out.get(u);
+        if (next != null && !next.isEmpty()) stack.push(next.pop());   // use (and delete) the edge u → next
+        else path.add(stack.pop());                                    // stuck: u is finished
+    }
+    Collections.reverse(path);                                   // vertices were added as they finished
+    int[][] result = new int[pairs.length][];
+    for (int i = 0; i < pairs.length; i++) result[i] = new int[] {path.get(i), path.get(i + 1)};
+    return result;
+}
+```
+
+**Complexity:** O(n) expected time with the hash maps, O(n) space.
+
+**Trap:** The values go up to 10⁹, so use `HashMap`s, not arrays. Up to 10⁵ pairs can make a recursive Hierholzer too deep, so the stack is explicit. Starting at an arbitrary vertex when one is unbalanced fails (example 1 must start at 11).
+
+</details>
+
+<details><summary>Solution 5 · Minimum Number of Days to Disconnect Island</summary>
+
+**Idea.** The answer is never more than 2: take the land cell that is highest, then leftmost. It has at most two land neighbours (right and below), and removing them cuts it off. So the answer is 0 if the grid isn't exactly one island, and 1 if one cell's removal splits it, which is exactly an articulation cell (C2's test on the grid graph). A single land cell also gives 1. Otherwise the answer is 2.
+
+```java
+private int timer;
+private int[][] tin, low;
+private boolean hasCut;                                          // found an articulation cell?
+
+public int minDays(int[][] grid) {
+    int rows = grid.length, cols = grid[0].length;
+    tin = new int[rows][cols];
+    low = new int[rows][cols];
+    for (int[] row : tin) Arrays.fill(row, -1);                  // -1 = not visited yet
+    timer = 0;
+    hasCut = false;
+    int islands = 0, land = 0;
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            if (grid[r][c] == 0) continue;
+            land++;
+            if (tin[r][c] == -1) {
+                islands++;
+                dfs(grid, r, c, -1, -1);
+            }
+        }
+    }
+    if (islands != 1) return 0;                                  // already disconnected (0 or 2+ islands)
+    if (land == 1) return 1;                                     // removing the only cell leaves no island
+    return hasCut ? 1 : 2;                                       // 2 always works: cut a corner cell's neighbours
+}
+
+private void dfs(int[][] grid, int r, int c, int pr, int pc) {   // (pr, pc) = DFS parent, -1 for the root
+    tin[r][c] = low[r][c] = timer++;
+    int children = 0;
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    for (int d = 0; d < 4; d++) {
+        int nr = r + dr[d], nc = c + dc[d];
+        if (nr < 0 || nr >= grid.length || nc < 0 || nc >= grid[0].length || grid[nr][nc] == 0) continue;
+        if (nr == pr && nc == pc) continue;                      // the edge we came in on (a grid has no parallel edges)
+        if (tin[nr][nc] != -1) {
+            low[r][c] = Math.min(low[r][c], tin[nr][nc]);        // a back edge to an ancestor
+        } else {
+            children++;
+            dfs(grid, nr, nc, r, c);
+            low[r][c] = Math.min(low[r][c], low[nr][nc]);
+            if (pr != -1 && low[nr][nc] >= tin[r][c]) hasCut = true;   // non-root rule
+        }
+    }
+    if (pr == -1 && children >= 2) hasCut = true;                // root rule
+}
+```
+
+**Complexity:** O(rows·cols) time and space.
+
+**Trap:** Three edge cases: no land at all (0), a single land cell (1, since 0 islands counts as disconnected), and two cells side by side (`[[1,1]]` gives 2: neither cell is an articulation point). Use the root rule for the DFS root (2+ children). It was checked against removing every single cell and every pair of cells on small grids.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Cracking the Safe</summary>
+
+**Idea.** Make each (n − 1)-digit string a vertex, and each n-digit code an edge: from its first n − 1 digits to its last n − 1 digits. Every vertex has k edges in and k out, so an Euler circuit exists (a de Bruijn sequence). It uses each code exactly once, and the shortest answer is the start vertex's digits followed by one digit per edge. Hierholzer records each edge's digit as it finishes; reversing that list gives the circuit in order.
+
+```java
+public String crackSafe(int n, int k) {
+    int nodes = (int) Math.pow(k, n - 1);                        // vertices: every (n − 1)-digit string, as a number
+    boolean[] used = new boolean[nodes * k];                     // edge u·k + d = the n-digit code "u, then d"
+    StringBuilder digits = new StringBuilder();
+    visit(0, nodes, k, used, digits);
+    // The circuit starts at node 00…0, then each edge appends one digit. Finished-first order is reversed.
+    return "0".repeat(n - 1) + digits.reverse();
+}
+
+// Hierholzer: use up every unused edge out of `node`, recording each edge's digit as it finishes.
+private void visit(int node, int nodes, int k, boolean[] used, StringBuilder digits) {
+    for (int d = 0; d < k; d++) {
+        int code = node * k + d;
+        if (used[code]) continue;
+        used[code] = true;                                       // delete the edge
+        visit(code % nodes, nodes, k, used, digits);             // the new node: drop the first digit
+        digits.append(d);
+    }
+}
+```
+
+**Complexity:** O(kⁿ) time and space (at most 4096 codes).
+
+**Trap:** With n = 1 there's one vertex (the empty string) and k self-loops: `nodes = k⁰ = 1`, and the code still works. The answer must be exactly kⁿ + n − 1 characters. Any valid answer is accepted, so test with a checker that counts the distinct codes, not by comparing with `"01100"`.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Maximum Employees to Be Invited to a Meeting</summary>
+
+**Idea.** `favorite` is a functional graph. There are two ways to fill a table. (1) One whole cycle of length ≥ 3: nobody else fits, because each person must sit next to their favourite. (2) Mutual pairs (2-cycles), each with the longest line of people leading into either end. Each such group is a straight line, and all of them can share one table. Peel the tails first (Kahn, Ch 22) to get `chain[v]`, the longest line into v. Then walk each remaining cycle once, as in C5.
+
+```java
+public int maximumInvitations(int[] favorite) {
+    int n = favorite.length;
+    int[] indegree = new int[n];
+    for (int f : favorite) indegree[f]++;
+    // 1. Peel off the tails (Kahn, Ch 22). chain[v] = the longest line of people leading into v.
+    int[] chain = new int[n];
+    ArrayDeque<Integer> queue = new ArrayDeque<>();
+    for (int v = 0; v < n; v++) if (indegree[v] == 0) queue.offer(v);
+    while (!queue.isEmpty()) {
+        int u = queue.poll(), v = favorite[u];
+        chain[v] = Math.max(chain[v], chain[u] + 1);
+        if (--indegree[v] == 0) queue.offer(v);
+    }
+    // 2. Everyone left lies on a cycle. Walk each cycle once, marking it done.
+    int longestCycle = 0, pairsTotal = 0;
+    for (int start = 0; start < n; start++) {
+        if (indegree[start] == 0) continue;                      // peeled, or on a cycle already counted
+        int length = 0, u = start;
+        while (indegree[u] != 0) {
+            indegree[u] = 0;
+            length++;
+            u = favorite[u];
+        }
+        if (length == 2) pairsTotal += 2 + chain[start] + chain[favorite[start]];   // a mutual pair plus two lines
+        else longestCycle = Math.max(longestCycle, length);
+    }
+    return Math.max(longestCycle, pairsTotal);                   // all pair-groups can share one table
+}
+```
+
+**Complexity:** O(n) time and space.
+
+**Trap:** The 2-cycle groups **add up**, but longer cycles don't: take `max(longestCycle, sum of all pair groups)`. Example 3 needs a pair plus its chains (answer 4), and `[1,0,3,2]` needs two pairs together (answer 4). It was checked against trying every seating on up to 7 people.
+
+</details>
+
 ---
 
 ## 10. Self-test
