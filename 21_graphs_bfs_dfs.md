@@ -595,6 +595,630 @@ The number of states is R · C · (k + 1), and each has 4 edges. The early exit 
 Max Area → G1 · Provinces → G1 on a matrix · Surrounded → reverse flood from the border · 01 Matrix → G2 · Pacific Atlantic → reverse flood from both oceans · Safe States → three-state DFS (§7) / reverse topological order · Shortest Bridge → G1 then G2 · Snakes → G3 with index ↔ cell mapping · Jump Game IV → BFS with value groups cleared after use · Bombs → directed reachability from each bomb · Sliding Puzzle → G3 on board strings · Bus Routes → BFS over routes · Visiting All Nodes → G6 (node, mask) · Large Island → component labels + distinct neighbours · All Keys → G6 (cell, keys mask)
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Max Area of Island</summary>
+
+**Idea.** G1 again: each unvisited land cell starts a new island, and a BFS flood fill visits the whole island. This time, count the cells the flood fill takes out of the queue. That count is the island's area; keep the largest.
+
+```java
+public int maxAreaOfIsland(int[][] grid) {
+    int rows = grid.length, cols = grid[0].length, best = 0;
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    ArrayDeque<int[]> queue = new ArrayDeque<>();
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            if (grid[r][c] != 1) continue;
+            int area = 0;                                // a new island: measure it
+            grid[r][c] = 0;                              // sink on enqueue = visited
+            queue.offer(new int[] {r, c});
+            while (!queue.isEmpty()) {
+                int[] cell = queue.poll();
+                area++;                                  // count each cell once, when it leaves the queue
+                for (int d = 0; d < 4; d++) {
+                    int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
+                    if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != 1) continue;
+                    grid[nr][nc] = 0;
+                    queue.offer(new int[] {nr, nc});
+                }
+            }
+            best = Math.max(best, area);
+        }
+    }
+    return best;
+}
+```
+
+**Complexity:** O(R · C) time: every cell is enqueued at most once. O(R · C) space for the queue in the worst case.
+
+**Trap:** The grid holds `int` 1s and 0s here, not the `char`s of Number of Islands. A grid with no land must return 0. Test an all-land 50 × 50 grid (area 2500), where a recursive DFS would go 2500 calls deep.
+
+</details>
+
+<details><summary>Solution 2 · Number of Provinces</summary>
+
+**Idea.** A province is a connected component, so this is G1 with an adjacency matrix in place of a grid. Loop over every city; an unvisited one starts a new province, and a BFS marks everything reachable from it. A vertex's neighbours are the 1s in its row of the matrix.
+
+```java
+public int findCircleNum(int[][] isConnected) {
+    int n = isConnected.length, provinces = 0;
+    boolean[] seen = new boolean[n];
+    ArrayDeque<Integer> queue = new ArrayDeque<>();
+    for (int start = 0; start < n; start++) {
+        if (seen[start]) continue;
+        provinces++;                                     // an unvisited city: a new province
+        seen[start] = true;
+        queue.offer(start);
+        while (!queue.isEmpty()) {
+            int u = queue.poll();
+            for (int v = 0; v < n; v++) {                // row u of the matrix lists u's neighbours
+                if (isConnected[u][v] == 1 && !seen[v]) {
+                    seen[v] = true;
+                    queue.offer(v);
+                }
+            }
+        }
+    }
+    return provinces;
+}
+```
+
+**Complexity:** O(n²) time: each city scans its whole row once. O(n) space.
+
+**Trap:** The diagonal `isConnected[i][i]` is always 1. It is harmless because `seen` is checked, but don't count it as an edge. Test all-zero off the diagonal (n provinces) and an all-ones matrix (1 province).
+
+</details>
+
+<details><summary>Solution 3 · Surrounded Regions</summary>
+
+**Idea.** Reverse the question. Instead of asking "is this region surrounded?", find the regions that are **not**: an `O` region escapes exactly when it touches the border. Start a multi-source BFS from every border `O` and mark everything it reaches as safe. Every `O` left unmarked is surrounded, so flip it to `X`, then turn the safe marks back into `O`.
+
+```java
+public void solve(char[][] board) {
+    int rows = board.length, cols = board[0].length;
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    ArrayDeque<int[]> queue = new ArrayDeque<>();
+    for (int r = 0; r < rows; r++) {                     // every 'O' on the border is a source
+        for (int c = 0; c < cols; c++) {
+            boolean border = r == 0 || r == rows - 1 || c == 0 || c == cols - 1;
+            if (border && board[r][c] == 'O') {
+                board[r][c] = 'S';                       // S = safe: connected to the border
+                queue.offer(new int[] {r, c});
+            }
+        }
+    }
+    while (!queue.isEmpty()) {                           // reverse flood: spread "safe" inwards
+        int[] cell = queue.poll();
+        for (int d = 0; d < 4; d++) {
+            int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || board[nr][nc] != 'O') continue;
+            board[nr][nc] = 'S';
+            queue.offer(new int[] {nr, nc});
+        }
+    }
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            if (board[r][c] == 'O') board[r][c] = 'X';   // never reached: surrounded, so capture it
+            else if (board[r][c] == 'S') board[r][c] = 'O';   // safe: restore it
+        }
+    }
+}
+```
+
+**Complexity:** O(R · C) time and space.
+
+**Trap:** Use a third marker (`'S'`) during the flood. If you flip cells to `X` while still flooding, you destroy the information you need. Test a 1 × 1 board and a board where every `O` is on the border (nothing changes).
+
+</details>
+
+<details><summary>Solution 4 · 01 Matrix</summary>
+
+**Idea.** "Distance to the nearest 0" is G2's multi-source BFS. Put every 0 in the queue at distance 0, then let the BFS spread outwards one layer at a time. The first time a cell is reached, it is reached from its nearest 0, so its distance is final.
+
+```java
+public int[][] updateMatrix(int[][] mat) {
+    int rows = mat.length, cols = mat[0].length;
+    int[][] dist = new int[rows][cols];
+    ArrayDeque<int[]> queue = new ArrayDeque<>();
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            if (mat[r][c] == 0) queue.offer(new int[] {r, c});   // every 0 is a source at distance 0
+            else dist[r][c] = -1;                                // -1 = not reached yet
+        }
+    }
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    while (!queue.isEmpty()) {
+        int[] cell = queue.poll();
+        for (int d = 0; d < 4; d++) {
+            int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || dist[nr][nc] != -1) continue;
+            dist[nr][nc] = dist[cell[0]][cell[1]] + 1;    // first time reached = nearest 0
+            queue.offer(new int[] {nr, nc});
+        }
+    }
+    return dist;
+}
+```
+
+**Complexity:** O(R · C) time and space.
+
+**Trap:** Running one BFS from each 1 (or from each 0) is O((R · C)²) and times out on a 10⁴-cell grid. Mark a cell when it is **enqueued** (here, by setting its distance), not when it is polled. Test a grid that is all 0s except one corner 1.
+
+</details>
+
+<details><summary>Solution 5 · Pacific Atlantic Water Flow</summary>
+
+**Idea.** Asking "where can water from this cell go?" for every cell repeats the same work. Reverse it: start at each ocean and walk **uphill**, to neighbours of equal or greater height, because water could flow from those cells down to us. One multi-source BFS from the Pacific edges and one from the Atlantic edges; the answer is the cells reached by both.
+
+```java
+public List<List<Integer>> pacificAtlantic(int[][] heights) {
+    int rows = heights.length, cols = heights[0].length;
+    boolean[][] pacific = new boolean[rows][cols], atlantic = new boolean[rows][cols];
+    ArrayDeque<int[]> pacQueue = new ArrayDeque<>(), atlQueue = new ArrayDeque<>();
+    for (int r = 0; r < rows; r++) {
+        mark(pacQueue, pacific, r, 0);                   // left edge touches the Pacific
+        mark(atlQueue, atlantic, r, cols - 1);           // right edge touches the Atlantic
+    }
+    for (int c = 0; c < cols; c++) {
+        mark(pacQueue, pacific, 0, c);                   // top edge: Pacific
+        mark(atlQueue, atlantic, rows - 1, c);           // bottom edge: Atlantic
+    }
+    flood(heights, pacQueue, pacific);
+    flood(heights, atlQueue, atlantic);
+    List<List<Integer>> result = new ArrayList<>();
+    for (int r = 0; r < rows; r++)
+        for (int c = 0; c < cols; c++)
+            if (pacific[r][c] && atlantic[r][c]) result.add(List.of(r, c));
+    return result;
+}
+
+private void mark(ArrayDeque<int[]> queue, boolean[][] reached, int r, int c) {
+    if (reached[r][c]) return;                           // corners are on two edges
+    reached[r][c] = true;
+    queue.offer(new int[] {r, c});
+}
+
+// Reverse flood: water flows downhill, so from the ocean we climb to cells of equal or greater height.
+private void flood(int[][] heights, ArrayDeque<int[]> queue, boolean[][] reached) {
+    int rows = heights.length, cols = heights[0].length;
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    while (!queue.isEmpty()) {
+        int[] cell = queue.poll();
+        for (int d = 0; d < 4; d++) {
+            int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || reached[nr][nc]) continue;
+            if (heights[nr][nc] < heights[cell[0]][cell[1]]) continue;   // water can't flow uphill to us
+            mark(queue, reached, nr, nc);
+        }
+    }
+}
+```
+
+**Complexity:** O(R · C) time and space: two floods, each visiting a cell at most once.
+
+**Trap:** In the reverse flood the comparison flips: move to a neighbour if it is `>=` the current cell. Using `>` loses flat plateaus. Test a 1 × 1 grid (answer `[[0,0]]`) and a grid of all-equal heights (every cell is in the answer).
+
+</details>
+
+<details><summary>Solution 6 · Find Eventual Safe States</summary>
+
+**Idea.** A vertex is safe exactly when no path from it reaches a cycle. That is §7's three-state DFS. Meeting a vertex in state 1 means we went back into the current path: a cycle, so everything on the path is unsafe. A vertex that finishes (state 2) has only safe successors, so it is safe. The trick is to **leave** unsafe vertices in state 1 when we return early; any later search that meets them correctly reports "unsafe" too.
+
+```java
+public List<Integer> eventualSafeNodes(int[][] graph) {
+    int n = graph.length;
+    int[] state = new int[n];
+    List<Integer> safe = new ArrayList<>();
+    for (int u = 0; u < n; u++) {
+        if (!reachesCycle(u, graph, state)) safe.add(u);     // ascending order for free
+    }
+    return safe;
+}
+
+// state: 0 = unvisited, 1 = on the current path (or known to reach a cycle), 2 = finished and safe
+private boolean reachesCycle(int u, int[][] graph, int[] state) {
+    if (state[u] != 0) return state[u] == 1;             // 1: a cycle (back edge) or a known unsafe vertex
+    state[u] = 1;
+    for (int v : graph[u]) {
+        if (reachesCycle(v, graph, state)) return true;  // u keeps state 1: it is unsafe for good
+    }
+    state[u] = 2;                                        // every path from u ends at a terminal: safe
+    return false;
+}
+```
+
+**Complexity:** O(V + E) time: each vertex is expanded once. O(V) space and recursion depth.
+
+**Trap:** Don't reset a vertex to 0 when a cycle is found below it, or it is searched again and again. A self-loop (`graph[u]` contains `u`) makes `u` unsafe. A terminal node (no edges) is safe. Recursion goes up to 10⁴ deep here, which Java handles; for much bigger graphs, use the reverse topological sort (Ch 22) instead.
+
+</details>
+
+<details><summary>Solution 7 · Shortest Bridge</summary>
+
+**Idea.** Two steps from the chapter. First, find any land cell and flood fill its island (G1), marking it 2. Then start a multi-source BFS (G2) from **all** of that island's cells at once. Each BFS layer crosses one more water cell, so the number of whole layers done when we first touch a 1 (the other island) is the number of cells to flip.
+
+```java
+public int shortestBridge(int[][] grid) {
+    int n = grid.length;
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    ArrayDeque<int[]> flood = new ArrayDeque<>(), queue = new ArrayDeque<>();
+    for (int r = 0; r < n && flood.isEmpty(); r++) {     // 1. find any land cell
+        for (int c = 0; c < n && flood.isEmpty(); c++) {
+            if (grid[r][c] == 1) {
+                grid[r][c] = 2;                          // 2 = the first island (or water already crossed)
+                flood.offer(new int[] {r, c});
+            }
+        }
+    }
+    while (!flood.isEmpty()) {                           // 2. flood fill the first island (G1)
+        int[] cell = flood.poll();
+        queue.offer(cell);                               //    every cell of it is a BFS source
+        for (int d = 0; d < 4; d++) {
+            int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
+            if (nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] != 1) continue;
+            grid[nr][nc] = 2;
+            flood.offer(new int[] {nr, nc});
+        }
+    }
+    for (int flips = 0; ; flips++) {                     // 3. multi-source BFS across the water (G2)
+        for (int size = queue.size(); size > 0; size--) {
+            int[] cell = queue.poll();
+            for (int d = 0; d < 4; d++) {
+                int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
+                if (nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] == 2) continue;
+                if (grid[nr][nc] == 1) return flips;    // touched the second island
+                grid[nr][nc] = 2;                        // water: flipping it costs one more
+                queue.offer(new int[] {nr, nc});
+            }
+        }
+    }
+}
+```
+
+**Complexity:** O(n²) time and space.
+
+**Trap:** The first island must be fully marked **before** the second BFS starts, or the BFS would "reach" a cell of its own island and stop at 0. Count in whole layers. Test `[[0,1],[1,0]]` → 1 and the ring `[[1,1,1,1,1],[1,0,0,0,1],[1,0,1,0,1],[1,0,0,0,1],[1,1,1,1,1]]` → 1.
+
+</details>
+
+<details><summary>Solution 8 · Snakes and Ladders</summary>
+
+**Idea.** G3 modelling: the squares 1…n² are the vertices, and each dice roll is an edge of cost 1, so the fewest rolls is a BFS distance. From a square you can reach the next 6 squares; if one has a snake or ladder, you land at its end instead. The only fiddly part is turning a square number into a (row, column) on the zigzag board.
+
+```java
+public int snakesAndLadders(int[][] board) {
+    int n = board.length, last = n * n;
+    int[] dist = new int[last + 1];                      // dist[square] = rolls to get there, -1 = unseen
+    Arrays.fill(dist, -1);
+    dist[1] = 0;
+    ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(1));
+    while (!queue.isEmpty()) {
+        int square = queue.poll();
+        if (square == last) return dist[square];
+        for (int next = square + 1; next <= Math.min(square + 6, last); next++) {   // one dice roll
+            int[] cell = cellOf(next, n);
+            int target = board[cell[0]][cell[1]];
+            int dest = target == -1 ? next : target;     // follow a snake or ladder (only one)
+            if (dist[dest] != -1) continue;
+            dist[dest] = dist[square] + 1;
+            queue.offer(dest);
+        }
+    }
+    return -1;
+}
+
+// Square 1 is bottom-left; rows alternate direction (boustrophedon).
+private int[] cellOf(int square, int n) {
+    int rowFromBottom = (square - 1) / n, offset = (square - 1) % n;
+    int row = n - 1 - rowFromBottom;
+    int col = rowFromBottom % 2 == 0 ? offset : n - 1 - offset;   // even rows go left to right
+    return new int[] {row, col};
+}
+```
+
+**Complexity:** O(n²) time: each of the n² squares is expanded once, with 6 rolls each.
+
+**Trap:** The board is numbered from the **bottom** row, and every second row runs right to left. Work out the mapping on a 6 × 6 board before coding: square 1 is `(5,0)`, square 7 is `(4,5)`, square 36 is `(0,0)`. You follow at most one snake or ladder per roll, even if it ends on another one. Test `[[-1,-1],[-1,3]]` → 1.
+
+</details>
+
+<details><summary>Solution 9 · Jump Game IV</summary>
+
+**Idea.** Indices are vertices, and each jump (to `i − 1`, `i + 1`, or any index with the same value) costs 1, so BFS gives the fewest jumps. Group the indices by value in a map. The first time we expand an index with value `x`, every index with value `x` gets its distance in that step. After that the group is useless, so **remove it**; otherwise every member would scan the whole group again.
+
+```java
+public int minJumps(int[] arr) {
+    int n = arr.length;
+    Map<Integer, List<Integer>> sameValue = new HashMap<>();   // value -> every index holding it
+    for (int i = 0; i < n; i++) sameValue.computeIfAbsent(arr[i], k -> new ArrayList<>()).add(i);
+    int[] dist = new int[n];
+    Arrays.fill(dist, -1);
+    dist[0] = 0;
+    ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(0));
+    while (!queue.isEmpty()) {
+        int i = queue.poll();
+        if (i == n - 1) return dist[i];
+        List<Integer> next = sameValue.remove(arr[i]);  // use this value's group once, then it's gone
+        if (next == null) next = new ArrayList<>();
+        next.add(i - 1);
+        next.add(i + 1);
+        for (int j : next) {
+            if (j < 0 || j >= n || dist[j] != -1) continue;
+            dist[j] = dist[i] + 1;
+            queue.offer(j);
+        }
+    }
+    return -1;                                           // never reached: index n-1 is always reachable
+}
+```
+
+**Complexity:** O(n) time: each index enters the queue once, and each value's group is scanned once. O(n) space.
+
+**Trap:** Without removing the group, an array of 5·10⁴ equal values (except the last) does n² work and times out. Test `[7]` → 0 (already at the end), `[7,6,9,6,9,6,9,7]` → 1 and `[100,-23,-23,404,100,23,23,23,3,404]` → 3.
+
+</details>
+
+<details><summary>Solution 10 · Detonate the Maximum Bombs</summary>
+
+**Idea.** Draw an edge `i → j` when bomb j lies inside bomb i's circle. The edges are **directed**: a big bomb can reach a small one that can't reach back. Detonating bomb `s` sets off exactly the bombs reachable from `s`, so run a BFS from every bomb and keep the largest count.
+
+```java
+public int maximumDetonation(int[][] bombs) {
+    int n = bombs.length;
+    List<List<Integer>> sets = new ArrayList<>();       // sets.get(i) = the bombs that bomb i sets off
+    for (int i = 0; i < n; i++) {
+        sets.add(new ArrayList<>());
+        for (int j = 0; j < n; j++) {
+            long dx = bombs[i][0] - bombs[j][0], dy = bombs[i][1] - bombs[j][1], r = bombs[i][2];
+            if (i != j && dx * dx + dy * dy <= r * r) sets.get(i).add(j);   // j is inside i's circle
+        }
+    }
+    int best = 0;
+    for (int start = 0; start < n; start++) {            // one BFS per starting bomb
+        boolean[] seen = new boolean[n];
+        seen[start] = true;
+        ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(start));
+        int count = 0;
+        while (!queue.isEmpty()) {
+            int u = queue.poll();
+            count++;
+            for (int v : sets.get(u)) {
+                if (!seen[v]) {
+                    seen[v] = true;
+                    queue.offer(v);
+                }
+            }
+        }
+        best = Math.max(best, count);
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n²) to build the edges, and O(n · (n + E)) = O(n³) for the n BFS runs. With n ≤ 100 that is about 10⁶.
+
+**Trap:** Coordinates and radii go up to 10⁵, so `dx² + dy²` reaches 2·10¹⁰ and overflows `int`; compute in `long` (and compare squared distances, so no `sqrt`). Don't use union-find or treat the graph as undirected. Test `[[2,1,3],[6,1,4]]` → 2 and `[[1,1,5],[10,10,5]]` → 1.
+
+</details>
+
+<details><summary>Solution 11 · Sliding Puzzle</summary>
+
+**Idea.** G3 again: each arrangement of the board is a state, and a move swaps the 0 with a neighbouring tile. Write the 2 × 3 board as a 6-character string so it can be a `HashMap` key, and precompute which string positions are neighbours. BFS from the start; the distance at `"123450"` is the answer. There are only 6! = 720 states.
+
+```java
+public int slidingPuzzle(int[][] board) {
+    // Board positions as one string:  0 1 2
+    //                                  3 4 5     moves[i] = positions next to position i
+    int[][] moves = {{1, 3}, {0, 2, 4}, {1, 5}, {0, 4}, {1, 3, 5}, {2, 4}};
+    StringBuilder sb = new StringBuilder();
+    for (int[] row : board) for (int x : row) sb.append(x);
+    String start = sb.toString(), goal = "123450";
+    Map<String, Integer> dist = new HashMap<>();
+    dist.put(start, 0);
+    ArrayDeque<String> queue = new ArrayDeque<>(List.of(start));
+    while (!queue.isEmpty()) {
+        String state = queue.poll();
+        if (state.equals(goal)) return dist.get(state);
+        int zero = state.indexOf('0');
+        for (int p : moves[zero]) {                      // slide a neighbour into the empty square
+            char[] next = state.toCharArray();
+            next[zero] = next[p];
+            next[p] = '0';
+            String key = new String(next);
+            if (dist.containsKey(key)) continue;
+            dist.put(key, dist.get(state) + 1);
+            queue.offer(key);
+        }
+    }
+    return -1;                                           // the goal is in the other half of the states
+}
+```
+
+**Complexity:** O(6! · 6) time and space: at most 720 states, each with at most 3 moves and a 6-character string to build.
+
+**Trap:** The neighbour table uses string positions, not grid rows: position 2 (top right) is **not** next to position 3 (bottom left). Only half the arrangements can reach the goal, so `-1` is common. Test `[[1,2,3],[4,0,5]]` → 1, `[[1,2,3],[5,4,0]]` → -1, `[[4,1,2],[5,0,3]]` → 5, and the solved board → 0.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Bus Routes</summary>
+
+**Idea.** We count buses, not stops, so make the **routes** the vertices. Two routes are joined when they share a stop (you can change buses there). The routes through `source` form layer 1; BFS layer k holds the routes you can be on after k buses, and the first layer containing a route through `target` is the answer. A map from each stop to its routes generates the edges.
+
+```java
+public int numBusesToDestination(int[][] routes, int source, int target) {
+    if (source == target) return 0;                      // no bus needed
+    Map<Integer, List<Integer>> routesAt = new HashMap<>();   // stop -> the routes that stop there
+    for (int r = 0; r < routes.length; r++)
+        for (int stop : routes[r]) routesAt.computeIfAbsent(stop, k -> new ArrayList<>()).add(r);
+    boolean[] boarded = new boolean[routes.length];
+    ArrayDeque<Integer> queue = new ArrayDeque<>();
+    for (int r : routesAt.getOrDefault(source, List.of())) {  // the first bus: any route through source
+        boarded[r] = true;
+        queue.offer(r);
+    }
+    for (int buses = 1; !queue.isEmpty(); buses++) {     // layer k = routes reachable with k buses
+        for (int size = queue.size(); size > 0; size--) {
+            int r = queue.poll();
+            for (int stop : routes[r]) {
+                if (stop == target) return buses;
+                List<Integer> transfers = routesAt.remove(stop);   // each stop is used for transfers once
+                if (transfers == null) continue;
+                for (int next : transfers) {
+                    if (!boarded[next]) {
+                        boarded[next] = true;
+                        queue.offer(next);
+                    }
+                }
+            }
+        }
+    }
+    return -1;
+}
+```
+
+**Complexity:** O(S) time and space, where S is the total number of stops over all routes: each route is expanded once, and each stop's transfer list is scanned once because it is removed after use.
+
+**Trap:** `source == target` needs 0 buses, even if no route passes there. BFS over stops instead of routes counts stops, not buses. Without removing a used stop, a stop shared by thousands of routes is scanned again by every one of them. Test `[[1,2,7],[3,6,7]]`, 1 → 6 → 2 and `[[7,12],[4,5,15],[6],[15,19],[9,12,13]]`, 15 → 12 → -1.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Shortest Path Visiting All Nodes</summary>
+
+**Idea.** Ask §4's question: what must a state record? Where we are now, **and which nodes we've already visited**. With n ≤ 12, the visited set fits in a bitmask (Ch 17), so the state is (node, mask), G6 style. We may start at any node and revisit nodes, so start a multi-source BFS from every `(v, 1 << v)`; the first state whose mask is all ones gives the answer.
+
+```java
+public int shortestPathLength(int[][] graph) {
+    int n = graph.length, all = (1 << n) - 1;
+    boolean[][] seen = new boolean[n][1 << n];          // state = (current node, set of visited nodes)
+    ArrayDeque<int[]> queue = new ArrayDeque<>();
+    for (int v = 0; v < n; v++) {                        // we may start anywhere: every start is a source
+        seen[v][1 << v] = true;
+        queue.offer(new int[] {v, 1 << v});
+    }
+    for (int steps = 0; ; steps++) {                     // the graph is connected, so this always returns
+        for (int size = queue.size(); size > 0; size--) {
+            int[] s = queue.poll();
+            if (s[1] == all) return steps;               // every node visited
+            for (int v : graph[s[0]]) {
+                int mask = s[1] | (1 << v);
+                if (seen[v][mask]) continue;
+                seen[v][mask] = true;
+                queue.offer(new int[] {v, mask});
+            }
+        }
+    }
+}
+```
+
+**Complexity:** O(n · 2ⁿ) states, each with up to n edges: O(n² · 2ⁿ) ≈ 6·10⁵ for n = 12. Space O(n · 2ⁿ).
+
+**Trap:** A plain `visited` per node is wrong here, since the best walk often passes through a node twice. Marking by node alone cuts those walks off. A single node needs 0 steps. Test the star `[[1,2,3],[0],[0],[0]]` → 4 and `[[1],[0,2,4],[1,3,4],[2],[1,2]]` → 4.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Making A Large Island</summary>
+
+**Idea.** Flipping a 0 joins the islands around it. So first label every island with its own id and record its size (one G1 pass, ids from 2 so they don't clash with 0 and 1). Then, for each 0 cell, the new island is 1 plus the sizes of the **distinct** islands among its four neighbours. No flood fill is repeated.
+
+```java
+public int largestIsland(int[][] grid) {
+    int n = grid.length;
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    int[] size = new int[n * n + 2];                     // size[id] = cells in island id (ids start at 2)
+    int nextId = 2, best = 0;
+    ArrayDeque<int[]> queue = new ArrayDeque<>();
+    for (int r = 0; r < n; r++) {                        // 1. label every island with its own id (G1)
+        for (int c = 0; c < n; c++) {
+            if (grid[r][c] != 1) continue;
+            int id = nextId++;
+            grid[r][c] = id;
+            queue.offer(new int[] {r, c});
+            while (!queue.isEmpty()) {
+                int[] cell = queue.poll();
+                size[id]++;
+                for (int d = 0; d < 4; d++) {
+                    int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
+                    if (nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] != 1) continue;
+                    grid[nr][nc] = id;
+                    queue.offer(new int[] {nr, nc});
+                }
+            }
+            best = Math.max(best, size[id]);             // covers a grid with no 0 to flip
+        }
+    }
+    for (int r = 0; r < n; r++) {                        // 2. try flipping each 0
+        for (int c = 0; c < n; c++) {
+            if (grid[r][c] != 0) continue;
+            Set<Integer> touching = new HashSet<>();     // distinct islands around this cell
+            for (int d = 0; d < 4; d++) {
+                int nr = r + dr[d], nc = c + dc[d];
+                if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] > 1) touching.add(grid[nr][nc]);
+            }
+            int total = 1;                               // the flipped cell itself
+            for (int id : touching) total += size[id];
+            best = Math.max(best, total);
+        }
+    }
+    return best;
+}
+```
+
+**Complexity:** O(n²) time and space: one labelling pass and one pass over the 0 cells, with 4 neighbours each.
+
+**Trap:** Two neighbours often belong to the same island; adding its size twice overcounts, so use a set of ids. A grid with no 0 must still return n² (the labelling pass handles it), and an all-0 grid returns 1. Test `[[1,0],[0,1]]` → 3, `[[1,1],[1,0]]` → 4, `[[1,1],[1,1]]` → 4.
+
+</details>
+
+<details><summary>Solution Stretch 4 · Shortest Path to Get All Keys</summary>
+
+**Idea.** G6 with keys instead of eliminations. Standing on a cell with keys `{a}` is a different situation from standing there with `{a, b}`: more doors are open. So the state is (row, column, keys held), with the keys as a bitmask of at most 6 bits. BFS over these states. A lock can be entered only if its bit is set; stepping on a key sets its bit. The first state holding every key gives the answer.
+
+```java
+public int shortestPathAllKeys(String[] grid) {
+    int rows = grid.length, cols = grid[0].length(), keys = 0, startR = 0, startC = 0;
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            char ch = grid[r].charAt(c);
+            if (ch == '@') { startR = r; startC = c; }
+            else if (ch >= 'a' && ch <= 'f') keys = Math.max(keys, ch - 'a' + 1);
+        }
+    }
+    int all = (1 << keys) - 1;                           // the mask with every key collected
+    boolean[][][] seen = new boolean[rows][cols][1 << keys];   // state = (row, col, keys held)
+    ArrayDeque<int[]> queue = new ArrayDeque<>();
+    queue.offer(new int[] {startR, startC, 0});
+    seen[startR][startC][0] = true;
+    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+    for (int steps = 0; !queue.isEmpty(); steps++) {
+        for (int size = queue.size(); size > 0; size--) {
+            int[] s = queue.poll();
+            if (s[2] == all) return steps;
+            for (int d = 0; d < 4; d++) {
+                int nr = s[0] + dr[d], nc = s[1] + dc[d];
+                if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+                char ch = grid[nr].charAt(nc);
+                if (ch == '#') continue;                                     // wall
+                if (ch >= 'A' && ch <= 'F' && (s[2] & (1 << (ch - 'A'))) == 0) continue;   // locked, no key
+                int mask = s[2];
+                if (ch >= 'a' && ch <= 'f') mask |= 1 << (ch - 'a');         // pick up the key
+                if (seen[nr][nc][mask]) continue;
+                seen[nr][nc][mask] = true;
+                queue.offer(new int[] {nr, nc, mask});
+            }
+        }
+    }
+    return -1;
+}
+```
+
+**Complexity:** O(R · C · 2ᵏ) states with 4 moves each, at most 30 · 30 · 64 ≈ 6·10⁴ states.
+
+**Trap:** Mark `seen` per (cell, mask), not per cell, or you can never walk back through a cell after picking up a key. Write `(s[2] & (1 << (ch - 'A'))) == 0` with the brackets: in Java `==` binds tighter than `&`. Test `["@.a..","###.#","b.A.B"]` → 8, `["@..aA","..B#.","....b"]` → 6 and `["@Aa"]` → -1.
+
+</details>
+
 ---
 
 ## 14. Self-test

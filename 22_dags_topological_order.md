@@ -344,6 +344,323 @@ O(n). Why at most two survivors: a longest path with an odd number of vertices h
 Min Vertices → the in-degree-zero argument · Recipes → D1 on a mixed graph · All Ancestors → D1 propagating sets (D3 style) · Course Schedule IV → reachability via D1, or Floyd · Loud and Rich → D3 · Matrix With Conditions → two D1 runs · Largest Color Value → D3 with 26 counters + a cycle check · Sort Items → two-level D1
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Minimum Number of Vertices to Reach All Nodes</summary>
+
+**Idea.** A vertex with in-degree 0 can't be reached from anywhere else, so it **must** be in the set. And those vertices are already enough: from any vertex v, walk backwards along incoming edges. In a DAG the walk can't repeat a vertex, so it must stop, and it can only stop at a vertex with in-degree 0. That vertex reaches v. So the answer is exactly the in-degree-0 vertices; no search is needed.
+
+```java
+public List<Integer> findSmallestSetOfVertices(int n, List<List<Integer>> edges) {
+    boolean[] hasIncoming = new boolean[n];
+    for (List<Integer> e : edges) hasIncoming[e.get(1)] = true;   // e = [from, to]
+    List<Integer> result = new ArrayList<>();
+    for (int v = 0; v < n; v++) {
+        if (!hasIncoming[v]) result.add(v);              // in-degree 0: nothing else can reach v
+    }
+    return result;
+}
+```
+
+**Complexity:** O(V + E) time, O(V) space.
+
+**Trap:** Don't run a BFS or a topological sort: counting incoming edges is the whole solution. The "walk backwards" argument needs the graph to be acyclic, which the problem promises. Test `n = 6`, `[[0,1],[0,2],[2,5],[3,4],[4,2]]` → `[0,3]`.
+
+</details>
+
+<details><summary>Solution 2 · Find All Possible Recipes from Given Supplies</summary>
+
+**Idea.** Recipes and ingredients are all vertices, with an edge from each ingredient to every recipe that uses it. A recipe's in-degree is the number of ingredients it still needs. Run Kahn's algorithm (D1), but start the ready queue with the **supplies**: they are available without being made. A recipe whose count reaches 0 can be made, and it becomes available for other recipes.
+
+```java
+public List<String> findAllRecipes(String[] recipes, List<List<String>> ingredients, String[] supplies) {
+    Map<String, List<String>> usedIn = new HashMap<>();  // edge ingredient -> recipe that needs it
+    Map<String, Integer> missing = new HashMap<>();      // recipe -> ingredients still missing (in-degree)
+    for (int i = 0; i < recipes.length; i++) {
+        missing.put(recipes[i], ingredients.get(i).size());
+        for (String ing : ingredients.get(i)) {
+            usedIn.computeIfAbsent(ing, k -> new ArrayList<>()).add(recipes[i]);
+        }
+    }
+    ArrayDeque<String> ready = new ArrayDeque<>(Arrays.asList(supplies));   // available from the start
+    List<String> made = new ArrayList<>();
+    while (!ready.isEmpty()) {
+        String item = ready.poll();
+        for (String recipe : usedIn.getOrDefault(item, List.of())) {
+            int left = missing.get(recipe) - 1;
+            missing.put(recipe, left);
+            if (left == 0) {                             // its last ingredient is now available
+                made.add(recipe);
+                ready.offer(recipe);                     // and it can be an ingredient itself
+            }
+        }
+    }
+    return made;
+}
+```
+
+**Complexity:** O(total number of ingredients listed + number of supplies) map operations, each O(string length) for hashing.
+
+**Trap:** Recipes that need each other in a cycle never reach 0, so they are correctly left out; no extra cycle check is needed. An ingredient that is neither a supply nor a recipe never becomes ready, so its recipes stay blocked. Test example 3: `burger` needs `sandwich`, which needs `bread`, giving `["bread","sandwich","burger"]`.
+
+</details>
+
+<details><summary>Solution 3 · All Ancestors of a Node in a Directed Acyclic Graph</summary>
+
+**Idea.** A vertex's ancestors are its parents plus all of their ancestors. In topological order every parent is finished before its child, so run Kahn's algorithm (D1) and, when `u` comes out of the queue, push `u` and `u`'s whole ancestor set into each child. A `TreeSet` removes duplicates (two parents often share ancestors) and keeps each list sorted.
+
+```java
+public List<List<Integer>> getAncestors(int n, int[][] edges) {
+    List<List<Integer>> after = new ArrayList<>();
+    for (int i = 0; i < n; i++) after.add(new ArrayList<>());
+    int[] indegree = new int[n];
+    for (int[] e : edges) {                              // e = {from, to}: edge from -> to
+        after.get(e[0]).add(e[1]);
+        indegree[e[1]]++;
+    }
+    List<TreeSet<Integer>> ancestors = new ArrayList<>();   // sorted sets: the output must be sorted
+    for (int i = 0; i < n; i++) ancestors.add(new TreeSet<>());
+    ArrayDeque<Integer> ready = new ArrayDeque<>();
+    for (int v = 0; v < n; v++) if (indegree[v] == 0) ready.offer(v);
+    while (!ready.isEmpty()) {
+        int u = ready.poll();                            // all of u's parents are done: its set is final
+        for (int v : after.get(u)) {
+            ancestors.get(v).add(u);                     // the parent itself
+            ancestors.get(v).addAll(ancestors.get(u));   // and everything above it
+            if (--indegree[v] == 0) ready.offer(v);
+        }
+    }
+    List<List<Integer>> result = new ArrayList<>();
+    for (TreeSet<Integer> set : ancestors) result.add(new ArrayList<>(set));
+    return result;
+}
+```
+
+**Complexity:** O(E · n log n) time in the worst case (each edge copies up to n ancestors), O(n²) space for the sets. With n ≤ 1000 and E ≤ 2000 that's fine.
+
+**Trap:** Push the parent itself as well as its ancestors; forgetting `add(u)` loses every direct parent. A `List` instead of a set would hold the same ancestor many times. Test example 1 (`n = 8`): node 6 → `[0,1,2,3,4]`.
+
+</details>
+
+<details><summary>Solution 4 · Course Schedule IV</summary>
+
+**Idea.** With up to 10⁴ queries, compute reachability for **all** pairs once, then answer each query in O(1). Propagate it in topological order (D1): when course `u` leaves the queue, its own prerequisites are complete, so each next course `v` gets `u` itself plus every prerequisite of `u`. This is All Ancestors again, stored in an n × n boolean table.
+
+```java
+public List<Boolean> checkIfPrerequisite(int numCourses, int[][] prerequisites, int[][] queries) {
+    int n = numCourses;
+    List<List<Integer>> after = new ArrayList<>();
+    for (int i = 0; i < n; i++) after.add(new ArrayList<>());
+    int[] indegree = new int[n];
+    for (int[] p : prerequisites) {                      // p = {a, b}: a must come before b, edge a -> b
+        after.get(p[0]).add(p[1]);
+        indegree[p[1]]++;
+    }
+    boolean[][] isPre = new boolean[n][n];               // isPre[a][b]: a is a (direct or indirect) prerequisite of b
+    ArrayDeque<Integer> ready = new ArrayDeque<>();
+    for (int c = 0; c < n; c++) if (indegree[c] == 0) ready.offer(c);
+    while (!ready.isEmpty()) {
+        int u = ready.poll();                            // u's prerequisites are all known now
+        for (int v : after.get(u)) {
+            isPre[u][v] = true;
+            for (int a = 0; a < n; a++) {
+                if (isPre[a][u]) isPre[a][v] = true;     // a prerequisite of u is one of v too
+            }
+            if (--indegree[v] == 0) ready.offer(v);
+        }
+    }
+    List<Boolean> answers = new ArrayList<>();
+    for (int[] q : queries) answers.add(isPre[q[0]][q[1]]);
+    return answers;
+}
+```
+
+**Complexity:** O(n · E + Q) time, where E ≤ n²/2 prerequisites, so at most about 5·10⁵ for n = 100. O(n²) space.
+
+**Trap:** The edge direction is the **opposite** of Course Schedule I: here `[a, b]` means a comes before b, so the edge is `a → b`. Running a BFS per query also works for n = 100, but the table is the clean version. Test `n = 2`, `[[1,0]]`, queries `[[0,1],[1,0]]` → `[false,true]`.
+
+</details>
+
+<details><summary>Solution 5 · Loud and Rich</summary>
+
+**Idea.** Draw an edge from each richer person to each poorer one. The people at least as rich as `x` are `x` and everyone with a path to `x`, so `answer[x]` = the quietest of `x` and of `answer[p]` over x's richer neighbours p. That depends only on predecessors: D3's DP in topological order. Start with `answer[x] = x` and push the quietest person found so far down each edge inside Kahn's loop.
+
+```java
+public int[] loudAndRich(int[][] richer, int[] quiet) {
+    int n = quiet.length;
+    List<List<Integer>> poorer = new ArrayList<>();      // edge richer -> poorer
+    for (int i = 0; i < n; i++) poorer.add(new ArrayList<>());
+    int[] indegree = new int[n];
+    for (int[] r : richer) {                             // r = {a, b}: a is richer than b
+        poorer.get(r[0]).add(r[1]);
+        indegree[r[1]]++;
+    }
+    int[] answer = new int[n];                           // the quietest person known to be at least as rich
+    for (int x = 0; x < n; x++) answer[x] = x;           // x counts as "at least as rich" as x
+    ArrayDeque<Integer> ready = new ArrayDeque<>();
+    for (int x = 0; x < n; x++) if (indegree[x] == 0) ready.offer(x);
+    while (!ready.isEmpty()) {
+        int u = ready.poll();                            // everyone richer than u is done: answer[u] is final
+        for (int v : poorer.get(u)) {
+            if (quiet[answer[u]] < quiet[answer[v]]) answer[v] = answer[u];   // push the quietest down
+            if (--indegree[v] == 0) ready.offer(v);
+        }
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(n + E) time and space.
+
+**Trap:** Compare `quiet[answer[u]]` with `quiet[answer[v]]`, the quietness of the best people found, not `quiet[u]` with `quiet[v]`. The answer holds a **person** (an index), not a quietness value. Test `richer = []`, `quiet = [0]` → `[0]`, and example 1 → `[5,5,2,5,4,5,6,7]`.
+
+</details>
+
+<details><summary>Solution 6 · Build a Matrix With Conditions</summary>
+
+**Idea.** The row conditions only care about rows, and the column conditions only about columns, so solve them separately. A topological sort of the row conditions gives the order of the numbers from top to bottom; put the i-th number in row i. Do the same for columns. Each number then gets a unique row and a unique column, so number x goes at `(rowOf[x], colOf[x])` and no two numbers share a cell.
+
+```java
+public int[][] buildMatrix(int k, int[][] rowConditions, int[][] colConditions) {
+    int[] rowOrder = topoOrder(k, rowConditions);       // the rows and the columns are independent
+    int[] colOrder = topoOrder(k, colConditions);
+    if (rowOrder == null || colOrder == null) return new int[0][0];   // a cycle: impossible
+    int[] rowOf = new int[k + 1], colOf = new int[k + 1];
+    for (int i = 0; i < k; i++) {
+        rowOf[rowOrder[i]] = i;                          // the i-th number in row order goes in row i
+        colOf[colOrder[i]] = i;
+    }
+    int[][] matrix = new int[k][k];
+    for (int x = 1; x <= k; x++) matrix[rowOf[x]][colOf[x]] = x;
+    return matrix;
+}
+
+// Kahn's algorithm (D1) on the numbers 1..k; {a, b} means a before b. Returns null on a cycle.
+private int[] topoOrder(int k, int[][] conditions) {
+    List<List<Integer>> after = new ArrayList<>();
+    for (int i = 0; i <= k; i++) after.add(new ArrayList<>());
+    int[] indegree = new int[k + 1];
+    for (int[] c : conditions) {                         // a duplicate condition adds to both, consistently
+        after.get(c[0]).add(c[1]);
+        indegree[c[1]]++;
+    }
+    ArrayDeque<Integer> ready = new ArrayDeque<>();
+    for (int x = 1; x <= k; x++) if (indegree[x] == 0) ready.offer(x);
+    int[] order = new int[k];
+    int taken = 0;
+    while (!ready.isEmpty()) {
+        int u = ready.poll();
+        order[taken++] = u;
+        for (int v : after.get(u)) if (--indegree[v] == 0) ready.offer(v);
+    }
+    return taken == k ? order : null;
+}
+```
+
+**Complexity:** O(k² + n) time, where n is the number of conditions (filling the k × k matrix dominates). O(k²) space.
+
+**Trap:** If either sort leaves numbers out, the conditions have a cycle and the answer is an empty matrix. Conditions can repeat (example 2 has `[2,3]` twice); a list counts a repeat in both the edge list and the in-degree, so it stays consistent. Numbers are 1-indexed, so size the arrays `k + 1`. Test example 2 → `[]`.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Largest Color Value in a Directed Graph</summary>
+
+**Idea.** We can't track "the best path" with one number, because the winning colour differs from path to path. So keep 26 numbers per node: `count[v][c]` = the most nodes of colour c on any path ending at v. In Kahn's order (D3), each node receives the maximum of its predecessors' counters, then adds 1 for its own colour. The answer is the largest counter anywhere. If Kahn's loop processes fewer than n nodes, there is a cycle (D1's shortfall argument), so return -1.
+
+```java
+public int largestPathValue(String colors, int[][] edges) {
+    int n = colors.length();
+    List<List<Integer>> after = new ArrayList<>();
+    for (int i = 0; i < n; i++) after.add(new ArrayList<>());
+    int[] indegree = new int[n];
+    for (int[] e : edges) {                              // e = {from, to}
+        after.get(e[0]).add(e[1]);
+        indegree[e[1]]++;
+    }
+    int[][] count = new int[n][26];   // count[v][c] = most nodes of colour c on a path ending at v
+    ArrayDeque<Integer> ready = new ArrayDeque<>();
+    for (int v = 0; v < n; v++) if (indegree[v] == 0) ready.offer(v);
+    int processed = 0, best = 0;
+    while (!ready.isEmpty()) {
+        int u = ready.poll();
+        processed++;
+        count[u][colors.charAt(u) - 'a']++;              // all predecessors are in: now add u itself
+        for (int c = 0; c < 26; c++) best = Math.max(best, count[u][c]);
+        for (int v : after.get(u)) {
+            for (int c = 0; c < 26; c++) count[v][c] = Math.max(count[v][c], count[u][c]);   // extend u's paths to v
+            if (--indegree[v] == 0) ready.offer(v);
+        }
+    }
+    return processed == n ? best : -1;                   // some node never got free: a cycle
+}
+```
+
+**Complexity:** O(26 · (n + E)) time, O(26 · n) space.
+
+**Trap:** Add the node's own colour when it is **taken out** of the queue, after all predecessors have pushed into it. Adding it earlier lets a later predecessor's `max` overwrite it. A self-loop (`[[0,0]]`) is a cycle → -1. Test `"abaca"`, `[[0,1],[0,2],[2,3],[3,4]]` → 3.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Sort Items by Groups Respecting Dependencies</summary>
+
+**Idea.** Two topological sorts. First give every ungrouped item a new group of its own, so every item has a group. Each rule "a before b" is an edge between the items, and, if a and b are in different groups, also an edge between their groups. Sort the groups (the order of the blocks) and sort the items (the order inside each block). Then walk the groups in their order, and output each group's items in the item order. If either sort hits a cycle, there is no answer.
+
+```java
+public int[] sortItems(int n, int m, int[] group, List<List<Integer>> beforeItems) {
+    int[] groupOf = group.clone();
+    int groups = m;
+    for (int i = 0; i < n; i++) if (groupOf[i] == -1) groupOf[i] = groups++;   // a group of its own
+    List<List<Integer>> itemAfter = emptyLists(n), groupAfter = emptyLists(groups);
+    int[] itemIn = new int[n], groupIn = new int[groups];
+    for (int b = 0; b < n; b++) {
+        for (int a : beforeItems.get(b)) {               // a must come before b
+            itemAfter.get(a).add(b);
+            itemIn[b]++;
+            if (groupOf[a] != groupOf[b]) {              // so a's group must come before b's group
+                groupAfter.get(groupOf[a]).add(groupOf[b]);
+                groupIn[groupOf[b]]++;
+            }
+        }
+    }
+    List<Integer> itemOrder = topoOrder(itemAfter, itemIn);
+    List<Integer> groupOrder = topoOrder(groupAfter, groupIn);
+    if (itemOrder == null || groupOrder == null) return new int[0];
+    List<List<Integer>> members = emptyLists(groups);
+    for (int item : itemOrder) members.get(groupOf[item]).add(item);   // keeps the item order inside each group
+    int[] result = new int[n];
+    int k = 0;
+    for (int g : groupOrder) for (int item : members.get(g)) result[k++] = item;
+    return result;
+}
+
+// Kahn's algorithm (D1). Returns null if there is a cycle.
+private List<Integer> topoOrder(List<List<Integer>> after, int[] indegree) {
+    ArrayDeque<Integer> ready = new ArrayDeque<>();
+    for (int v = 0; v < indegree.length; v++) if (indegree[v] == 0) ready.offer(v);
+    List<Integer> order = new ArrayList<>();
+    while (!ready.isEmpty()) {
+        int u = ready.poll();
+        order.add(u);
+        for (int v : after.get(u)) if (--indegree[v] == 0) ready.offer(v);
+    }
+    return order.size() == indegree.length ? order : null;
+}
+
+private List<List<Integer>> emptyLists(int count) {
+    List<List<Integer>> lists = new ArrayList<>();
+    for (int i = 0; i < count; i++) lists.add(new ArrayList<>());
+    return lists;
+}
+```
+
+**Complexity:** O(n + m + E) time and space, where E is the total length of `beforeItems`.
+
+**Trap:** Ungrouped items (`-1`) must each get their **own** group id; putting them all in one shared "-1 group" forces them together and wrongly creates cycles. Only edges between different groups go into the group graph, or a group gets an edge to itself. Test example 2, where items 3, 4 and 6 (all in group 0) must each come before the next in a circle → `[]`.
+
+</details>
+
 ---
 
 ## 11. Self-test
