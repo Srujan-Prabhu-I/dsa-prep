@@ -398,6 +398,254 @@ O(total number of bricks). **The pattern: invent the key that the question is re
 Contains Dup II → P1 with the last index · Isomorphic → P2 (bijection both ways) · All Duplicates → P4 (sign marks) · Close Strings → P2 (set of letters + sorted count multiset) · Bad Pairs → P5 (key `nums[i] − i`, count the complement) · 4Sum II → P1 on pair sums · Two-Letter Words → P1 + reverse-pair counting · Max Points → P2 (reduced slope) · Min Area Rectangle → P3 (look up the opposite corners)
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Contains Duplicate II</summary>
+
+**Idea.** Worked P1, remembering the past. Keep the **latest** index of each value in a map. For `nums[i]`, the nearest earlier copy is the latest one, so one lookup decides whether some copy is within `k`. Then overwrite the index, since every future copy will be nearer to `i` than to the older ones.
+
+```java
+public boolean containsNearbyDuplicate(int[] nums, int k) {
+    Map<Integer, Integer> lastIndex = new HashMap<>();   // value -> the latest index where it appeared
+    for (int i = 0; i < nums.length; i++) {
+        Integer j = lastIndex.get(nums[i]);
+        if (j != null && i - j <= k) return true;        // the nearest earlier copy is the latest one
+        lastIndex.put(nums[i], i);                       // overwrite: a later copy is always nearer
+    }
+    return false;
+}
+```
+
+**Complexity:** O(n) expected time, O(n) space.
+
+**Trap:** Store the latest index, not the first: with `[1, 0, 1, 1], k = 1`, the first index of 1 is too far from index 3, but the latest (index 2) is in range. `k = 0` can never be true, because the two indices must differ.
+
+</details>
+
+<details><summary>Solution 2 · Isomorphic Strings</summary>
+
+**Idea.** The canonical key from §2: replace each character by the index where it first appeared, so `"egg"` and `"add"` both become `[0, 1, 1]`. Two strings are isomorphic exactly when their keys are equal. Compare the keys position by position as you build them. Storing `index + 1` lets 0 mean "not seen yet".
+
+```java
+public boolean isIsomorphic(String s, String t) {
+    // Canonical key (§2): replace each character by where it first appeared. Isomorphic strings
+    // have the same key. first[c] = 1 + index of c's first appearance; 0 = not seen yet.
+    int[] firstS = new int[128], firstT = new int[128];   // both strings are ASCII
+    for (int i = 0; i < s.length(); i++) {
+        char a = s.charAt(i), b = t.charAt(i);
+        if (firstS[a] == 0) firstS[a] = i + 1;
+        if (firstT[b] == 0) firstT[b] = i + 1;
+        if (firstS[a] != firstT[b]) return false;         // the two keys differ at position i
+    }
+    return true;
+}
+```
+
+**Complexity:** O(n) time, O(1) space (two arrays of 128).
+
+**Trap:** The mapping must be one-to-one in **both** directions. A single map `s → t` accepts `"badc"` / `"baba"`, because it never notices that `a` and `c` both go to `a`. The key comparison checks both directions at once.
+
+</details>
+
+<details><summary>Solution 3 · Find All Duplicates in an Array</summary>
+
+**Idea.** The values are in `[1, n]`, so the array can be its own "seen" table (§4). Value `v` has home slot `v − 1`; mark "v seen" by making that slot negative. When you meet `v` and its home slot is already negative, `v` is a duplicate. `Math.abs` recovers the original value of a slot that was already marked.
+
+```java
+public List<Integer> findDuplicates(int[] nums) {
+    List<Integer> result = new ArrayList<>();
+    for (int i = 0; i < nums.length; i++) {
+        int v = Math.abs(nums[i]);              // the original value, even if this slot was already marked
+        if (nums[v - 1] < 0) result.add(v);     // v's home slot is marked: v was seen before
+        else nums[v - 1] = -nums[v - 1];        // mark "v seen" by making its home slot negative
+    }
+    return result;
+}
+```
+
+**Complexity:** O(n) time, O(1) extra space (the output list doesn't count).
+
+**Trap:** Read `Math.abs(nums[i])`, not `nums[i]`: the current slot may already have been negated by an earlier value, and `nums[-v - 1]` would crash. Each value appears at most twice, so each duplicate is reported exactly once. This changes the input; say so in an interview.
+
+</details>
+
+<details><summary>Solution 4 · Determine if Two Strings Are Close</summary>
+
+**Idea.** Find what the two operations can't change. Swapping two characters changes no counts. Relabelling every `a` as `b` and every `b` as `a` swaps two counts but doesn't change the **set** of letters or the **multiset** of counts. So both must match, and that is also enough. The sorted count array is a canonical key for the multiset (§2).
+
+```java
+public boolean closeStrings(String word1, String word2) {
+    if (word1.length() != word2.length()) return false;
+    int[] count1 = new int[26], count2 = new int[26];
+    for (char c : word1.toCharArray()) count1[c - 'a']++;
+    for (char c : word2.toCharArray()) count2[c - 'a']++;
+    for (int i = 0; i < 26; i++) {
+        if ((count1[i] == 0) != (count2[i] == 0)) return false;   // the SET of letters must match
+    }
+    Arrays.sort(count1);                                          // the multiset of counts must match:
+    Arrays.sort(count2);                                          // sorting makes it a canonical key
+    return Arrays.equals(count1, count2);
+}
+```
+
+**Complexity:** O(n) time, O(1) space (sorting 26 numbers).
+
+**Trap:** Checking only the sorted counts isn't enough: `"uau"` and `"ssx"` have counts `{1, 2}` each, but no operation can create a letter that isn't there. Check the set of letters too, and the lengths first.
+
+</details>
+
+<details><summary>Solution 5 · Count Number of Bad Pairs</summary>
+
+**Idea.** Count by a derived key (§5). A pair is good when `j − i == nums[j] − nums[i]`, which rearranges to `nums[i] − i == nums[j] − j`. So good pairs share the key `nums[i] − i`. Count them with a map, the way Two Sum counts complements, then subtract from all `n(n − 1)/2` pairs.
+
+```java
+public long countBadPairs(int[] nums) {
+    // Good pair: j - i == nums[j] - nums[i], i.e. nums[i] - i == nums[j] - j. Count by that key.
+    Map<Integer, Integer> countOfKey = new HashMap<>();   // nums[i] - i -> how many earlier i have it
+    long good = 0;
+    for (int j = 0; j < nums.length; j++) {
+        int key = nums[j] - j;
+        good += countOfKey.getOrDefault(key, 0);          // every earlier index with this key pairs well with j
+        countOfKey.merge(key, 1, Integer::sum);
+    }
+    long n = nums.length;
+    return n * (n - 1) / 2 - good;                        // all pairs minus the good ones
+}
+```
+
+**Complexity:** O(n) expected time, O(n) space.
+
+**Trap:** With n = 10⁵ there are about 5·10⁹ pairs, which overflows `int`: `good`, `n` and the result must be `long`. Compute `n` as a `long` **before** multiplying. Test `[1, 2, 3, 4, 5]` → 0 (all good).
+
+</details>
+
+<details><summary>Solution 6 · 4Sum II</summary>
+
+**Idea.** Two Sum on pair sums. Count every `a + b` from the first two arrays in a map: n² entries. Then for every `c + d` from the last two arrays, look up how many first-half pairs equal `−(c + d)`. That's 2 · n² work instead of n⁴.
+
+```java
+public int fourSumCount(int[] nums1, int[] nums2, int[] nums3, int[] nums4) {
+    Map<Integer, Integer> countOfSum = new HashMap<>();      // a + b -> how many (i, j) pairs give it
+    for (int a : nums1) {
+        for (int b : nums2) countOfSum.merge(a + b, 1, Integer::sum);
+    }
+    int count = 0;
+    for (int c : nums3) {
+        for (int d : nums4) count += countOfSum.getOrDefault(-(c + d), 0);   // pairs that cancel c + d
+    }
+    return count;
+}
+```
+
+**Complexity:** O(n²) expected time, O(n²) space.
+
+**Trap:** Add the **count** from the map, not 1: many `(a, b)` pairs can share a sum. With all zeros and n = 200 the answer is 200⁴ = 1.6·10⁹, which still fits in `int`; the values are at most 2²⁸ in size, so no sum overflows either.
+
+</details>
+
+<details><summary>Solution 7 · Longest Palindrome by Concatenating Two Letter Words</summary>
+
+**Idea.** Pair each word with its reverse, Two Sum style: if the reverse is waiting unpaired, the two go on opposite ends of the palindrome (+4 letters); otherwise this word waits. At the end, one leftover word with equal letters, like `"gg"`, can sit in the middle (+2). A 26 × 26 array replaces the map.
+
+```java
+public int longestPalindrome(String[] words) {
+    int[][] waiting = new int[26][26];      // waiting[a][b] = unpaired copies of the word "ab"
+    int length = 0;
+    for (String w : words) {
+        int a = w.charAt(0) - 'a', b = w.charAt(1) - 'a';
+        if (waiting[b][a] > 0) {            // its reverse is waiting: pair them, one at each end
+            waiting[b][a]--;
+            length += 4;
+        } else {
+            waiting[a][b]++;                // wait for a partner
+        }
+    }
+    for (int c = 0; c < 26; c++) {
+        if (waiting[c][c] > 0) {            // a leftover word like "gg" can sit alone in the middle
+            length += 2;
+            break;                          // there is only one middle
+        }
+    }
+    return length;
+}
+```
+
+**Complexity:** O(n) time, O(1) space.
+
+**Trap:** `"gg"` is its own reverse, so two copies pair up and a third can be the middle: `["gg", "gg", "gg"]` → 6. Only **one** middle word is allowed, hence the `break`. Test `["ab"]` → 0.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Max Points on a Line</summary>
+
+**Idea.** Fix a point `i`. Every other point lies on a line through `i`, decided by the direction `(dy, dx)`. Reduce the direction by its gcd and give it a fixed sign, so all points on the same line get the same key (§2). The largest count for one key, plus `i` itself, is the best line through `i`. Only points after `i` are needed: the best line is found from its first point.
+
+```java
+record Direction(int dy, int dx) {}                          // equals/hashCode for free: a safe map key
+
+public int maxPoints(int[][] points) {
+    int n = points.length, best = 1;                         // a single point is on a line
+    for (int i = 0; i < n; i++) {
+        Map<Direction, Integer> countOf = new HashMap<>();   // direction from point i -> points that way
+        for (int j = i + 1; j < n; j++) {
+            int dy = points[j][1] - points[i][1], dx = points[j][0] - points[i][0];
+            int g = gcd(dy, dx);                             // never 0: the points are distinct
+            dy /= g;
+            dx /= g;
+            if (dx < 0 || (dx == 0 && dy < 0)) {             // fixed sign: (-1, -2) and (1, 2) are one line
+                dy = -dy;
+                dx = -dx;
+            }
+            int onLine = countOf.merge(new Direction(dy, dx), 1, Integer::sum);
+            best = Math.max(best, onLine + 1);               // + 1 for point i itself
+        }
+    }
+    return best;
+}
+
+private int gcd(int a, int b) {
+    return b == 0 ? Math.abs(a) : gcd(b, a % b);
+}
+```
+
+**Complexity:** O(n² log C) time (gcd on coordinates up to C), O(n) space per fixed point.
+
+**Trap:** Never use a `double` slope: rounding can make two equal slopes differ, and vertical lines divide by zero. Without the sign fix, `(1, 2)` and `(−1, −2)` count as different lines. Test vertical and horizontal lines, and a single point (answer 1).
+
+</details>
+
+<details><summary>Solution Stretch 2 · Minimum Area Rectangle</summary>
+
+**Idea.** Put every point in a `HashSet` for O(1) membership (like Worked P3). Treat every pair of points as the two **opposite** corners of a rectangle with sides parallel to the axes. That needs different x and different y; then the other two corners are `(x1, y2)` and `(x2, y1)`. If both are present, it's a rectangle.
+
+```java
+record Point(int x, int y) {}                                 // a safe HashSet key
+
+public int minAreaRect(int[][] points) {
+    Set<Point> present = new HashSet<>();
+    for (int[] p : points) present.add(new Point(p[0], p[1]));
+    int best = Integer.MAX_VALUE;
+    for (int i = 0; i < points.length; i++) {
+        for (int j = i + 1; j < points.length; j++) {
+            int x1 = points[i][0], y1 = points[i][1], x2 = points[j][0], y2 = points[j][1];
+            if (x1 == x2 || y1 == y2) continue;               // can't be opposite corners
+            if (present.contains(new Point(x1, y2)) && present.contains(new Point(x2, y1))) {   // the other two corners
+                best = Math.min(best, Math.abs(x1 - x2) * Math.abs(y1 - y2));   // at most (4·10^4)²: fits in int
+            }
+        }
+    }
+    return best == Integer.MAX_VALUE ? 0 : best;               // no rectangle at all
+}
+```
+
+**Complexity:** O(n²) expected time, O(n) space.
+
+**Trap:** A plain `int[]` key would never match (arrays compare by identity), so use a record. Skip pairs on the same row or column, or every pair would look like a rectangle of area 0. Return 0, not `MAX_VALUE`, when no rectangle exists.
+
+</details>
+
 ---
 
 ## 11. Self-test
