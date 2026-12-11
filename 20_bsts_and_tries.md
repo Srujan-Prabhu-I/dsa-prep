@@ -483,6 +483,489 @@ That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much
 Insert → S4 steering · Sorted Array → middle as root (balance by construction) · Two Sum IV → S2 + two pointers or hashing · BST Iterator → S2 with a stack, amortised O(1) · From Preorder → S1 bounds · Recover → S2, find the two inversions · Replace Words → S5 · Add and Search → S5 + wildcard DFS · Suggestions → sort + binary search, or S5 · Max XOR With Element → offline sort + S6 · Concatenated → S5 + memoised splitting · Palindrome Pairs → S5 / hashing on reversed words
 </details>
 
+### Solutions
+
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+
+<details><summary>Solution 1 · Insert into a Binary Search Tree</summary>
+
+**Idea.** Search for `val` as if it were in the tree. The search ends at a `null` child, and that empty spot is exactly where `val` belongs: every ancestor on the path already agrees that `val` is on that side. Attach the new node there. The rest of the tree does not move.
+
+```java
+// LeetCode provides TreeNode
+public TreeNode insertIntoBST(TreeNode root, int val) {
+    TreeNode fresh = new TreeNode(val);
+    if (root == null) return fresh;                  // empty tree: the new node is the root
+    TreeNode node = root;
+    while (true) {                                   // steer exactly like a search (S4)
+        if (val < node.val) {
+            if (node.left == null) { node.left = fresh; return root; }    // the search fell off here
+            node = node.left;
+        } else {
+            if (node.right == null) { node.right = fresh; return root; }
+            node = node.right;
+        }
+    }
+}
+```
+
+**Complexity:** O(h) time, where h is the height (O(log n) if balanced, O(n) for a chain). O(1) extra space.
+
+**Trap:** The empty tree. With `root == null` there is no parent to attach to, so the new node itself is the answer. Return `root`, not the new node, in every other case.
+
+</details>
+
+<details><summary>Solution 2 · Convert Sorted Array to Binary Search Tree</summary>
+
+**Idea.** Make the middle element the root. Everything to its left is smaller and becomes the left subtree; everything to its right becomes the right subtree, both built the same way. It is balanced because each split leaves the two halves with sizes that differ by at most 1, at every level.
+
+```java
+// LeetCode provides TreeNode
+public TreeNode sortedArrayToBST(int[] nums) {
+    return build(nums, 0, nums.length - 1);
+}
+
+// Builds a balanced BST from nums[lo..hi].
+private TreeNode build(int[] nums, int lo, int hi) {
+    if (lo > hi) return null;                        // empty range: empty subtree
+    int mid = lo + (hi - lo) / 2;                    // the middle value is the root
+    TreeNode root = new TreeNode(nums[mid]);
+    root.left = build(nums, lo, mid - 1);            // smaller values go left
+    root.right = build(nums, mid + 1, hi);           // larger values go right
+    return root;
+}
+```
+
+**Complexity:** O(n) time (each element becomes one node). O(log n) recursion depth.
+
+**Trap:** The base case is `lo > hi` (an empty range), not `lo == hi`. Test a single element and an even length such as `[1, 3]`: either `[1,null,3]` or `[3,1]` is accepted.
+
+</details>
+
+<details><summary>Solution 3 · Two Sum IV – Input is a BST</summary>
+
+**Idea.** An inorder traversal turns the BST into a sorted list. On a sorted list, Two Sum is the two-pointer scan: if the sum is too small, move the left pointer right; if it is too big, move the right pointer left. Each move throws away one value that can't be part of any answer.
+
+```java
+// LeetCode provides TreeNode
+public boolean findTarget(TreeNode root, int k) {
+    List<Integer> sorted = new ArrayList<>();
+    inorder(root, sorted);                           // inorder of a BST = sorted (S2)
+    int left = 0, right = sorted.size() - 1;
+    while (left < right) {                           // two pointers on a sorted list (Ch 11)
+        int sum = sorted.get(left) + sorted.get(right);
+        if (sum == k) return true;
+        if (sum < k) left++;                         // too small: take a bigger left value
+        else right--;                                // too big: take a smaller right value
+    }
+    return false;
+}
+
+private void inorder(TreeNode node, List<Integer> out) {
+    if (node == null) return;
+    inorder(node.left, out);
+    out.add(node.val);
+    inorder(node.right, out);
+}
+```
+
+**Complexity:** O(n) time, O(n) space for the list.
+
+**Trap:** The two values must come from two **different** nodes. `left < right` guarantees that, so a tree `[1]` with `k = 2` returns false. The sum of two values (|v| ≤ 10⁴) fits easily in `int`.
+
+</details>
+
+<details><summary>Solution 4 · Binary Search Tree Iterator</summary>
+
+**Idea.** This is S2's iterative inorder traversal, paused between values. The stack holds the path of nodes still waiting to be visited. `next()` pops the smallest one, then pushes the left spine of its right subtree, because that is where the next-larger values are.
+
+```java
+// LeetCode provides TreeNode
+class BSTIterator {
+    private final Deque<TreeNode> stack = new ArrayDeque<>();   // the left spine still to visit
+
+    public BSTIterator(TreeNode root) {
+        pushLeft(root);
+    }
+
+    public int next() {
+        TreeNode node = stack.pop();                 // the next value in sorted order
+        pushLeft(node.right);                        // its successors start in its right subtree
+        return node.val;
+    }
+
+    public boolean hasNext() {
+        return !stack.isEmpty();
+    }
+
+    private void pushLeft(TreeNode node) {           // go as far left as possible
+        while (node != null) {
+            stack.push(node);
+            node = node.left;
+        }
+    }
+}
+```
+
+**Complexity:** `hasNext()` is O(1). `next()` is amortised O(1): over the whole run each node is pushed once and popped once, so n calls do O(n) work in total. Space O(h).
+
+**Trap:** Don't flatten the whole tree into a list in the constructor. It works, but it uses O(n) space, and the follow-up asks for O(h). Remember `pushLeft(node.right)` in `next()`, or the values inside right subtrees are skipped.
+
+</details>
+
+<details><summary>Solution 5 · Construct Binary Search Tree from Preorder Traversal</summary>
+
+**Idea.** Preorder lists the root first, then its whole left subtree, then its whole right subtree. Read the values with one moving index and pass S1's bound down. The left subtree takes values while they are below the root. The first value above the root is not for this subtree; it belongs to the right subtree or higher up. Only an upper bound is needed: the left subtree stops at the first value larger than the root, so whatever the right subtree reads next is already larger than the root.
+
+```java
+// LeetCode provides TreeNode
+private int next;                                    // index of the next preorder value to use
+
+public TreeNode bstFromPreorder(int[] preorder) {
+    next = 0;
+    return build(preorder, Integer.MAX_VALUE);
+}
+
+// Builds the subtree whose values must all be below `hi`, using values from preorder[next...].
+private TreeNode build(int[] preorder, int hi) {
+    if (next == preorder.length || preorder[next] > hi) return null;   // the value belongs higher up
+    TreeNode root = new TreeNode(preorder[next++]);   // preorder: the root comes first
+    root.left = build(preorder, root.val);           // left subtree: below root.val
+    root.right = build(preorder, hi);                // right subtree: above root.val, below hi
+    return root;
+}
+```
+
+**Complexity:** O(n) time: each value is read once, and each `null` return costs O(1). O(h) recursion depth.
+
+**Trap:** The index must be shared by all calls (a field), not a parameter. A parameter copy would make the right subtree reuse the values the left subtree already used. Reset it at the start of `bstFromPreorder`, because LeetCode may reuse the same object. Test `[8,5,1,7,10,12]` → `[8,5,10,1,7,null,12]` and `[1,3]` → `[1,null,3]`.
+
+</details>
+
+<details><summary>Solution 6 · Recover Binary Search Tree</summary>
+
+**Idea.** The inorder sequence of a BST is sorted, so swapping two values creates "descents", places where a value is bigger than the one after it. Swapping two neighbours in the sequence makes one descent; swapping two far-apart values makes two. Either way, the misplaced values are the **larger** value of the first descent and the **smaller** value of the last descent. Swap them back.
+
+```text
+sorted:   1 2 3 4 5         swap 2 and 5:   1 5 3 4 2
+descents:                                     5>3   4>2    first = 5, second = 2
+```
+
+```java
+// LeetCode provides TreeNode
+public void recoverTree(TreeNode root) {
+    TreeNode first = null, second = null, prev = null;
+    Deque<TreeNode> stack = new ArrayDeque<>();
+    TreeNode node = root;
+    while (node != null || !stack.isEmpty()) {       // iterative inorder (S2): values in sorted order
+        while (node != null) {
+            stack.push(node);
+            node = node.left;
+        }
+        node = stack.pop();
+        if (prev != null && prev.val > node.val) {   // a descent: the order breaks here
+            if (first == null) first = prev;         // first descent: its larger value is misplaced
+            second = node;                           // last descent seen so far: its smaller value
+        }
+        prev = node;
+        node = node.right;
+    }
+    int tmp = first.val;                             // swap the two values back
+    first.val = second.val;
+    second.val = tmp;
+}
+```
+
+**Complexity:** O(n) time, O(h) space for the stack.
+
+**Trap:** Set `second` at **every** descent, not only the second one. When the two swapped values are next to each other in sorted order there is only one descent, and both values come from it. Test `[1,3,null,null,2]` → `[3,1,null,null,2]` and `[3,1,4,null,null,2]` → `[2,1,4,null,null,3]`.
+
+</details>
+
+<details><summary>Solution 7 · Replace Words</summary>
+
+**Idea.** Put all the roots in a trie. For each word of the sentence, walk down the trie letter by letter. The first node marked as the end of a root gives the shortest root, so stop there. If the walk falls off the trie first, no root fits and the word stays as it is.
+
+```java
+private static final class Node {
+    final Node[] child = new Node[26];
+    boolean isWord;                                  // a dictionary root ends here
+}
+
+public String replaceWords(List<String> dictionary, String sentence) {
+    Node root = new Node();
+    for (String w : dictionary) {                    // put every root in a trie (S5a)
+        Node node = root;
+        for (char ch : w.toCharArray()) {
+            int c = ch - 'a';
+            if (node.child[c] == null) node.child[c] = new Node();
+            node = node.child[c];
+        }
+        node.isWord = true;
+    }
+    StringBuilder out = new StringBuilder();
+    for (String word : sentence.split(" ")) {
+        if (out.length() > 0) out.append(' ');
+        out.append(shortestRoot(root, word));
+    }
+    return out.toString();
+}
+
+// The shortest dictionary root that starts `word`, or `word` itself if there is none.
+private String shortestRoot(Node root, String word) {
+    Node node = root;
+    for (int i = 0; i < word.length(); i++) {
+        node = node.child[word.charAt(i) - 'a'];
+        if (node == null) return word;               // no root continues this way
+        if (node.isWord) return word.substring(0, i + 1);   // the first root we meet is the shortest
+    }
+    return word;
+}
+```
+
+**Complexity:** O(D + S) time, where D is the total length of the dictionary and S the length of the sentence. Each word's walk stops at its first root.
+
+**Trap:** Stop at the **first** `isWord` node: with roots `"a"` and `"aa"`, the word `"aab"` must become `"a"`. Test `["cat","bat","rat"]` with `"the cattle was rattled by the battery"` → `"the cat was rat by the bat"`.
+
+</details>
+
+<details><summary>Solution 8 · Design Add and Search Words Data Structure</summary>
+
+**Idea.** A plain trie (S5a), with one change in `search`. A normal letter follows its one child. A `.` can be any letter, so it tries **every** existing child and succeeds if any branch matches the rest of the word. That is backtracking (Ch 6) over the trie's branches.
+
+```java
+class WordDictionary {
+    private static final class Node {
+        final Node[] child = new Node[26];
+        boolean isWord;
+    }
+    private final Node root = new Node();
+
+    public WordDictionary() {}
+
+    public void addWord(String word) {               // ordinary trie insert (S5a)
+        Node node = root;
+        for (char ch : word.toCharArray()) {
+            int c = ch - 'a';
+            if (node.child[c] == null) node.child[c] = new Node();
+            node = node.child[c];
+        }
+        node.isWord = true;
+    }
+
+    public boolean search(String word) {
+        return search(word, 0, root);
+    }
+
+    // Can word[i..] be matched starting from `node`?
+    private boolean search(String word, int i, Node node) {
+        if (i == word.length()) return node.isWord;
+        char ch = word.charAt(i);
+        if (ch == '.') {                             // wildcard: try every child (backtracking)
+            for (Node next : node.child) {
+                if (next != null && search(word, i + 1, next)) return true;
+            }
+            return false;
+        }
+        Node next = node.child[ch - 'a'];
+        return next != null && search(word, i + 1, next);
+    }
+}
+```
+
+**Complexity:** `addWord` is O(L). `search` is O(L) without dots; each dot can multiply the branches by up to 26, but LeetCode allows at most 2 dots per query, and the trie only has branches for words that exist.
+
+**Trap:** At the end of the pattern return `node.isWord`, not `true`. A prefix of a stored word is not a match: after adding `"bad"`, `search("ba")` is false. Test `"..."`-only patterns and a pattern longer than every word.
+
+</details>
+
+<details><summary>Solution 9 · Search Suggestions System</summary>
+
+**Idea.** After sorting, all products that start with a given prefix sit in one block, and the prefix itself would be inserted at the start of that block. So for each prefix, binary-search the first product `>= prefix` (a lower bound, Ch 10) and take up to three products from there while they still start with the prefix. They come out in lexicographic order for free.
+
+```java
+public List<List<String>> suggestedProducts(String[] products, String searchWord) {
+    Arrays.sort(products);                           // words sharing a prefix are now side by side
+    List<List<String>> result = new ArrayList<>();
+    for (int len = 1; len <= searchWord.length(); len++) {
+        String prefix = searchWord.substring(0, len);
+        int start = lowerBound(products, prefix);    // the first product >= prefix
+        List<String> three = new ArrayList<>();
+        for (int i = start; i < products.length && three.size() < 3; i++) {
+            if (!products[i].startsWith(prefix)) break;   // past the block of matches
+            three.add(products[i]);
+        }
+        result.add(three);
+    }
+    return result;
+}
+
+// The first index whose product is >= key (products.length if none), Ch 10.
+private int lowerBound(String[] products, String key) {
+    int lo = 0, hi = products.length;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (products[mid].compareTo(key) < 0) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+```
+
+**Complexity:** O(n log n · L) to sort, then O(L · (L log n + 3L)) for the queries, where L is the length of `searchWord`.
+
+**Trap:** Always add a list for every prefix, even an empty one: once a prefix has no match, every longer prefix also gives `[]`. Test `["havana"]` with `"tatiana"` → seven empty lists.
+
+</details>
+
+<details><summary>Solution Stretch 1 · Maximum XOR With an Element From Array</summary>
+
+**Idea.** The limit `m` changes from query to query, so answer the queries **offline**, in order of increasing `m`. Sort the numbers too. Before each query, insert every number `<= m` that is not yet in the binary trie; the trie then holds exactly the allowed numbers, and S6's greedy walk (take the opposite bit whenever it exists) finds the best partner. Store each answer at the query's original index.
+
+```java
+public int[] maximizeXor(int[] nums, int[][] queries) {
+    Arrays.sort(nums);
+    Integer[] order = new Integer[queries.length];   // query indices, sorted by their limit m
+    for (int i = 0; i < order.length; i++) order[i] = i;
+    Arrays.sort(order, (a, b) -> Integer.compare(queries[a][1], queries[b][1]));
+    int[][] child = new int[2][nums.length * 31 + 1];   // array-backed binary trie (S6)
+    int nodes = 1;                                   // node 0 is the root; 0 also means "no child"
+    int[] answer = new int[queries.length];
+    int added = 0;                                   // nums[0..added-1] are in the trie
+    for (int q : order) {
+        int x = queries[q][0], limit = queries[q][1];
+        while (added < nums.length && nums[added] <= limit) {   // insert every number <= limit
+            int node = 0;
+            for (int bit = 30; bit >= 0; bit--) {
+                int b = (nums[added] >> bit) & 1;
+                if (child[b][node] == 0) child[b][node] = nodes++;
+                node = child[b][node];
+            }
+            added++;
+        }
+        if (added == 0) {                            // no number is <= limit
+            answer[q] = -1;
+            continue;
+        }
+        int node = 0, xor = 0;                       // S6 query: take the opposite bit when it exists
+        for (int bit = 30; bit >= 0; bit--) {
+            int b = (x >> bit) & 1;
+            if (child[1 - b][node] != 0) {
+                xor |= 1 << bit;
+                node = child[1 - b][node];
+            } else {
+                node = child[b][node];
+            }
+        }
+        answer[q] = xor;
+    }
+    return answer;
+}
+```
+
+**Complexity:** O(n log n + q log q) for the sorting, plus O(31 · (n + q)) for the trie work.
+
+**Trap:** If no number is `<= m` yet, the trie is empty and the answer is `-1`; don't walk an empty trie. Sort an index array, not the queries themselves, or the answers come back in the wrong order. Test `nums = [5,2,4,6,6,3]`, `queries = [[12,4],[8,1],[6,3]]` → `[15,-1,5]`.
+
+</details>
+
+<details><summary>Solution Stretch 2 · Concatenated Words</summary>
+
+**Idea.** A concatenated word can only be built from **shorter** words. So process the words from shortest to longest, and keep a trie of the words seen so far. For each word, ask "can `w[start..]` be cut into trie words?": walk the trie from `start`, and at every node that ends a word, try to cut the rest. Remember the answer for each `start` (Ch 6 §0.3), so each position is solved once. Then insert the word into the trie.
+
+```java
+private static final class Node {
+    final Node[] child = new Node[26];
+    boolean isWord;
+}
+private final Node root = new Node();
+
+public List<String> findAllConcatenatedWordsInADict(String[] words) {
+    String[] sorted = words.clone();
+    Arrays.sort(sorted, (a, b) -> Integer.compare(a.length(), b.length()));   // shorter words first
+    List<String> result = new ArrayList<>();
+    for (String w : sorted) {
+        if (w.isEmpty()) continue;
+        // The trie holds only shorter words, so any split uses at least two of them.
+        if (canSplit(w, 0, new Boolean[w.length()])) result.add(w);
+        insert(w);                                   // now w can be a piece of longer words
+    }
+    return result;
+}
+
+// Can w[start..] be cut into words from the trie? memo[start] remembers each answer.
+private boolean canSplit(String w, int start, Boolean[] memo) {
+    if (start == w.length()) return true;
+    if (memo[start] != null) return memo[start];
+    Node node = root;
+    for (int i = start; i < w.length(); i++) {      // walk the trie: every word that starts at `start`
+        node = node.child[w.charAt(i) - 'a'];
+        if (node == null) break;                     // no word continues this way
+        if (node.isWord && canSplit(w, i + 1, memo)) return memo[start] = true;
+    }
+    return memo[start] = false;
+}
+
+private void insert(String w) {
+    Node node = root;
+    for (char ch : w.toCharArray()) {
+        int c = ch - 'a';
+        if (node.child[c] == null) node.child[c] = new Node();
+        node = node.child[c];
+    }
+    node.isWord = true;
+}
+```
+
+**Complexity:** O(L²) per word of length L (L starts, each walking at most L trie nodes), so O(Σ L²) in total, plus the sort.
+
+**Trap:** Without memo, a word like `"aaaa…ab"` with pieces `"a"`, `"aa"`, `"aaa"` tries exponentially many cuts. Because a word is checked **before** it is inserted, it can never count as a split of itself, so a single dictionary word is never reported. Test `["cat","dog","catdog"]` → `["catdog"]`.
+
+</details>
+
+<details><summary>Solution Stretch 3 · Palindrome Pairs</summary>
+
+**Idea.** Look at one word `w` cut into `left + right`. If `left` is a palindrome, then putting `reverse(right)` **in front** of `w` gives `reverse(right) + left + right`, a palindrome. If `right` is a palindrome, putting `reverse(left)` **after** `w` gives `left + right + reverse(left)`. So for every cut, look up the reversed other part in a hash map of all words (the hashing version of a trie of reversed words).
+
+```java
+public List<List<Integer>> palindromePairs(String[] words) {
+    Map<String, Integer> indexOf = new HashMap<>();
+    for (int i = 0; i < words.length; i++) indexOf.put(words[i], i);
+    List<List<Integer>> pairs = new ArrayList<>();
+    for (int i = 0; i < words.length; i++) {
+        String w = words[i];
+        for (int cut = 0; cut <= w.length(); cut++) {
+            String left = w.substring(0, cut), right = w.substring(cut);
+            // Case 1: left is a palindrome. reverse(right) + w = reverse(right) + left + right.
+            if (isPalindrome(left)) {
+                Integer j = indexOf.get(new StringBuilder(right).reverse().toString());
+                if (j != null && j != i) pairs.add(List.of(j, i));
+            }
+            // Case 2: right is a palindrome. w + reverse(left) = left + right + reverse(left).
+            // right must be non-empty, or the whole-word match is counted twice (case 1 has it).
+            if (!right.isEmpty() && isPalindrome(right)) {
+                Integer j = indexOf.get(new StringBuilder(left).reverse().toString());
+                if (j != null && j != i) pairs.add(List.of(i, j));
+            }
+        }
+    }
+    return pairs;
+}
+
+private boolean isPalindrome(String s) {
+    for (int lo = 0, hi = s.length() - 1; lo < hi; lo++, hi--) {
+        if (s.charAt(lo) != s.charAt(hi)) return false;
+    }
+    return true;
+}
+```
+
+**Complexity:** O(n · L²) time for n words of length up to L (L + 1 cuts, each doing O(L) work). O(n · L) for the map.
+
+**Trap:** Duplicates. The cut with an empty `right` (case 2) is the same pair as the cut with an empty `left` (case 1) seen from the other word, so skip it. Skip `j == i` (a palindrome word matching itself). Test `["a",""]` → `[[0,1],[1,0]]` and `["abcd","dcba","lls","s","sssll"]` → `[[0,1],[1,0],[3,2],[2,4]]`.
+
+</details>
+
 ---
 
 ## 12. Self-test
