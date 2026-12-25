@@ -85,6 +85,12 @@ Sqrt → `mid * mid` overflow (J1) · Pow → `-n` overflows at the minimum valu
 Sort by Frequency → J2 · Multiset lab → J2 idioms
 </details>
 
+### Warm-Up · The Basic Programs  *(54 basics · P 12)*
+
+54 small programs in seven groups: numbers, one pass over a slice, changing a slice, strings, counting and remembering, loops inside loops, and grids. All of them are in the chapter, with their code.
+
+**Practice:** [Subtract the Product and Sum of Digits of an Integer](https://leetcode.com/problems/subtract-the-product-and-sum-of-digits-of-an-integer/) · [Find Numbers with Even Number of Digits](https://leetcode.com/problems/find-numbers-with-even-number-of-digits/) · [Plus One](https://leetcode.com/problems/plus-one/) · [Max Consecutive Ones](https://leetcode.com/problems/max-consecutive-ones/) · [Find the Highest Altitude](https://leetcode.com/problems/find-the-highest-altitude/) · [Length of Last Word](https://leetcode.com/problems/length-of-last-word/) · [Merge Strings Alternately](https://leetcode.com/problems/merge-strings-alternately/) · [Reverse Vowels of a String](https://leetcode.com/problems/reverse-vowels-of-a-string/) · [Number of Good Pairs](https://leetcode.com/problems/number-of-good-pairs/) · [Happy Number](https://leetcode.com/problems/happy-number/) · [Matrix Diagonal Sum](https://leetcode.com/problems/matrix-diagonal-sum/) · [Island Perimeter](https://leetcode.com/problems/island-perimeter/)
+
 ## 3. Part I — Building Blocks: Arrays & Strings, Recursion
 
 Every chapter that introduces a data structure opens with a **from-zero pattern (P0/I0/R0/T0/G0)**: what the structure is, how it works inside, the cost of each operation and why, and **you build it yourself** before using Go's version. From Ch 5 on, you never *rely* on a structure you couldn't implement. (Ch 4 introduces the Go collection tools early, as tools, before their chapters build them.) See the coverage map in curriculum §3.1.

@@ -55,6 +55,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | 02 | [Complexity](02_complexity.md) | M | Big-O, Ω, Θ; counting loops, harmonic sums, amortisation, recursion trees, 3ⁿ submasks, hidden Go costs, memory budgets; turning constraints into a budget; the doubling experiment |
 | 03 | [Go for DSA: Essentials and Traps](03_go_for_dsa.md) | M | LeetCode vs OA program shapes, fast input/output (all common input formats), types, slices, strings, functions, generics, closures, structs; then where Go silently goes wrong (overflow, division/mod, floating point, slice aliasing, equality, comparators, hash keys, recursion depth) |
 | 04 | [Go Collections for DSA](04_go_collections.md) | M | What each collection costs; slices, stacks and queues, `container/heap`, maps and sets, an ordered `TreeMap`; idioms and traps |
+| — | **[Warm-Up: The Basic Programs](04b_basic_programs.md)** | M | 54 small programs that bigger solutions are built from: digits, one-pass scans, in-place changes, strings, counting with maps, nested loops, grids. No DSA techniques. Do it before Ch 5 |
 
 ### Part I — Building Blocks: Arrays & Strings, Recursion
 

@@ -20,7 +20,7 @@ Most DSA resources show you an algorithm and ask you to practice variations. Thi
 
 ## 🗺️ Curriculum Overview
 
-The handbook is divided into **40 chapters**, plus **6 Mixed Practice Sets** and four appendices:
+The handbook is divided into **40 chapters**, plus a **Warm-Up**, **6 Mixed Practice Sets** and four appendices:
 
 * **Part 0 — Foundations**
   * [00: Curriculum Map](00_curriculum.md) | [Problem Plan](00_problem_plan.md)
@@ -28,6 +28,7 @@ The handbook is divided into **40 chapters**, plus **6 Mixed Practice Sets** and
   * [02: Complexity](02_complexity.md)
   * [03: Go for DSA: Essentials and Traps](03_go_for_dsa.md)
   * [04: Go Collections for DSA](04_go_collections.md)
+  * [Warm-Up: The Basic Programs Behind Every Solution](04b_basic_programs.md) (do this before Ch 5)
 
 * **Part I — Building Blocks: Arrays & Strings, Recursion**
   * [05: Arrays, Strings & Implementation](05_arrays_strings_implementation.md)
