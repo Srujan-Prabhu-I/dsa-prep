@@ -1,6 +1,6 @@
 # Chapter 1 — Introduction: Data Structures, Algorithms and ADTs
 
-> **Part 0** · Prerequisites: basic Java (variables, loops, `if`, methods, classes) · Used by: every chapter
+> **Part 0** · Prerequisites: basic Go (variables, loops, `if`, functions, structs) · Used by: every chapter
 
 This chapter sets up the vocabulary for the whole book: what a data structure is, what an algorithm is, how an **abstract data type** differs from a data structure, and what a DSA problem looks like when you sit down to solve one.
 
@@ -10,27 +10,34 @@ This chapter sets up the vocabulary for the whole book: what a data structure is
 
 Here is a small task: you have `n` numbers, and for each of `q` queries you must say whether the query number is among them.
 
-```java
-// Version 1: scan the whole array for every query.
-static int countFoundByScanning(int[] data, int[] queries) {
-    int found = 0;
-    for (int q : queries) {
-        for (int x : data) {
-            if (x == q) { found++; break; }
-        }
-    }
-    return found;
+```go
+// Version 1: scan the whole slice for every query.
+func countFoundByScanning(data, queries []int) int {
+	found := 0
+	for _, q := range queries {
+		for _, x := range data {
+			if x == q {
+				found++
+				break
+			}
+		}
+	}
+	return found
 }
 
 // Version 2: organise the data first, then each query is one lookup.
-static int countFoundWithSet(int[] data, int[] queries) {
-    Set<Integer> seen = new HashSet<>();
-    for (int x : data) seen.add(x);
-    int found = 0;
-    for (int q : queries) {
-        if (seen.contains(q)) found++;
-    }
-    return found;
+func countFoundWithSet(data, queries []int) int {
+	seen := map[int]bool{}
+	for _, x := range data {
+		seen[x] = true
+	}
+	found := 0
+	for _, q := range queries {
+		if seen[q] {
+			found++
+		}
+	}
+	return found
 }
 ```
 
@@ -61,11 +68,11 @@ No data structure is fast at everything. An array reaches any position instantly
 
 | Way of classifying | Kinds | Examples |
 | :--- | :--- | :--- |
-| **Built into the language?** | Primitive · non-primitive | `int`, `char`, `boolean` · arrays, lists, maps |
+| **Built into the language?** | Basic · composite | `int`, `byte`, `bool` · arrays, slices, maps, structs |
 | **Shape** | Linear: elements in a sequence, each with at most one next element | array, linked list, stack, queue, deque |
 | | Non-linear: an element can connect to several others | tree, heap, trie, graph |
 | | Hash-based: position computed from the key | hash table (hash set, hash map) |
-| **Size** | Static: fixed when created · dynamic: grows and shrinks | `int[]` · `ArrayList`, `HashMap` |
+| **Size** | Static: fixed when created · dynamic: grows and shrinks | `[5]int` · slices (`[]int`), `map` |
 | **Memory layout** | Contiguous: one block, neighbours side by side | array, dynamic array |
 | | Linked: separate nodes holding references to each other | linked list, tree nodes |
 
@@ -80,13 +87,13 @@ Contiguous versus linked is the distinction that explains most costs. In a conti
 | Stack, queue, deque | Work at the ends only: last-in-first-out, first-in-first-out | Ch 12 |
 | Linked list | Inserting and removing next to a node you hold | Ch 13 |
 | Heap (priority queue) | Repeatedly taking the smallest (or largest) item | Ch 15 |
-| Balanced search tree (`TreeMap`) | Keys kept sorted: nearest key, smallest, largest | Ch 15, Ch 20 |
+| Balanced search tree (an ordered map) | Keys kept sorted: nearest key, smallest, largest | Ch 15, Ch 20 |
 | Binary tree, trie | Hierarchies; words by prefix | Ch 19, Ch 20 |
 | Graph | Things connected by relationships: maps, networks, dependencies | Ch 21–25 |
 | Disjoint-set union | "Are these two in the same group?" with merging | Ch 24 |
 | Segment tree, Fenwick tree | Range sums or minimums with updates | Ch 34 |
 
-Each chapter that introduces a structure has you **build it yourself** before you use Java's version.
+Each chapter that introduces a structure has you **build it yourself** before you use the ready-made version.
 
 ---
 
@@ -106,31 +113,38 @@ The definition has five parts, and each one rules something out:
 
 On top of these, an algorithm is only useful if it is **correct** (the right output for *every* valid input, not just the examples) and **efficient** (its work grows slowly as the input grows).
 
-**An algorithm is not a program.** The algorithm is the method; a program is one implementation of it in one language. "Check the middle element and keep the half that can contain the target" is an algorithm. The Java method below is a program implementing it.
+**An algorithm is not a program.** The algorithm is the method; a program is one implementation of it in one language. "Check the middle element and keep the half that can contain the target" is an algorithm. The Go function below is a program implementing it.
 
 ### 3.1 Two algorithms for one task
 
 Task: find the position of `target` in an array, or return −1.
 
-```java
-// Works on any array: check every position.
-static int linearSearch(int[] a, int target) {
-    for (int i = 0; i < a.length; i++) {
-        if (a[i] == target) return i;
-    }
-    return -1;
+```go
+// Works on any slice: check every position.
+func linearSearch(a []int, target int) int {
+	for i, x := range a {
+		if x == target {
+			return i
+		}
+	}
+	return -1
 }
 
-// Needs a SORTED array: look at the middle, keep the half that can still hold target.
-static int binarySearch(int[] a, int target) {
-    int lo = 0, hi = a.length - 1;           // target, if present, is in a[lo..hi]
-    while (lo <= hi) {
-        int mid = lo + (hi - lo) / 2;
-        if (a[mid] == target) return mid;
-        if (a[mid] < target) lo = mid + 1;   // everything up to mid is too small
-        else hi = mid - 1;                   // everything from mid on is too big
-    }
-    return -1;
+// Needs a SORTED slice: look at the middle, keep the half that can still hold target.
+func binarySearch(a []int, target int) int {
+	lo, hi := 0, len(a)-1 // target, if present, is in a[lo..hi]
+	for lo <= hi {
+		mid := lo + (hi-lo)/2
+		if a[mid] == target {
+			return mid
+		}
+		if a[mid] < target {
+			lo = mid + 1 // everything up to mid is too small
+		} else {
+			hi = mid - 1 // everything from mid on is too big
+		}
+	}
+	return -1
 }
 ```
 
@@ -156,32 +170,66 @@ Two lessons from this one example:
 
 A data structure is the *how*. One ADT can be implemented by several data structures, each making different operations cheap.
 
-| ADT | Operations it promises | Implemented by | In Java |
+| ADT | Operations it promises | Implemented by | In Go |
 | :--- | :--- | :--- | :--- |
-| **List** | get/set by position, add, remove, size | Dynamic array · linked list | interface `List`: `ArrayList`, `LinkedList` |
-| **Stack** | push, pop, peek (last in, first out) | Array · linked list | `ArrayDeque` (used through `Deque`) |
-| **Queue** | add at the back, remove from the front (first in, first out) | Circular array · linked list | interface `Queue`: `ArrayDeque` |
-| **Deque** | add and remove at both ends | Circular array · doubly linked list | interface `Deque`: `ArrayDeque` |
-| **Set** | add, remove, contains | Hash table · balanced search tree | interface `Set`: `HashSet`, `TreeSet` |
-| **Map** | put(key, value), get(key), remove(key) | Hash table · balanced search tree | interface `Map`: `HashMap`, `TreeMap` |
-| **Priority queue** | add, remove the smallest (or largest) | Binary heap | `PriorityQueue` |
+| **List** | get/set by position, add, remove, size | Dynamic array · linked list | a slice, `[]T`; `container/list` |
+| **Stack** | push, pop, peek (last in, first out) | Array · linked list | a slice, used at its end |
+| **Queue** | add at the back, remove from the front (first in, first out) | Circular array · linked list | a slice, or a circular buffer you write (Ch 12) |
+| **Deque** | add and remove at both ends | Circular array · doubly linked list | a slice or a circular buffer; `container/list` |
+| **Set** | add, remove, contains | Hash table · balanced search tree | `map[T]bool`; no built-in ordered set |
+| **Map** | put(key, value), get(key), remove(key) | Hash table · balanced search tree | `map[K]V`; no built-in ordered map (Ch 4 §6 has the book's) |
+| **Priority queue** | add, remove the smallest (or largest) | Binary heap | `container/heap`, plus a small type you write (Ch 4 §4) |
 
-In Java, **the interface is the ADT and the class is the data structure.** Code written against the interface works with any implementation:
+In Go, **an interface can express the ADT, and a type with those methods is the data structure.** Code written against the interface works with any implementation:
 
-```java
-static String useStack(Deque<Integer> stack) {
-    stack.push(1);
-    stack.push(2);
-    stack.push(3);
-    int top = stack.pop();
-    return top + " then " + stack.peek();
+```go
+type Stack interface { // the ADT: what a stack can do
+	Push(x int)
+	Pop() int
+	Peek() int
 }
 
-useStack(new ArrayDeque<>());   // backed by a resizable array
-useStack(new LinkedList<>());   // backed by linked nodes
+func useStack(s Stack) string {
+	s.Push(1)
+	s.Push(2)
+	s.Push(3)
+	top := s.Pop()
+	return fmt.Sprint(top, " then ", s.Peek())
+}
+
+// Data structure 1: backed by a slice.
+type SliceStack struct{ items []int }
+
+func (s *SliceStack) Push(x int) { s.items = append(s.items, x) }
+func (s *SliceStack) Peek() int  { return s.items[len(s.items)-1] }
+func (s *SliceStack) Pop() int {
+	x := s.Peek()
+	s.items = s.items[:len(s.items)-1]
+	return x
+}
+
+// Data structure 2: backed by linked nodes.
+type node struct {
+	val  int
+	next *node
+}
+type LinkedStack struct{ head *node }
+
+func (s *LinkedStack) Push(x int) { s.head = &node{x, s.head} }
+func (s *LinkedStack) Peek() int  { return s.head.val }
+func (s *LinkedStack) Pop() int {
+	x := s.head.val
+	s.head = s.head.next
+	return x
+}
+
+func main() {
+	fmt.Println(useStack(&SliceStack{}))
+	fmt.Println(useStack(&LinkedStack{}))
+}
 ```
 
-Both calls print `3 then 2`. The **behaviour** is fixed by the ADT; the **cost** depends on the data structure behind it. That's why the same ADT has several implementations: `List.get(i)` is one step on an `ArrayList` but a walk of `i` nodes on a `LinkedList`, and `TreeMap` keeps keys sorted where `HashMap` doesn't, at the price of slower operations.
+Both calls print `3 then 2`. The **behaviour** is fixed by the ADT; the **cost** depends on the data structure behind it. That's why the same ADT has several implementations: reading position `i` is one step in a slice but a walk of `i` nodes in a linked list, and a search tree keeps its keys sorted where a hash map doesn't, at the price of slower operations. In day-to-day DSA code you won't declare the interface: you'll use slices and maps directly, and the ADT is the way you *think* about them.
 
 When you design a solution, think in two layers:
 
@@ -220,15 +268,15 @@ Every problem on LeetCode, in an online assessment (OA) or in an interview has t
 | Part | What it tells you |
 | :--- | :--- |
 | **Statement** | The task: what you're given and what you must return |
-| **Input / output format** | Exact types and shapes (an `int[]`, a `String`, a grid…) |
+| **Input / output format** | Exact types and shapes (an `[]int`, a `string`, a grid…) |
 | **Examples** | Sample inputs with their correct outputs |
 | **Constraints** | Limits on sizes and values, such as `1 ≤ n ≤ 10⁵`, `−10⁹ ≤ nums[i] ≤ 10⁹` |
 
-The constraints are the most important line and the most often skipped. They tell you **how much work your solution is allowed to do** (n = 10⁵ rules out checking every pair) and **which types you need** (values up to 10⁹ summed over 10⁵ elements overflow an `int`). Ch 2 turns constraints into a precise budget.
+The constraints are the most important line and the most often skipped. They tell you **how much work your solution is allowed to do** (n = 10⁵ rules out checking every pair) and **which types you need** (values up to 10⁹ summed over 10⁵ elements overflow 32 bits, though not Go's 64-bit `int`). Ch 2 turns constraints into a precise budget.
 
 Problems come in two formats, and Ch 3 shows both in full:
 
-* **Function style** (LeetCode, most interviews): you write one method, such as `public int[] twoSum(int[] nums, int target)`. The platform passes the input in and checks what you return.
+* **Function style** (LeetCode, most interviews): you write one function, such as `func twoSum(nums []int, target int) []int`. The platform passes the input in and checks what you return.
 * **Full-program style** (many OAs, CSES, Codeforces): you write `main`, read the input from standard input yourself, and print the answer.
 
 A reliable way to start any problem:
@@ -245,7 +293,7 @@ That third step is what the technique chapters teach, one tool at a time.
 
 | Part | Chapters | What you get |
 | :--- | :--- | :--- |
-| **0 · Foundations** | 1–4 | This vocabulary, complexity analysis, and the Java you need |
+| **0 · Foundations** | 1–4 | This vocabulary, complexity analysis, and the Go you need |
 | **I · Building blocks** | 5–6 | Arrays and strings fluently; recursion and backtracking |
 | **II · Linear structures** | 7–16 | Hashing, prefix sums, sorting, binary search, two pointers, stacks, linked lists, intervals, heaps, design problems |
 | **III · Bits and math** | 17–18 | Bit manipulation; number theory |
@@ -269,9 +317,9 @@ Two appendices teach *how to think* rather than a technique, and each is placed 
 A memory layout, the operations it supports, and the cost of each operation. The layout determines the costs.
 </details>
 
-<details><summary>2. What's the difference between an ADT and a data structure? Give a Java example.</summary>
+<details><summary>2. What's the difference between an ADT and a data structure? Give an example.</summary>
 
-An ADT says *what* operations exist and what they mean; a data structure says *how* they're implemented. `Map` is an ADT (a Java interface); `HashMap` and `TreeMap` are two data structures implementing it, with different costs and different iteration order.
+An ADT says *what* operations exist and what they mean; a data structure says *how* they're implemented. "Map" is an ADT; a hash table (Go's built-in `map`) and a balanced search tree are two data structures implementing it, with different costs and different iteration order.
 </details>
 
 <details><summary>3. Which of the five algorithm properties does "repeat until the array looks sorted" violate?</summary>
@@ -286,10 +334,10 @@ The array isn't sorted. Binary search is only correct on sorted input, and on un
 
 <details><summary>5. You need to repeatedly remove the smallest element while also adding new ones. Which ADT, and which data structure?</summary>
 
-A priority queue (the ADT), implemented by a binary heap (the data structure): `PriorityQueue` in Java.
+A priority queue (the ADT), implemented by a binary heap (the data structure): `container/heap` in Go.
 </details>
 
 <details><summary>6. Why read the constraints before choosing an approach?</summary>
 
-They decide how much work is allowed (and so which approaches are fast enough) and which types are safe (when `int` overflows). Ch 2 turns them into a precise budget.
+They decide how much work is allowed (and so which approaches are fast enough) and which types are safe (when a value can overflow). Ch 2 turns them into a precise budget.
 </details>

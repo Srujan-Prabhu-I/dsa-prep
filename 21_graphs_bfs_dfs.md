@@ -42,9 +42,9 @@ An undirected graph with V = 7 and E = 6, used through this section:
 
 | Representation | Memory | "Is u–v an edge?" | List u's neighbours | Use when |
 | :--- | :-: | :-: | :-: | :--- |
-| **Edge list** `int[][] edges` | O(E) | O(E) | O(E) | It's how input arrives; Kruskal sorts it (Ch 24) |
-| **Adjacency matrix** `boolean[V][V]` | O(V²) | **O(1)** | O(V) | V ≤ ~2000 and dense graphs; Floyd–Warshall (Ch 23) |
-| **Adjacency list** `List<List<Integer>>` | **O(V + E)** | O(degree) | **O(degree)** | **The default** for BFS/DFS/everything else |
+| **Edge list** `[][]int` | O(E) | O(E) | O(E) | It's how input arrives; Kruskal sorts it (Ch 24) |
+| **Adjacency matrix** `[][]bool` | O(V²) | **O(1)** | O(V) | V ≤ ~2000 and dense graphs; Floyd–Warshall (Ch 23) |
+| **Adjacency list** `[][]int`, one slice per vertex | **O(V + E)** | O(degree) | **O(degree)** | **The default** for BFS/DFS/everything else |
 
 The same graph (vertices 0–4 only, to keep it small) in each form:
 
@@ -62,49 +62,59 @@ Each undirected edge appears **twice** in the matrix (symmetric) and twice in th
 
 ### Worked G0a *(custom)* · Build all three representations from an edge list
 
-```java
-static List<List<Integer>> adjacencyList(int n, int[][] edges, boolean directed) {
-    List<List<Integer>> adj = new ArrayList<>();
-    for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
-    for (int[] e : edges) {
-        adj.get(e[0]).add(e[1]);
-        if (!directed) adj.get(e[1]).add(e[0]);     // an undirected edge appears in both lists
-    }
-    return adj;
+```go
+func adjacencyList(n int, edges [][]int, directed bool) [][]int {
+	adj := make([][]int, n) // adj[u] = the neighbours of u; nil slices are ready for append
+	for _, e := range edges {
+		adj[e[0]] = append(adj[e[0]], e[1])
+		if !directed { // an undirected edge appears in both lists
+			adj[e[1]] = append(adj[e[1]], e[0])
+		}
+	}
+	return adj
 }
 
-static boolean[][] adjacencyMatrix(int n, int[][] edges, boolean directed) {
-    boolean[][] m = new boolean[n][n];
-    for (int[] e : edges) {
-        m[e[0]][e[1]] = true;
-        if (!directed) m[e[1]][e[0]] = true;
-    }
-    return m;
+func adjacencyMatrix(n int, edges [][]int, directed bool) [][]bool {
+	m := make([][]bool, n)
+	for i := range m {
+		m[i] = make([]bool, n)
+	}
+	for _, e := range edges {
+		m[e[0]][e[1]] = true
+		if !directed {
+			m[e[1]][e[0]] = true
+		}
+	}
+	return m
 }
 ```
 
-(Weighted graphs store `int[] {neighbour, weight}` in the lists. Input is often 1-indexed, so subtract 1 on reading, as in Ch 3 §2.3.)
+(Weighted graphs store a small struct, `type edge struct{ to, w int }`, in the lists. Input is often 1-indexed, so subtract 1 on reading, as in Ch 3 §2.3.)
 
 ### 0.3 Breadth-first search: layer by layer
 
 BFS explores outward from a source: first everything 1 edge away, then 2 edges away, and so on. It uses a **queue** (Ch 12): discovered vertices wait in arrival order.
 
-```java
-static int[] bfs(List<List<Integer>> adj, int source) {
-    int[] dist = new int[adj.size()];
-    Arrays.fill(dist, -1);                       // -1 = not reached yet
-    ArrayDeque<Integer> queue = new ArrayDeque<>();
-    dist[source] = 0;                            // mark a vertex when it is ENQUEUED
-    queue.offer(source);
-    while (!queue.isEmpty()) {
-        int u = queue.poll();
-        for (int v : adj.get(u)) {
-            if (dist[v] != -1) continue;         // already discovered
-            dist[v] = dist[u] + 1;
-            queue.offer(v);
-        }
-    }
-    return dist;
+```go
+func bfs(adj [][]int, source int) []int {
+	dist := make([]int, len(adj))
+	for i := range dist {
+		dist[i] = -1 // -1 = not reached yet
+	}
+	dist[source] = 0 // mark a vertex when it is ENQUEUED
+	queue := []int{source}
+	for len(queue) > 0 {
+		u := queue[0]
+		queue = queue[1:]
+		for _, v := range adj[u] {
+			if dist[v] != -1 { // already discovered
+				continue
+			}
+			dist[v] = dist[u] + 1
+			queue = append(queue, v)
+		}
+	}
+	return dist
 }
 ```
 
@@ -138,28 +148,35 @@ layer 0: {0}    layer 1: {1, 2}    layer 2: {3}    layer 3: {4}
 
 DFS follows one path as far as it can, then backtracks (Ch 6). It's the natural tool for **reachability, components, cycles and orderings**:
 
-```java
-static void dfs(int u, List<List<Integer>> adj, boolean[] seen) {
-    seen[u] = true;
-    for (int v : adj.get(u)) if (!seen[v]) dfs(v, adj, seen);
+```go
+func dfs(u int, adj [][]int, seen []bool) {
+	seen[u] = true
+	for _, v := range adj[u] {
+		if !seen[v] {
+			dfs(v, adj, seen)
+		}
+	}
 }
 ```
 
-**Recursion depth equals the path length**, which can be V. On a path-shaped graph of 10⁵ vertices, that overflows Java's stack (Ch 3 §16). Here is an **iterative** version with an explicit stack. It reaches the same set of vertices, although in a different order:
+**Recursion depth equals the path length**, which can be V. On a path-shaped graph of 10⁵ vertices, that crashes Java or Python, while Go's stack grows to fit (Ch 3 §16). Here is an **iterative** version with an explicit stack. It reaches the same set of vertices, although in a different order:
 
-```java
-static boolean[] reachable(List<List<Integer>> adj, int source) {
-    boolean[] seen = new boolean[adj.size()];
-    ArrayDeque<Integer> stack = new ArrayDeque<>();
-    seen[source] = true;
-    stack.push(source);
-    while (!stack.isEmpty()) {
-        int u = stack.pop();
-        for (int v : adj.get(u)) {
-            if (!seen[v]) { seen[v] = true; stack.push(v); }
-        }
-    }
-    return seen;
+```go
+func reachable(adj [][]int, source int) []bool {
+	seen := make([]bool, len(adj))
+	seen[source] = true
+	stack := []int{source}
+	for len(stack) > 0 {
+		u := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, v := range adj[u] {
+			if !seen[v] {
+				seen[v] = true
+				stack = append(stack, v)
+			}
+		}
+	}
+	return seen
 }
 ```
 
@@ -193,7 +210,7 @@ DFS goes as deep as it can along one branch before backing up, which is why it f
 
 > An undirected graph with n ≤ 2·10⁵ vertices. Is there a path from `source` to `destination`?
 
-Build the adjacency list, then check reachability with the iterative search (the recursive one could overflow at this size). **O(V + E).** Ch 24 answers the same question with union-find, which is even simpler when edges arrive one at a time.
+Build the adjacency list, then check reachability with either search (in Java, the recursive one could overflow at this size). **O(V + E).** Ch 24 answers the same question with union-find, which is even simpler when edges arrive one at a time.
 
 ---
 
@@ -223,33 +240,37 @@ Cell `(r, c)` is the vertex; its neighbours are `(r ± 1, c)` and `(r, c ± 1)`,
 
 An island is a **connected component** of land. Scan every cell; each land cell not yet visited **starts a new island**, and a flood fill from it visits the whole island.
 
-```java
-public int numIslands(char[][] grid) {
-    int rows = grid.length, cols = grid[0].length, islands = 0;
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            if (grid[r][c] != '1') continue;
-            islands++;                                   // unvisited land: a new island
-            grid[r][c] = '0';                            // mark it visited by sinking it
-            queue.offer(new int[] {r, c});
-            while (!queue.isEmpty()) {                   // BFS flood fill: iterative, so no stack overflow
-                int[] cell = queue.poll();
-                for (int d = 0; d < 4; d++) {
-                    int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-                    if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != '1') continue;
-                    grid[nr][nc] = '0';
-                    queue.offer(new int[] {nr, nc});
-                }
-            }
-        }
-    }
-    return islands;
+```go
+func numIslands(grid [][]byte) int {
+	rows, cols, islands := len(grid), len(grid[0]), 0
+	dirs := [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+	for r := range rows {
+		for c := range cols {
+			if grid[r][c] != '1' {
+				continue
+			}
+			islands++        // unvisited land: a new island
+			grid[r][c] = '0' // mark it visited by sinking it
+			queue := [][2]int{{r, c}}
+			for len(queue) > 0 { // BFS flood fill
+				cell := queue[0]
+				queue = queue[1:]
+				for _, d := range dirs {
+					nr, nc := cell[0]+d[0], cell[1]+d[1]
+					if nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != '1' {
+						continue
+					}
+					grid[nr][nc] = '0'
+					queue = append(queue, [2]int{nr, nc})
+				}
+			}
+		}
+	}
+	return islands
 }
 ```
 
-O(R · C). Sinking cells **modifies the input**. In an interview, ask whether that's allowed, or use a separate `boolean[][] seen`. A recursive DFS flood fill is shorter, but a 300 × 300 all-land grid makes it 9·10⁴ calls deep, which is a stack-overflow risk.
+O(R · C). Sinking cells **modifies the input**. In an interview, ask whether that's allowed, or use a separate `seen` grid of booleans. A recursive DFS flood fill is shorter, but a 300 × 300 all-land grid makes it 9·10⁴ calls deep: fine in Go, a stack-overflow risk in Java.
 
 **Reverse thinking (Appendix C, move 5)** is common with grids. "Which cells can reach the border / both oceans?" becomes "**flood from the border / each ocean**, and see what gets reached". Surrounded Regions and Pacific Atlantic (practice) both work this way.
 
@@ -263,31 +284,40 @@ O(R · C). Sinking cells **modifies the input**. In an interview, ask whether th
 
 Rot spreads from **all rotten oranges simultaneously**. Put **every source in the queue at distance 0**. That's the same as one BFS from a virtual "super-source" joined to all of them, so the layer-by-layer proof of §0.3 still holds. Each BFS layer is one minute.
 
-```java
-public int orangesRotting(int[][] grid) {
-    int rows = grid.length, cols = grid[0].length, fresh = 0;
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    for (int r = 0; r < rows; r++)
-        for (int c = 0; c < cols; c++) {
-            if (grid[r][c] == 2) queue.offer(new int[] {r, c});    // every source starts at minute 0
-            else if (grid[r][c] == 1) fresh++;
-        }
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    int minutes = 0;
-    while (!queue.isEmpty() && fresh > 0) {
-        for (int size = queue.size(); size > 0; size--) {           // exactly one layer = one minute
-            int[] cell = queue.poll();
-            for (int d = 0; d < 4; d++) {
-                int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-                if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != 1) continue;
-                grid[nr][nc] = 2;
-                fresh--;
-                queue.offer(new int[] {nr, nc});
-            }
-        }
-        minutes++;
-    }
-    return fresh == 0 ? minutes : -1;
+```go
+func orangesRotting(grid [][]int) int {
+	rows, cols, fresh := len(grid), len(grid[0]), 0
+	queue := [][2]int{}
+	for r := range rows {
+		for c := range cols {
+			if grid[r][c] == 2 { // every source starts at minute 0
+				queue = append(queue, [2]int{r, c})
+			} else if grid[r][c] == 1 {
+				fresh++
+			}
+		}
+	}
+	minutes := 0
+	for len(queue) > 0 && fresh > 0 {
+		next := [][2]int{} // exactly one layer = one minute
+		for _, cell := range queue {
+			for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+				nr, nc := cell[0]+d[0], cell[1]+d[1]
+				if nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != 1 {
+					continue
+				}
+				grid[nr][nc] = 2
+				fresh--
+				next = append(next, [2]int{nr, nc})
+			}
+		}
+		queue = next
+		minutes++
+	}
+	if fresh > 0 {
+		return -1
+	}
+	return minutes
 }
 ```
 
@@ -305,33 +335,43 @@ When a problem talks about moves, operations or transformations, **the vertices 
 
 > A lock has 4 wheels, each showing 0–9, starting at `"0000"`. One move turns one wheel by ±1 (with wrap-around). Some combinations are dead ends that can't be entered. Return the minimum number of moves to reach `target`, or −1.
 
-**The model:** the states are the 10⁴ combinations. Each state has 8 neighbours (4 wheels × 2 directions). Dead ends are removed vertices. That's a BFS on 10⁴ vertices, which is tiny. Encode each state as an integer 0…9999 so `int[]` arrays can replace string sets.
+**The model:** the states are the 10⁴ combinations. Each state has 8 neighbours (4 wheels × 2 directions). Dead ends are removed vertices. That's a BFS on 10⁴ vertices, which is tiny. Encode each state as an integer 0…9999 so plain `[]int` slices can replace string maps.
 
-```java
-public int openLock(String[] deadends, String target) {
-    boolean[] blocked = new boolean[10000];
-    for (String d : deadends) blocked[Integer.parseInt(d)] = true;
-    if (blocked[0]) return -1;
-    int goal = Integer.parseInt(target);
-    int[] dist = new int[10000];
-    Arrays.fill(dist, -1);
-    dist[0] = 0;
-    ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(0));
-    int[] place = {1, 10, 100, 1000};                       // the value of each wheel's position
-    while (!queue.isEmpty()) {
-        int state = queue.poll();
-        if (state == goal) return dist[state];
-        for (int p : place) {
-            int digit = state / p % 10;
-            for (int delta : new int[] {1, 9}) {            // +1, and −1 written as +9 (mod 10)
-                int next = state + ((digit + delta) % 10 - digit) * p;
-                if (blocked[next] || dist[next] != -1) continue;
-                dist[next] = dist[state] + 1;
-                queue.offer(next);
-            }
-        }
-    }
-    return -1;
+```go
+func openLock(deadends []string, target string) int {
+	var dist [10000]int // -1 = not reached yet, -2 = blocked
+	for i := range dist {
+		dist[i] = -1
+	}
+	for _, d := range deadends {
+		code, _ := strconv.Atoi(d)
+		dist[code] = -2
+	}
+	if dist[0] == -2 {
+		return -1
+	}
+	goal, _ := strconv.Atoi(target)
+	dist[0] = 0
+	queue := []int{0}
+	for len(queue) > 0 {
+		state := queue[0]
+		queue = queue[1:]
+		if state == goal {
+			return dist[state]
+		}
+		for _, p := range []int{1, 10, 100, 1000} { // the value of each wheel's position
+			digit := state / p % 10
+			for _, delta := range []int{1, 9} { // +1, and −1 written as +9 (mod 10)
+				next := state + ((digit+delta)%10-digit)*p
+				if dist[next] != -1 { // blocked or already reached
+					continue
+				}
+				dist[next] = dist[state] + 1
+				queue = append(queue, next)
+			}
+		}
+	}
+	return -1
 }
 ```
 
@@ -341,30 +381,40 @@ public int openLock(String[] deadends, String target) {
 
 **The model:** the words are vertices, and two words are joined if they differ in exactly one letter. **How you generate the edges matters.** Comparing every pair of words costs n² · L, which is 2.5·10⁹ for 5000 words. Instead, for each word, **try all 26 letters at each position** and look the result up in a hash set: 26 · L candidates per word.
 
-```java
-public int ladderLength(String beginWord, String endWord, List<String> wordList) {
-    Set<String> unvisited = new HashSet<>(wordList);         // removing a word = marking it visited
-    if (!unvisited.contains(endWord)) return 0;
-    unvisited.remove(beginWord);
-    ArrayDeque<String> queue = new ArrayDeque<>(List.of(beginWord));
-    for (int length = 1; !queue.isEmpty(); length++) {      // length = words in the sequence so far
-        for (int size = queue.size(); size > 0; size--) {
-            char[] word = queue.poll().toCharArray();
-            for (int i = 0; i < word.length; i++) {
-                char original = word[i];
-                for (char ch = 'a'; ch <= 'z'; ch++) {
-                    if (ch == original) continue;
-                    word[i] = ch;
-                    String next = new String(word);
-                    if (!unvisited.remove(next)) continue;   // not in the list, or already reached
-                    if (next.equals(endWord)) return length + 1;
-                    queue.offer(next);
-                }
-                word[i] = original;
-            }
-        }
-    }
-    return 0;
+```go
+func ladderLength(beginWord string, endWord string, wordList []string) int {
+	unvisited := map[string]bool{} // deleting a word = marking it visited
+	for _, w := range wordList {
+		unvisited[w] = true
+	}
+	if !unvisited[endWord] {
+		return 0
+	}
+	delete(unvisited, beginWord)
+	queue := []string{beginWord}
+	for length := 1; len(queue) > 0; length++ { // length = words in the sequence so far
+		next := []string{}
+		for _, w := range queue {
+			word := []byte(w)
+			for i, original := range word {
+				for ch := byte('a'); ch <= 'z'; ch++ {
+					word[i] = ch
+					candidate := string(word)
+					if !unvisited[candidate] { // not in the list, or already reached
+						continue
+					}
+					if candidate == endWord {
+						return length + 1
+					}
+					delete(unvisited, candidate)
+					next = append(next, candidate)
+				}
+				word[i] = original
+			}
+		}
+		queue = next
+	}
+	return 0
 }
 ```
 
@@ -380,23 +430,26 @@ O(n · L · 26 · L), where the last L is the cost of building and hashing each 
 
 It's Ch 13's "copy with a map" applied to a graph, which may contain cycles. Keep a map from each original node to its copy. **Create a node's copy the first time the search meets it**, so the map doubles as the visited set and the cycles are handled automatically.
 
-```java
-public Node cloneGraph(Node node) {
-    if (node == null) return null;
-    Map<Node, Node> copyOf = new HashMap<>();
-    copyOf.put(node, new Node(node.val));
-    ArrayDeque<Node> queue = new ArrayDeque<>(List.of(node));
-    while (!queue.isEmpty()) {
-        Node u = queue.poll();
-        for (Node v : u.neighbors) {
-            if (!copyOf.containsKey(v)) {          // first meeting: create the copy, explore v later
-                copyOf.put(v, new Node(v.val));
-                queue.offer(v);
-            }
-            copyOf.get(u).neighbors.add(copyOf.get(v));   // copy the edge u-v (each direction once)
-        }
-    }
-    return copyOf.get(node);
+```go
+// LeetCode provides Node (Val, Neighbors)
+func cloneGraph(node *Node) *Node {
+	if node == nil {
+		return nil
+	}
+	copyOf := map[*Node]*Node{node: {Val: node.Val}}
+	queue := []*Node{node}
+	for len(queue) > 0 {
+		u := queue[0]
+		queue = queue[1:]
+		for _, v := range u.Neighbors {
+			if copyOf[v] == nil { // first meeting: create the copy, explore v later
+				copyOf[v] = &Node{Val: v.Val}
+				queue = append(queue, v)
+			}
+			copyOf[u].Neighbors = append(copyOf[u].Neighbors, copyOf[v]) // copy the edge u-v (each direction once)
+		}
+	}
+	return copyOf[node]
 }
 ```
 
@@ -410,27 +463,29 @@ public Node cloneGraph(Node node) {
 
 Colour greedily. Give the start colour A; its neighbours must be B, their neighbours A, and so on. That's BFS. The colouring is **forced**: once one vertex in a component has a colour, every other vertex's colour follows. So if the BFS ever finds an edge between two vertices of the same colour, no valid colouring exists. Otherwise the colouring it built is valid. (Equivalently, a graph is bipartite exactly when it has **no odd-length cycle**.)
 
-```java
-public boolean isBipartite(int[][] graph) {
-    int n = graph.length;
-    int[] colour = new int[n];                     // 0 = uncoloured; 1 and -1 are the two groups
-    for (int start = 0; start < n; start++) {
-        if (colour[start] != 0) continue;           // the graph may be disconnected: colour each component
-        colour[start] = 1;
-        ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(start));
-        while (!queue.isEmpty()) {
-            int u = queue.poll();
-            for (int v : graph[u]) {
-                if (colour[v] == 0) {
-                    colour[v] = -colour[u];
-                    queue.offer(v);
-                } else if (colour[v] == colour[u]) {
-                    return false;                   // an edge inside one group
-                }
-            }
-        }
-    }
-    return true;
+```go
+func isBipartite(graph [][]int) bool {
+	colour := make([]int, len(graph)) // 0 = uncoloured; 1 and -1 are the two groups
+	for start := range graph {
+		if colour[start] != 0 { // the graph may be disconnected: colour each component
+			continue
+		}
+		colour[start] = 1
+		queue := []int{start}
+		for len(queue) > 0 {
+			u := queue[0]
+			queue = queue[1:]
+			for _, v := range graph[u] {
+				if colour[v] == 0 {
+					colour[v] = -colour[u]
+					queue = append(queue, v)
+				} else if colour[v] == colour[u] { // an edge inside one group
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 ```
 
@@ -443,16 +498,20 @@ public boolean isBipartite(int[][] graph) {
 * **Undirected graphs:** during a DFS, an edge to an already-visited vertex **other than the one you came from** closes a cycle. (Or use union-find: an edge joining two vertices already in the same component is a cycle, Ch 24.)
 * **Directed graphs:** "already visited" isn't enough, because reaching a finished vertex again along a different branch isn't a cycle. Use **three states**: unvisited, *on the current DFS path*, and finished. **An edge into a vertex on the current path is a cycle**, since that vertex can reach you and you can reach it.
 
-```java
+```go
 // state: 0 = unvisited, 1 = on the current DFS path, 2 = finished
-static boolean hasCycle(int u, List<List<Integer>> adj, int[] state) {
-    state[u] = 1;
-    for (int v : adj.get(u)) {
-        if (state[v] == 1) return true;                       // back into the current path
-        if (state[v] == 0 && hasCycle(v, adj, state)) return true;
-    }
-    state[u] = 2;                                            // u and everything below it are cycle-free
-    return false;
+func hasCycle(u int, adj [][]int, state []int) bool {
+	state[u] = 1
+	for _, v := range adj[u] {
+		if state[v] == 1 { // back into the current path
+			return true
+		}
+		if state[v] == 0 && hasCycle(v, adj, state) {
+			return true
+		}
+	}
+	state[u] = 2 // u and everything below it are cycle-free
+	return false
 }
 ```
 
@@ -468,30 +527,38 @@ Call it from every unvisited vertex. Ch 22 turns the finishing order of this sam
 
 A plain grid BFS fails, because **arriving at a cell with more eliminations left is a genuinely different situation** from arriving with fewer, even at the same distance. Apply §4's question: *what must the state record?* The answer is **(row, column, eliminations left)**. BFS over those states:
 
-```java
-public int shortestPath(int[][] grid, int k) {
-    int rows = grid.length, cols = grid[0].length;
-    if (k >= rows + cols - 2) return rows + cols - 2;          // enough to walk straight there, through anything
-    boolean[][][] seen = new boolean[rows][cols][k + 1];      // state = (row, col, eliminations left)
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    queue.offer(new int[] {0, 0, k});
-    seen[0][0][k] = true;
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    for (int steps = 0; !queue.isEmpty(); steps++) {
-        for (int size = queue.size(); size > 0; size--) {
-            int[] s = queue.poll();
-            if (s[0] == rows - 1 && s[1] == cols - 1) return steps;
-            for (int d = 0; d < 4; d++) {
-                int nr = s[0] + dr[d], nc = s[1] + dc[d];
-                if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-                int left = s[2] - grid[nr][nc];                  // stepping on an obstacle uses one elimination
-                if (left < 0 || seen[nr][nc][left]) continue;
-                seen[nr][nc][left] = true;
-                queue.offer(new int[] {nr, nc, left});
-            }
-        }
-    }
-    return -1;
+```go
+func shortestPath(grid [][]int, k int) int {
+	rows, cols := len(grid), len(grid[0])
+	if k >= rows+cols-2 { // enough to walk straight there, through anything
+		return rows + cols - 2
+	}
+	type state struct{ r, c, left int } // left = eliminations left
+	start := state{0, 0, k}
+	seen := map[state]bool{start: true}
+	queue := []state{start}
+	for steps := 0; len(queue) > 0; steps++ {
+		next := []state{}
+		for _, s := range queue {
+			if s.r == rows-1 && s.c == cols-1 {
+				return steps
+			}
+			for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+				nr, nc := s.r+d[0], s.c+d[1]
+				if nr < 0 || nr >= rows || nc < 0 || nc >= cols {
+					continue
+				}
+				to := state{nr, nc, s.left - grid[nr][nc]} // stepping on an obstacle uses one elimination
+				if to.left < 0 || seen[to] {
+					continue
+				}
+				seen[to] = true
+				next = append(next, to)
+			}
+		}
+		queue = next
+	}
+	return -1
 }
 ```
 
@@ -505,7 +572,7 @@ The number of states is R · C · (k + 1), and each has 4 edges. The early exit 
 | :--- | :--- | :--- |
 | Edges have **weights** | BFS's layers no longer equal distances | Dijkstra; 0-1 BFS for weights in {0, 1} (Ch 23) |
 | Marking visited on dequeue | Vertices are enqueued many times; time blows up | Mark on enqueue |
-| Deep recursion (10⁵ vertices) | `StackOverflowError` | Iterative BFS/DFS |
+| Deep recursion (10⁵ vertices) | Go copes; Java and Python crash | Iterative BFS/DFS when memory is tight or the language needs it |
 | A state space that's too big | (row, col, keys, …) multiplies quickly | Shrink the state; prune dominated states; bidirectional BFS |
 | Directed cycle detection with a single visited flag | False cycles on cross edges | Three states (§7) |
 | "Connected after many edge additions" | A BFS per query | Union-find (Ch 24) |
@@ -548,10 +615,10 @@ The number of states is R · C · (k + 1), and each has 4 edges. The early exit 
 | Marking visited when dequeued | Mark when enqueued |
 | Forgetting disconnected parts (bipartite, counting components) | Loop over every vertex as a possible start |
 | Recursive flood fill on a large grid | BFS or an explicit stack |
-| `int[]` states in a `HashSet` | Encode as `int`/`long` (Ch 3 §15), or use a `boolean[][][]` |
+| Slices as map keys for states | They don't compile. Use a struct or array key (Ch 3 §15), or a 3-D `[]bool` table for speed |
 | 1-indexed input used directly as indices | Subtract 1 when reading |
 | Undirected edges added in one direction only | Add both directions |
-| Level counting off by one | Count in whole layers, using `queue.size()` |
+| Level counting off by one | Count in whole layers, with a separate `next` slice per layer |
 
 ---
 
@@ -582,7 +649,7 @@ The number of states is R · C · (k + 1), and each has 4 edges. The early exit 
 7. Shortest Bridge: find one island (flood fill), then multi-source BFS from all its cells until you reach the other island.
 8. Snakes and Ladders: squares 1…n² are the vertices; the edges are dice rolls 1–6, following any snake or ladder. The hard part is converting a square number to (row, col) on the boustrophedon board.
 9. Jump Game IV: also jump between indices with equal values. Group indices by value, and **clear each group after using it once**, or the run is O(n²).
-10. Bombs: a directed edge i → j if j lies within i's radius (compare squared distances in `long`). BFS from each bomb.
+10. Bombs: a directed edge i → j if j lies within i's radius (compare squared distances). BFS from each bomb.
 11. Sliding Puzzle: the state is the board as a 6-character string; the moves swap 0 with a neighbour. BFS over at most 720 states.
 12. Stretch, Bus Routes: BFS over *routes*, not stops. Two routes are connected if they share a stop; map each stop to its routes.
 13. Stretch, Visiting All Nodes: the state is (current node, visited mask). Multi-source BFS starting from every node.
@@ -597,43 +664,42 @@ Max Area → G1 · Provinces → G1 on a matrix · Surrounded → reverse flood 
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Max Area of Island</summary>
 
 **Idea.** G1 again: each unvisited land cell starts a new island, and a BFS flood fill visits the whole island. This time, count the cells the flood fill takes out of the queue. That count is the island's area; keep the largest.
 
-```java
-public int maxAreaOfIsland(int[][] grid) {
-    int rows = grid.length, cols = grid[0].length, best = 0;
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            if (grid[r][c] != 1) continue;
-            int area = 0;                                // a new island: measure it
-            grid[r][c] = 0;                              // sink on enqueue = visited
-            queue.offer(new int[] {r, c});
-            while (!queue.isEmpty()) {
-                int[] cell = queue.poll();
-                area++;                                  // count each cell once, when it leaves the queue
-                for (int d = 0; d < 4; d++) {
-                    int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-                    if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != 1) continue;
-                    grid[nr][nc] = 0;
-                    queue.offer(new int[] {nr, nc});
-                }
-            }
-            best = Math.max(best, area);
-        }
-    }
-    return best;
+```go
+func maxAreaOfIsland(grid [][]int) int {
+	rows, cols, best := len(grid), len(grid[0]), 0
+	for r := range rows {
+		for c := range cols {
+			if grid[r][c] != 1 {
+				continue
+			}
+			grid[r][c] = 0            // a new island; sink on enqueue = visited
+			queue := [][2]int{{r, c}} // holds every cell of the island in the end
+			for head := 0; head < len(queue); head++ {
+				for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+					nr, nc := queue[head][0]+d[0], queue[head][1]+d[1]
+					if nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != 1 {
+						continue
+					}
+					grid[nr][nc] = 0
+					queue = append(queue, [2]int{nr, nc})
+				}
+			}
+			best = max(best, len(queue)) // each cell entered the queue exactly once
+		}
+	}
+	return best
 }
 ```
 
 **Complexity:** O(R · C) time: every cell is enqueued at most once. O(R · C) space for the queue in the worst case.
 
-**Trap:** The grid holds `int` 1s and 0s here, not the `char`s of Number of Islands. A grid with no land must return 0. Test an all-land 50 × 50 grid (area 2500), where a recursive DFS would go 2500 calls deep.
+**Trap:** The grid holds the numbers 1 and 0 here, not the characters `'1'` and `'0'` of Number of Islands. A grid with no land must return 0. Test an all-land 50 × 50 grid (area 2500), where a recursive DFS would go 2500 calls deep.
 
 </details>
 
@@ -641,27 +707,29 @@ public int maxAreaOfIsland(int[][] grid) {
 
 **Idea.** A province is a connected component, so this is G1 with an adjacency matrix in place of a grid. Loop over every city; an unvisited one starts a new province, and a BFS marks everything reachable from it. A vertex's neighbours are the 1s in its row of the matrix.
 
-```java
-public int findCircleNum(int[][] isConnected) {
-    int n = isConnected.length, provinces = 0;
-    boolean[] seen = new boolean[n];
-    ArrayDeque<Integer> queue = new ArrayDeque<>();
-    for (int start = 0; start < n; start++) {
-        if (seen[start]) continue;
-        provinces++;                                     // an unvisited city: a new province
-        seen[start] = true;
-        queue.offer(start);
-        while (!queue.isEmpty()) {
-            int u = queue.poll();
-            for (int v = 0; v < n; v++) {                // row u of the matrix lists u's neighbours
-                if (isConnected[u][v] == 1 && !seen[v]) {
-                    seen[v] = true;
-                    queue.offer(v);
-                }
-            }
-        }
-    }
-    return provinces;
+```go
+func findCircleNum(isConnected [][]int) int {
+	provinces := 0
+	seen := make([]bool, len(isConnected))
+	for start := range isConnected {
+		if seen[start] {
+			continue
+		}
+		provinces++ // an unvisited city: a new province
+		seen[start] = true
+		queue := []int{start}
+		for len(queue) > 0 {
+			u := queue[0]
+			queue = queue[1:]
+			for v, connected := range isConnected[u] { // row u of the matrix lists u's neighbours
+				if connected == 1 && !seen[v] {
+					seen[v] = true
+					queue = append(queue, v)
+				}
+			}
+		}
+	}
+	return provinces
 }
 ```
 
@@ -675,35 +743,40 @@ public int findCircleNum(int[][] isConnected) {
 
 **Idea.** Reverse the question. Instead of asking "is this region surrounded?", find the regions that are **not**: an `O` region escapes exactly when it touches the border. Start a multi-source BFS from every border `O` and mark everything it reaches as safe. Every `O` left unmarked is surrounded, so flip it to `X`, then turn the safe marks back into `O`.
 
-```java
-public void solve(char[][] board) {
-    int rows = board.length, cols = board[0].length;
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    for (int r = 0; r < rows; r++) {                     // every 'O' on the border is a source
-        for (int c = 0; c < cols; c++) {
-            boolean border = r == 0 || r == rows - 1 || c == 0 || c == cols - 1;
-            if (border && board[r][c] == 'O') {
-                board[r][c] = 'S';                       // S = safe: connected to the border
-                queue.offer(new int[] {r, c});
-            }
-        }
-    }
-    while (!queue.isEmpty()) {                           // reverse flood: spread "safe" inwards
-        int[] cell = queue.poll();
-        for (int d = 0; d < 4; d++) {
-            int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || board[nr][nc] != 'O') continue;
-            board[nr][nc] = 'S';
-            queue.offer(new int[] {nr, nc});
-        }
-    }
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            if (board[r][c] == 'O') board[r][c] = 'X';   // never reached: surrounded, so capture it
-            else if (board[r][c] == 'S') board[r][c] = 'O';   // safe: restore it
-        }
-    }
+```go
+func solve(board [][]byte) {
+	rows, cols := len(board), len(board[0])
+	queue := [][2]int{}
+	for r := range rows { // every 'O' on the border is a source
+		for c := range cols {
+			border := r == 0 || r == rows-1 || c == 0 || c == cols-1
+			if border && board[r][c] == 'O' {
+				board[r][c] = 'S' // S = safe: connected to the border
+				queue = append(queue, [2]int{r, c})
+			}
+		}
+	}
+	for len(queue) > 0 { // reverse flood: spread "safe" inwards
+		cell := queue[0]
+		queue = queue[1:]
+		for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+			nr, nc := cell[0]+d[0], cell[1]+d[1]
+			if nr < 0 || nr >= rows || nc < 0 || nc >= cols || board[nr][nc] != 'O' {
+				continue
+			}
+			board[nr][nc] = 'S'
+			queue = append(queue, [2]int{nr, nc})
+		}
+	}
+	for r := range rows {
+		for c := range cols {
+			if board[r][c] == 'O' { // never reached: surrounded, so capture it
+				board[r][c] = 'X'
+			} else if board[r][c] == 'S' { // safe: restore it
+				board[r][c] = 'O'
+			}
+		}
+	}
 }
 ```
 
@@ -717,28 +790,34 @@ public void solve(char[][] board) {
 
 **Idea.** "Distance to the nearest 0" is G2's multi-source BFS. Put every 0 in the queue at distance 0, then let the BFS spread outwards one layer at a time. The first time a cell is reached, it is reached from its nearest 0, so its distance is final.
 
-```java
-public int[][] updateMatrix(int[][] mat) {
-    int rows = mat.length, cols = mat[0].length;
-    int[][] dist = new int[rows][cols];
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            if (mat[r][c] == 0) queue.offer(new int[] {r, c});   // every 0 is a source at distance 0
-            else dist[r][c] = -1;                                // -1 = not reached yet
-        }
-    }
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    while (!queue.isEmpty()) {
-        int[] cell = queue.poll();
-        for (int d = 0; d < 4; d++) {
-            int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || dist[nr][nc] != -1) continue;
-            dist[nr][nc] = dist[cell[0]][cell[1]] + 1;    // first time reached = nearest 0
-            queue.offer(new int[] {nr, nc});
-        }
-    }
-    return dist;
+```go
+func updateMatrix(mat [][]int) [][]int {
+	rows, cols := len(mat), len(mat[0])
+	dist := make([][]int, rows)
+	queue := [][2]int{}
+	for r := range rows {
+		dist[r] = make([]int, cols)
+		for c := range cols {
+			if mat[r][c] == 0 { // every 0 is a source at distance 0
+				queue = append(queue, [2]int{r, c})
+			} else { // -1 = not reached yet
+				dist[r][c] = -1
+			}
+		}
+	}
+	for len(queue) > 0 {
+		r, c := queue[0][0], queue[0][1]
+		queue = queue[1:]
+		for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+			nr, nc := r+d[0], c+d[1]
+			if nr < 0 || nr >= rows || nc < 0 || nc >= cols || dist[nr][nc] != -1 {
+				continue
+			}
+			dist[nr][nc] = dist[r][c] + 1 // first time reached = nearest 0
+			queue = append(queue, [2]int{nr, nc})
+		}
+	}
+	return dist
 }
 ```
 
@@ -752,47 +831,56 @@ public int[][] updateMatrix(int[][] mat) {
 
 **Idea.** Asking "where can water from this cell go?" for every cell repeats the same work. Reverse it: start at each ocean and walk **uphill**, to neighbours of equal or greater height, because water could flow from those cells down to us. One multi-source BFS from the Pacific edges and one from the Atlantic edges; the answer is the cells reached by both.
 
-```java
-public List<List<Integer>> pacificAtlantic(int[][] heights) {
-    int rows = heights.length, cols = heights[0].length;
-    boolean[][] pacific = new boolean[rows][cols], atlantic = new boolean[rows][cols];
-    ArrayDeque<int[]> pacQueue = new ArrayDeque<>(), atlQueue = new ArrayDeque<>();
-    for (int r = 0; r < rows; r++) {
-        mark(pacQueue, pacific, r, 0);                   // left edge touches the Pacific
-        mark(atlQueue, atlantic, r, cols - 1);           // right edge touches the Atlantic
-    }
-    for (int c = 0; c < cols; c++) {
-        mark(pacQueue, pacific, 0, c);                   // top edge: Pacific
-        mark(atlQueue, atlantic, rows - 1, c);           // bottom edge: Atlantic
-    }
-    flood(heights, pacQueue, pacific);
-    flood(heights, atlQueue, atlantic);
-    List<List<Integer>> result = new ArrayList<>();
-    for (int r = 0; r < rows; r++)
-        for (int c = 0; c < cols; c++)
-            if (pacific[r][c] && atlantic[r][c]) result.add(List.of(r, c));
-    return result;
-}
-
-private void mark(ArrayDeque<int[]> queue, boolean[][] reached, int r, int c) {
-    if (reached[r][c]) return;                           // corners are on two edges
-    reached[r][c] = true;
-    queue.offer(new int[] {r, c});
+```go
+func pacificAtlantic(heights [][]int) [][]int {
+	rows, cols := len(heights), len(heights[0])
+	pacific, atlantic := [][2]int{}, [][2]int{} // the cells that touch each ocean
+	for r := range rows {
+		pacific = append(pacific, [2]int{r, 0})          // left edge touches the Pacific
+		atlantic = append(atlantic, [2]int{r, cols - 1}) // right edge touches the Atlantic
+	}
+	for c := range cols {
+		pacific = append(pacific, [2]int{0, c})          // top edge: Pacific
+		atlantic = append(atlantic, [2]int{rows - 1, c}) // bottom edge: Atlantic
+	}
+	fromPacific, fromAtlantic := flood(heights, pacific), flood(heights, atlantic)
+	result := [][]int{}
+	for r := range rows {
+		for c := range cols {
+			if fromPacific[r][c] && fromAtlantic[r][c] {
+				result = append(result, []int{r, c})
+			}
+		}
+	}
+	return result
 }
 
 // Reverse flood: water flows downhill, so from the ocean we climb to cells of equal or greater height.
-private void flood(int[][] heights, ArrayDeque<int[]> queue, boolean[][] reached) {
-    int rows = heights.length, cols = heights[0].length;
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    while (!queue.isEmpty()) {
-        int[] cell = queue.poll();
-        for (int d = 0; d < 4; d++) {
-            int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || reached[nr][nc]) continue;
-            if (heights[nr][nc] < heights[cell[0]][cell[1]]) continue;   // water can't flow uphill to us
-            mark(queue, reached, nr, nc);
-        }
-    }
+func flood(heights [][]int, queue [][2]int) [][]bool {
+	rows, cols := len(heights), len(heights[0])
+	reached := make([][]bool, rows)
+	for r := range reached {
+		reached[r] = make([]bool, cols)
+	}
+	for _, cell := range queue { // a corner may be queued twice, which does no harm
+		reached[cell[0]][cell[1]] = true
+	}
+	for len(queue) > 0 {
+		r, c := queue[0][0], queue[0][1]
+		queue = queue[1:]
+		for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+			nr, nc := r+d[0], c+d[1]
+			if nr < 0 || nr >= rows || nc < 0 || nc >= cols || reached[nr][nc] {
+				continue
+			}
+			if heights[nr][nc] < heights[r][c] { // water can't flow uphill to us
+				continue
+			}
+			reached[nr][nc] = true
+			queue = append(queue, [2]int{nr, nc})
+		}
+	}
+	return reached
 }
 ```
 
@@ -806,32 +894,37 @@ private void flood(int[][] heights, ArrayDeque<int[]> queue, boolean[][] reached
 
 **Idea.** A vertex is safe exactly when no path from it reaches a cycle. That is §7's three-state DFS. Meeting a vertex in state 1 means we went back into the current path: a cycle, so everything on the path is unsafe. A vertex that finishes (state 2) has only safe successors, so it is safe. The trick is to **leave** unsafe vertices in state 1 when we return early; any later search that meets them correctly reports "unsafe" too.
 
-```java
-public List<Integer> eventualSafeNodes(int[][] graph) {
-    int n = graph.length;
-    int[] state = new int[n];
-    List<Integer> safe = new ArrayList<>();
-    for (int u = 0; u < n; u++) {
-        if (!reachesCycle(u, graph, state)) safe.add(u);     // ascending order for free
-    }
-    return safe;
+```go
+func eventualSafeNodes(graph [][]int) []int {
+	state := make([]int, len(graph))
+	safe := []int{}
+	for u := range graph { // ascending order for free
+		if !reachesCycle(u, graph, state) {
+			safe = append(safe, u)
+		}
+	}
+	return safe
 }
 
 // state: 0 = unvisited, 1 = on the current path (or known to reach a cycle), 2 = finished and safe
-private boolean reachesCycle(int u, int[][] graph, int[] state) {
-    if (state[u] != 0) return state[u] == 1;             // 1: a cycle (back edge) or a known unsafe vertex
-    state[u] = 1;
-    for (int v : graph[u]) {
-        if (reachesCycle(v, graph, state)) return true;  // u keeps state 1: it is unsafe for good
-    }
-    state[u] = 2;                                        // every path from u ends at a terminal: safe
-    return false;
+func reachesCycle(u int, graph [][]int, state []int) bool {
+	if state[u] != 0 { // 1: a cycle (back edge) or a known unsafe vertex
+		return state[u] == 1
+	}
+	state[u] = 1
+	for _, v := range graph[u] {
+		if reachesCycle(v, graph, state) { // u keeps state 1: it is unsafe for good
+			return true
+		}
+	}
+	state[u] = 2 // every path from u ends at a terminal: safe
+	return false
 }
 ```
 
 **Complexity:** O(V + E) time: each vertex is expanded once. O(V) space and recursion depth.
 
-**Trap:** Don't reset a vertex to 0 when a cycle is found below it, or it is searched again and again. A self-loop (`graph[u]` contains `u`) makes `u` unsafe. A terminal node (no edges) is safe. Recursion goes up to 10⁴ deep here, which Java handles; for much bigger graphs, use the reverse topological sort (Ch 22) instead.
+**Trap:** Don't reset a vertex to 0 when a cycle is found below it, or it is searched again and again. A self-loop (`graph[u]` contains `u`) makes `u` unsafe. A terminal node (no edges) is safe. Recursion goes up to 10⁴ deep here, which is no problem; to avoid recursion altogether, use the reverse topological sort (Ch 22) instead.
 
 </details>
 
@@ -839,41 +932,44 @@ private boolean reachesCycle(int u, int[][] graph, int[] state) {
 
 **Idea.** Two steps from the chapter. First, find any land cell and flood fill its island (G1), marking it 2. Then start a multi-source BFS (G2) from **all** of that island's cells at once. Each BFS layer crosses one more water cell, so the number of whole layers done when we first touch a 1 (the other island) is the number of cells to flip.
 
-```java
-public int shortestBridge(int[][] grid) {
-    int n = grid.length;
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    ArrayDeque<int[]> flood = new ArrayDeque<>(), queue = new ArrayDeque<>();
-    for (int r = 0; r < n && flood.isEmpty(); r++) {     // 1. find any land cell
-        for (int c = 0; c < n && flood.isEmpty(); c++) {
-            if (grid[r][c] == 1) {
-                grid[r][c] = 2;                          // 2 = the first island (or water already crossed)
-                flood.offer(new int[] {r, c});
-            }
-        }
-    }
-    while (!flood.isEmpty()) {                           // 2. flood fill the first island (G1)
-        int[] cell = flood.poll();
-        queue.offer(cell);                               //    every cell of it is a BFS source
-        for (int d = 0; d < 4; d++) {
-            int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-            if (nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] != 1) continue;
-            grid[nr][nc] = 2;
-            flood.offer(new int[] {nr, nc});
-        }
-    }
-    for (int flips = 0; ; flips++) {                     // 3. multi-source BFS across the water (G2)
-        for (int size = queue.size(); size > 0; size--) {
-            int[] cell = queue.poll();
-            for (int d = 0; d < 4; d++) {
-                int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-                if (nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] == 2) continue;
-                if (grid[nr][nc] == 1) return flips;    // touched the second island
-                grid[nr][nc] = 2;                        // water: flipping it costs one more
-                queue.offer(new int[] {nr, nc});
-            }
-        }
-    }
+```go
+func shortestBridge(grid [][]int) int {
+	n := len(grid)
+	dirs := [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+	queue := [][2]int{}
+	for i := 0; len(queue) == 0; i++ { // 1. find any land cell
+		if r, c := i/n, i%n; grid[r][c] == 1 {
+			grid[r][c] = 2 // 2 = the first island (or water already crossed)
+			queue = append(queue, [2]int{r, c})
+		}
+	}
+	for head := 0; head < len(queue); head++ { // 2. flood fill the first island (G1); the queue keeps all of it
+		for _, d := range dirs {
+			nr, nc := queue[head][0]+d[0], queue[head][1]+d[1]
+			if nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] != 1 {
+				continue
+			}
+			grid[nr][nc] = 2
+			queue = append(queue, [2]int{nr, nc})
+		}
+	}
+	for flips := 0; ; flips++ { // 3. multi-source BFS across the water, from the whole island (G2)
+		next := [][2]int{}
+		for _, cell := range queue {
+			for _, d := range dirs {
+				nr, nc := cell[0]+d[0], cell[1]+d[1]
+				if nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] == 2 {
+					continue
+				}
+				if grid[nr][nc] == 1 { // touched the second island
+					return flips
+				}
+				grid[nr][nc] = 2 // water: flipping it costs one more
+				next = append(next, [2]int{nr, nc})
+			}
+		}
+		queue = next
+	}
 }
 ```
 
@@ -887,34 +983,44 @@ public int shortestBridge(int[][] grid) {
 
 **Idea.** G3 modelling: the squares 1…n² are the vertices, and each dice roll is an edge of cost 1, so the fewest rolls is a BFS distance. From a square you can reach the next 6 squares; if one has a snake or ladder, you land at its end instead. The only fiddly part is turning a square number into a (row, column) on the zigzag board.
 
-```java
-public int snakesAndLadders(int[][] board) {
-    int n = board.length, last = n * n;
-    int[] dist = new int[last + 1];                      // dist[square] = rolls to get there, -1 = unseen
-    Arrays.fill(dist, -1);
-    dist[1] = 0;
-    ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(1));
-    while (!queue.isEmpty()) {
-        int square = queue.poll();
-        if (square == last) return dist[square];
-        for (int next = square + 1; next <= Math.min(square + 6, last); next++) {   // one dice roll
-            int[] cell = cellOf(next, n);
-            int target = board[cell[0]][cell[1]];
-            int dest = target == -1 ? next : target;     // follow a snake or ladder (only one)
-            if (dist[dest] != -1) continue;
-            dist[dest] = dist[square] + 1;
-            queue.offer(dest);
-        }
-    }
-    return -1;
+```go
+func snakesAndLadders(board [][]int) int {
+	n := len(board)
+	last := n * n
+	dist := make([]int, last+1) // dist[square] = rolls to get there, -1 = unseen
+	for i := range dist {
+		dist[i] = -1
+	}
+	dist[1] = 0
+	queue := []int{1}
+	for len(queue) > 0 {
+		square := queue[0]
+		queue = queue[1:]
+		if square == last {
+			return dist[square]
+		}
+		for next := square + 1; next <= min(square+6, last); next++ { // one dice roll
+			dest := next
+			if r, c := cellOf(next, n); board[r][c] != -1 { // follow a snake or ladder (only one)
+				dest = board[r][c]
+			}
+			if dist[dest] != -1 {
+				continue
+			}
+			dist[dest] = dist[square] + 1
+			queue = append(queue, dest)
+		}
+	}
+	return -1
 }
 
 // Square 1 is bottom-left; rows alternate direction (boustrophedon).
-private int[] cellOf(int square, int n) {
-    int rowFromBottom = (square - 1) / n, offset = (square - 1) % n;
-    int row = n - 1 - rowFromBottom;
-    int col = rowFromBottom % 2 == 0 ? offset : n - 1 - offset;   // even rows go left to right
-    return new int[] {row, col};
+func cellOf(square, n int) (row, col int) {
+	rowFromBottom, offset := (square-1)/n, (square-1)%n
+	if rowFromBottom%2 == 1 { // odd rows go right to left
+		offset = n - 1 - offset
+	}
+	return n - 1 - rowFromBottom, offset
 }
 ```
 
@@ -928,29 +1034,36 @@ private int[] cellOf(int square, int n) {
 
 **Idea.** Indices are vertices, and each jump (to `i − 1`, `i + 1`, or any index with the same value) costs 1, so BFS gives the fewest jumps. Group the indices by value in a map. The first time we expand an index with value `x`, every index with value `x` gets its distance in that step. After that the group is useless, so **remove it**; otherwise every member would scan the whole group again.
 
-```java
-public int minJumps(int[] arr) {
-    int n = arr.length;
-    Map<Integer, List<Integer>> sameValue = new HashMap<>();   // value -> every index holding it
-    for (int i = 0; i < n; i++) sameValue.computeIfAbsent(arr[i], k -> new ArrayList<>()).add(i);
-    int[] dist = new int[n];
-    Arrays.fill(dist, -1);
-    dist[0] = 0;
-    ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(0));
-    while (!queue.isEmpty()) {
-        int i = queue.poll();
-        if (i == n - 1) return dist[i];
-        List<Integer> next = sameValue.remove(arr[i]);  // use this value's group once, then it's gone
-        if (next == null) next = new ArrayList<>();
-        next.add(i - 1);
-        next.add(i + 1);
-        for (int j : next) {
-            if (j < 0 || j >= n || dist[j] != -1) continue;
-            dist[j] = dist[i] + 1;
-            queue.offer(j);
-        }
-    }
-    return -1;                                           // never reached: index n-1 is always reachable
+```go
+func minJumps(arr []int) int {
+	n := len(arr)
+	sameValue := map[int][]int{} // value -> every index holding it
+	for i, x := range arr {
+		sameValue[x] = append(sameValue[x], i)
+	}
+	dist := make([]int, n)
+	for i := range dist {
+		dist[i] = -1
+	}
+	dist[0] = 0
+	queue := []int{0}
+	for len(queue) > 0 {
+		i := queue[0]
+		queue = queue[1:]
+		if i == n-1 {
+			return dist[i]
+		}
+		next := append(sameValue[arr[i]], i-1, i+1)
+		delete(sameValue, arr[i]) // use this value's group once, then it's gone
+		for _, j := range next {
+			if j < 0 || j >= n || dist[j] != -1 {
+				continue
+			}
+			dist[j] = dist[i] + 1
+			queue = append(queue, j)
+		}
+	}
+	return -1 // never happens: index n-1 is always reachable
 }
 ```
 
@@ -964,75 +1077,80 @@ public int minJumps(int[] arr) {
 
 **Idea.** Draw an edge `i → j` when bomb j lies inside bomb i's circle. The edges are **directed**: a big bomb can reach a small one that can't reach back. Detonating bomb `s` sets off exactly the bombs reachable from `s`, so run a BFS from every bomb and keep the largest count.
 
-```java
-public int maximumDetonation(int[][] bombs) {
-    int n = bombs.length;
-    List<List<Integer>> sets = new ArrayList<>();       // sets.get(i) = the bombs that bomb i sets off
-    for (int i = 0; i < n; i++) {
-        sets.add(new ArrayList<>());
-        for (int j = 0; j < n; j++) {
-            long dx = bombs[i][0] - bombs[j][0], dy = bombs[i][1] - bombs[j][1], r = bombs[i][2];
-            if (i != j && dx * dx + dy * dy <= r * r) sets.get(i).add(j);   // j is inside i's circle
-        }
-    }
-    int best = 0;
-    for (int start = 0; start < n; start++) {            // one BFS per starting bomb
-        boolean[] seen = new boolean[n];
-        seen[start] = true;
-        ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(start));
-        int count = 0;
-        while (!queue.isEmpty()) {
-            int u = queue.poll();
-            count++;
-            for (int v : sets.get(u)) {
-                if (!seen[v]) {
-                    seen[v] = true;
-                    queue.offer(v);
-                }
-            }
-        }
-        best = Math.max(best, count);
-    }
-    return best;
+```go
+func maximumDetonation(bombs [][]int) int {
+	n := len(bombs)
+	sets := make([][]int, n) // sets[i] = the bombs that bomb i sets off
+	for i, a := range bombs {
+		for j, b := range bombs {
+			dx, dy, r := a[0]-b[0], a[1]-b[1], a[2]
+			if i != j && dx*dx+dy*dy <= r*r { // j is inside i's circle
+				sets[i] = append(sets[i], j)
+			}
+		}
+	}
+	best := 0
+	for start := range n { // one BFS per starting bomb
+		seen := make([]bool, n)
+		seen[start] = true
+		queue := []int{start}
+		for head := 0; head < len(queue); head++ {
+			for _, v := range sets[queue[head]] {
+				if !seen[v] {
+					seen[v] = true
+					queue = append(queue, v)
+				}
+			}
+		}
+		best = max(best, len(queue)) // every bomb that went off entered the queue once
+	}
+	return best
 }
 ```
 
 **Complexity:** O(n²) to build the edges, and O(n · (n + E)) = O(n³) for the n BFS runs. With n ≤ 100 that is about 10⁶.
 
-**Trap:** Coordinates and radii go up to 10⁵, so `dx² + dy²` reaches 2·10¹⁰ and overflows `int`; compute in `long` (and compare squared distances, so no `sqrt`). Don't use union-find or treat the graph as undirected. Test `[[2,1,3],[6,1,4]]` → 2 and `[[1,1,5],[10,10,5]]` → 1.
+**Trap:** Coordinates and radii go up to 10⁵, so `dx² + dy²` reaches 2·10¹⁰ which is past 32 bits: fine for Go's `int`, not for Java's. Compare squared distances, so no `sqrt` is needed. Don't use union-find or treat the graph as undirected. Test `[[2,1,3],[6,1,4]]` → 2 and `[[1,1,5],[10,10,5]]` → 1.
 
 </details>
 
 <details><summary>Solution 11 · Sliding Puzzle</summary>
 
-**Idea.** G3 again: each arrangement of the board is a state, and a move swaps the 0 with a neighbouring tile. Write the 2 × 3 board as a 6-character string so it can be a `HashMap` key, and precompute which string positions are neighbours. BFS from the start; the distance at `"123450"` is the answer. There are only 6! = 720 states.
+**Idea.** G3 again: each arrangement of the board is a state, and a move swaps the 0 with a neighbouring tile. Write the 2 × 3 board as a 6-character string so it can be a map key, and precompute which string positions are neighbours. BFS from the start; the distance at `"123450"` is the answer. There are only 6! = 720 states.
 
-```java
-public int slidingPuzzle(int[][] board) {
-    // Board positions as one string:  0 1 2
-    //                                  3 4 5     moves[i] = positions next to position i
-    int[][] moves = {{1, 3}, {0, 2, 4}, {1, 5}, {0, 4}, {1, 3, 5}, {2, 4}};
-    StringBuilder sb = new StringBuilder();
-    for (int[] row : board) for (int x : row) sb.append(x);
-    String start = sb.toString(), goal = "123450";
-    Map<String, Integer> dist = new HashMap<>();
-    dist.put(start, 0);
-    ArrayDeque<String> queue = new ArrayDeque<>(List.of(start));
-    while (!queue.isEmpty()) {
-        String state = queue.poll();
-        if (state.equals(goal)) return dist.get(state);
-        int zero = state.indexOf('0');
-        for (int p : moves[zero]) {                      // slide a neighbour into the empty square
-            char[] next = state.toCharArray();
-            next[zero] = next[p];
-            next[p] = '0';
-            String key = new String(next);
-            if (dist.containsKey(key)) continue;
-            dist.put(key, dist.get(state) + 1);
-            queue.offer(key);
-        }
-    }
-    return -1;                                           // the goal is in the other half of the states
+```go
+func slidingPuzzle(board [][]int) int {
+	// Board positions as one string:  0 1 2
+	//                                 3 4 5     moves[i] = positions next to position i
+	moves := [6][]int{{1, 3}, {0, 2, 4}, {1, 5}, {0, 4}, {1, 3, 5}, {2, 4}}
+	cells := []byte{}
+	for _, row := range board {
+		for _, x := range row {
+			cells = append(cells, byte('0'+x))
+		}
+	}
+	start := string(cells)
+	dist := map[string]int{start: 0}
+	queue := []string{start}
+	for len(queue) > 0 {
+		state := queue[0]
+		queue = queue[1:]
+		if state == "123450" {
+			return dist[state]
+		}
+		zero := strings.IndexByte(state, '0')
+		for _, p := range moves[zero] { // slide a neighbour into the empty square
+			next := []byte(state)
+			next[zero], next[p] = next[p], next[zero]
+			key := string(next)
+			if _, seen := dist[key]; seen {
+				continue
+			}
+			dist[key] = dist[state] + 1
+			queue = append(queue, key)
+		}
+	}
+	return -1 // the goal is in the other half of the states
 }
 ```
 
@@ -1046,35 +1164,42 @@ public int slidingPuzzle(int[][] board) {
 
 **Idea.** We count buses, not stops, so make the **routes** the vertices. Two routes are joined when they share a stop (you can change buses there). The routes through `source` form layer 1; BFS layer k holds the routes you can be on after k buses, and the first layer containing a route through `target` is the answer. A map from each stop to its routes generates the edges.
 
-```java
-public int numBusesToDestination(int[][] routes, int source, int target) {
-    if (source == target) return 0;                      // no bus needed
-    Map<Integer, List<Integer>> routesAt = new HashMap<>();   // stop -> the routes that stop there
-    for (int r = 0; r < routes.length; r++)
-        for (int stop : routes[r]) routesAt.computeIfAbsent(stop, k -> new ArrayList<>()).add(r);
-    boolean[] boarded = new boolean[routes.length];
-    ArrayDeque<Integer> queue = new ArrayDeque<>();
-    for (int r : routesAt.getOrDefault(source, List.of())) {  // the first bus: any route through source
-        boarded[r] = true;
-        queue.offer(r);
-    }
-    for (int buses = 1; !queue.isEmpty(); buses++) {     // layer k = routes reachable with k buses
-        for (int size = queue.size(); size > 0; size--) {
-            int r = queue.poll();
-            for (int stop : routes[r]) {
-                if (stop == target) return buses;
-                List<Integer> transfers = routesAt.remove(stop);   // each stop is used for transfers once
-                if (transfers == null) continue;
-                for (int next : transfers) {
-                    if (!boarded[next]) {
-                        boarded[next] = true;
-                        queue.offer(next);
-                    }
-                }
-            }
-        }
-    }
-    return -1;
+```go
+func numBusesToDestination(routes [][]int, source int, target int) int {
+	if source == target { // no bus needed
+		return 0
+	}
+	routesAt := map[int][]int{} // stop -> the routes that stop there
+	for r, stops := range routes {
+		for _, stop := range stops {
+			routesAt[stop] = append(routesAt[stop], r)
+		}
+	}
+	boarded := make([]bool, len(routes))
+	queue := []int{}
+	for _, r := range routesAt[source] { // the first bus: any route through source
+		boarded[r] = true
+		queue = append(queue, r)
+	}
+	for buses := 1; len(queue) > 0; buses++ { // layer k = routes reachable with k buses
+		next := []int{}
+		for _, r := range queue {
+			for _, stop := range routes[r] {
+				if stop == target {
+					return buses
+				}
+				for _, transfer := range routesAt[stop] {
+					if !boarded[transfer] {
+						boarded[transfer] = true
+						next = append(next, transfer)
+					}
+				}
+				delete(routesAt, stop) // each stop is used for transfers once
+			}
+		}
+		queue = next
+	}
+	return -1
 }
 ```
 
@@ -1088,27 +1213,34 @@ public int numBusesToDestination(int[][] routes, int source, int target) {
 
 **Idea.** Ask §4's question: what must a state record? Where we are now, **and which nodes we've already visited**. With n ≤ 12, the visited set fits in a bitmask (Ch 17), so the state is (node, mask), G6 style. We may start at any node and revisit nodes, so start a multi-source BFS from every `(v, 1 << v)`; the first state whose mask is all ones gives the answer.
 
-```java
-public int shortestPathLength(int[][] graph) {
-    int n = graph.length, all = (1 << n) - 1;
-    boolean[][] seen = new boolean[n][1 << n];          // state = (current node, set of visited nodes)
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    for (int v = 0; v < n; v++) {                        // we may start anywhere: every start is a source
-        seen[v][1 << v] = true;
-        queue.offer(new int[] {v, 1 << v});
-    }
-    for (int steps = 0; ; steps++) {                     // the graph is connected, so this always returns
-        for (int size = queue.size(); size > 0; size--) {
-            int[] s = queue.poll();
-            if (s[1] == all) return steps;               // every node visited
-            for (int v : graph[s[0]]) {
-                int mask = s[1] | (1 << v);
-                if (seen[v][mask]) continue;
-                seen[v][mask] = true;
-                queue.offer(new int[] {v, mask});
-            }
-        }
-    }
+```go
+func shortestPathLength(graph [][]int) int {
+	n := len(graph)
+	all := 1<<n - 1
+	type state struct{ node, mask int } // the current node, and the set of visited nodes
+	seen := map[state]bool{}
+	queue := []state{}
+	for v := range n { // we may start anywhere: every start is a source
+		s := state{v, 1 << v}
+		seen[s] = true
+		queue = append(queue, s)
+	}
+	for steps := 0; ; steps++ { // the graph is connected, so this always returns
+		next := []state{}
+		for _, s := range queue {
+			if s.mask == all { // every node visited
+				return steps
+			}
+			for _, v := range graph[s.node] {
+				to := state{v, s.mask | 1<<v}
+				if !seen[to] {
+					seen[to] = true
+					next = append(next, to)
+				}
+			}
+		}
+		queue = next
+	}
 }
 ```
 
@@ -1122,46 +1254,54 @@ public int shortestPathLength(int[][] graph) {
 
 **Idea.** Flipping a 0 joins the islands around it. So first label every island with its own id and record its size (one G1 pass, ids from 2 so they don't clash with 0 and 1). Then, for each 0 cell, the new island is 1 plus the sizes of the **distinct** islands among its four neighbours. No flood fill is repeated.
 
-```java
-public int largestIsland(int[][] grid) {
-    int n = grid.length;
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    int[] size = new int[n * n + 2];                     // size[id] = cells in island id (ids start at 2)
-    int nextId = 2, best = 0;
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    for (int r = 0; r < n; r++) {                        // 1. label every island with its own id (G1)
-        for (int c = 0; c < n; c++) {
-            if (grid[r][c] != 1) continue;
-            int id = nextId++;
-            grid[r][c] = id;
-            queue.offer(new int[] {r, c});
-            while (!queue.isEmpty()) {
-                int[] cell = queue.poll();
-                size[id]++;
-                for (int d = 0; d < 4; d++) {
-                    int nr = cell[0] + dr[d], nc = cell[1] + dc[d];
-                    if (nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] != 1) continue;
-                    grid[nr][nc] = id;
-                    queue.offer(new int[] {nr, nc});
-                }
-            }
-            best = Math.max(best, size[id]);             // covers a grid with no 0 to flip
-        }
-    }
-    for (int r = 0; r < n; r++) {                        // 2. try flipping each 0
-        for (int c = 0; c < n; c++) {
-            if (grid[r][c] != 0) continue;
-            Set<Integer> touching = new HashSet<>();     // distinct islands around this cell
-            for (int d = 0; d < 4; d++) {
-                int nr = r + dr[d], nc = c + dc[d];
-                if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] > 1) touching.add(grid[nr][nc]);
-            }
-            int total = 1;                               // the flipped cell itself
-            for (int id : touching) total += size[id];
-            best = Math.max(best, total);
-        }
-    }
-    return best;
+```go
+func largestIsland(grid [][]int) int {
+	n := len(grid)
+	dirs := [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+	size := make([]int, 2) // size[id] = cells in island id (ids start at 2)
+	best := 0
+	for r := range n { // 1. label every island with its own id (G1)
+		for c := range n {
+			if grid[r][c] != 1 {
+				continue
+			}
+			id := len(size)
+			grid[r][c] = id
+			queue := [][2]int{{r, c}}
+			for head := 0; head < len(queue); head++ {
+				for _, d := range dirs {
+					nr, nc := queue[head][0]+d[0], queue[head][1]+d[1]
+					if nr < 0 || nr >= n || nc < 0 || nc >= n || grid[nr][nc] != 1 {
+						continue
+					}
+					grid[nr][nc] = id
+					queue = append(queue, [2]int{nr, nc})
+				}
+			}
+			size = append(size, len(queue))
+			best = max(best, len(queue)) // covers a grid with no 0 to flip
+		}
+	}
+	for r := range n { // 2. try flipping each 0
+		for c := range n {
+			if grid[r][c] != 0 {
+				continue
+			}
+			touching := map[int]bool{} // distinct islands around this cell
+			for _, d := range dirs {
+				nr, nc := r+d[0], c+d[1]
+				if nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] > 1 {
+					touching[grid[nr][nc]] = true
+				}
+			}
+			total := 1 // the flipped cell itself
+			for id := range touching {
+				total += size[id]
+			}
+			best = max(best, total)
+		}
+	}
+	return best
 }
 ```
 
@@ -1175,47 +1315,60 @@ public int largestIsland(int[][] grid) {
 
 **Idea.** G6 with keys instead of eliminations. Standing on a cell with keys `{a}` is a different situation from standing there with `{a, b}`: more doors are open. So the state is (row, column, keys held), with the keys as a bitmask of at most 6 bits. BFS over these states. A lock can be entered only if its bit is set; stepping on a key sets its bit. The first state holding every key gives the answer.
 
-```java
-public int shortestPathAllKeys(String[] grid) {
-    int rows = grid.length, cols = grid[0].length(), keys = 0, startR = 0, startC = 0;
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            char ch = grid[r].charAt(c);
-            if (ch == '@') { startR = r; startC = c; }
-            else if (ch >= 'a' && ch <= 'f') keys = Math.max(keys, ch - 'a' + 1);
-        }
-    }
-    int all = (1 << keys) - 1;                           // the mask with every key collected
-    boolean[][][] seen = new boolean[rows][cols][1 << keys];   // state = (row, col, keys held)
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    queue.offer(new int[] {startR, startC, 0});
-    seen[startR][startC][0] = true;
-    int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
-    for (int steps = 0; !queue.isEmpty(); steps++) {
-        for (int size = queue.size(); size > 0; size--) {
-            int[] s = queue.poll();
-            if (s[2] == all) return steps;
-            for (int d = 0; d < 4; d++) {
-                int nr = s[0] + dr[d], nc = s[1] + dc[d];
-                if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-                char ch = grid[nr].charAt(nc);
-                if (ch == '#') continue;                                     // wall
-                if (ch >= 'A' && ch <= 'F' && (s[2] & (1 << (ch - 'A'))) == 0) continue;   // locked, no key
-                int mask = s[2];
-                if (ch >= 'a' && ch <= 'f') mask |= 1 << (ch - 'a');         // pick up the key
-                if (seen[nr][nc][mask]) continue;
-                seen[nr][nc][mask] = true;
-                queue.offer(new int[] {nr, nc, mask});
-            }
-        }
-    }
-    return -1;
+```go
+func shortestPathAllKeys(grid []string) int {
+	rows, cols := len(grid), len(grid[0])
+	type state struct{ r, c, keys int } // keys = bitmask of the keys held
+	var start state
+	all := 0 // the mask with every key collected
+	for r := range rows {
+		for c := range cols {
+			if ch := grid[r][c]; ch == '@' {
+				start = state{r, c, 0}
+			} else if ch >= 'a' && ch <= 'f' {
+				all |= 1 << (ch - 'a')
+			}
+		}
+	}
+	seen := map[state]bool{start: true}
+	queue := []state{start}
+	for steps := 0; len(queue) > 0; steps++ {
+		next := []state{}
+		for _, s := range queue {
+			if s.keys == all {
+				return steps
+			}
+			for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+				nr, nc := s.r+d[0], s.c+d[1]
+				if nr < 0 || nr >= rows || nc < 0 || nc >= cols {
+					continue
+				}
+				ch, keys := grid[nr][nc], s.keys
+				if ch == '#' { // wall
+					continue
+				}
+				if ch >= 'A' && ch <= 'F' && keys&(1<<(ch-'A')) == 0 { // locked, no key
+					continue
+				}
+				if ch >= 'a' && ch <= 'f' { // pick up the key
+					keys |= 1 << (ch - 'a')
+				}
+				to := state{nr, nc, keys}
+				if !seen[to] {
+					seen[to] = true
+					next = append(next, to)
+				}
+			}
+		}
+		queue = next
+	}
+	return -1
 }
 ```
 
 **Complexity:** O(R · C · 2ᵏ) states with 4 moves each, at most 30 · 30 · 64 ≈ 6·10⁴ states.
 
-**Trap:** Mark `seen` per (cell, mask), not per cell, or you can never walk back through a cell after picking up a key. Write `(s[2] & (1 << (ch - 'A'))) == 0` with the brackets: in Java `==` binds tighter than `&`. Test `["@.a..","###.#","b.A.B"]` → 8, `["@..aA","..B#.","....b"]` → 6 and `["@Aa"]` → -1.
+**Trap:** Mark `seen` per (cell, keys), not per cell, or you can never walk back through a cell after picking up a key. Test `["@.a..","###.#","b.A.B"]` → 8, `["@..aA","..B#.","....b"]` → 6 and `["@Aa"]` → -1.
 
 </details>
 

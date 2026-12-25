@@ -39,20 +39,18 @@ Once you've recognised the shape, the transition always asks the same question: 
 
 So the answer is simply **the size of `tails`**, and finding k is the lower-bound search from Ch 10:
 
-```java
-public int lengthOfLIS(int[] nums) {
-    int[] tails = new int[nums.length];          // tails[k] = smallest tail of an increasing subsequence of length k + 1
-    int size = 0;                                 // tails[0, size) is strictly increasing
-    for (int x : nums) {
-        int lo = -1, hi = size;                   // Ch 10: the first k with tails[k] >= x (hi = size if none)
-        while (hi - lo > 1) {
-            int mid = lo + (hi - lo) / 2;
-            if (tails[mid] >= x) hi = mid; else lo = mid;
-        }
-        tails[hi] = x;                            // a smaller tail for length hi + 1 (or a new, longer length)
-        if (hi == size) size++;
-    }
-    return size;
+```go
+func lengthOfLIS(nums []int) int {
+	tails := []int{} // tails[k] = smallest tail of an increasing subsequence of length k + 1; strictly increasing
+	for _, x := range nums {
+		k, _ := slices.BinarySearch(tails, x) // Ch 10: the first k with tails[k] >= x (len(tails) if none)
+		if k == len(tails) {
+			tails = append(tails, x) // x extends the longest subsequence: a new length
+		} else {
+			tails[k] = x // a smaller tail for length k + 1
+		}
+	}
+	return len(tails)
 }
 ```
 
@@ -75,29 +73,42 @@ For two strings `a` (length n) and `b` (length m), the state is a pair of **pref
 * **Equal** (`a[i−1] == b[j−1]`): some LCS matches these two characters to each other. *Exchange:* take any LCS. If it doesn't use both of them, re-match its last character to this pair; that's still a common subsequence of the same length. So `lcs[i][j] = lcs[i−1][j−1] + 1`.
 * **Different:** they can't both end the LCS, so at least one of them is unused: `max(lcs[i−1][j], lcs[i][j−1])`.
 
-```java
-public int longestCommonSubsequence(String a, String b) {
-    int n = a.length(), m = b.length();
-    int[][] lcs = new int[n + 1][m + 1];
-    for (int i = 1; i <= n; i++)
-        for (int j = 1; j <= m; j++)
-            lcs[i][j] = (a.charAt(i - 1) == b.charAt(j - 1))
-                    ? lcs[i - 1][j - 1] + 1                          // use both last characters
-                    : Math.max(lcs[i - 1][j], lcs[i][j - 1]);       // drop one of them
-    return lcs[n][m];
+```go
+func longestCommonSubsequence(a string, b string) int {
+	n, m := len(a), len(b)
+	lcs := make([][]int, n+1)
+	for i := range lcs {
+		lcs[i] = make([]int, m+1)
+	}
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= m; j++ {
+			if a[i-1] == b[j-1] {
+				lcs[i][j] = lcs[i-1][j-1] + 1 // use both last characters
+			} else {
+				lcs[i][j] = max(lcs[i-1][j], lcs[i][j-1]) // drop one of them
+			}
+		}
+	}
+	return lcs[n][m]
 }
 ```
 
 O(n · m). **Reconstruction** walks back from `(n, m)`, following whichever case produced each value:
 
-```java
-StringBuilder sb = new StringBuilder();
-for (int i = n, j = m; i > 0 && j > 0; ) {
-    if (a.charAt(i - 1) == b.charAt(j - 1)) { sb.append(a.charAt(i - 1)); i--; j--; }
-    else if (lcs[i - 1][j] >= lcs[i][j - 1]) i--;
-    else j--;
+```go
+common := []byte{}
+for i, j := n, m; i > 0 && j > 0; {
+	if a[i-1] == b[j-1] {
+		common = append(common, a[i-1])
+		i--
+		j--
+	} else if lcs[i-1][j] >= lcs[i][j-1] {
+		i--
+	} else {
+		j--
+	}
 }
-String common = sb.reverse().toString();
+slices.Reverse(common)
 ```
 
 Many "different" problems are LCS in disguise. Uncrossed Lines *is* LCS, and Delete Operation for Two Strings is n + m − 2·LCS. Shortest Common Supersequence (stretch) is LCS plus reconstruction.
@@ -115,24 +126,29 @@ Many "different" problems are LCS in disguise. Uncrossed Lines *is* LCS, and Del
 
 **Base cases:** turning a prefix of length i into the empty string takes i deletions, and turning the empty string into a prefix of length j takes j insertions.
 
-```java
-public int minDistance(String a, String b) {
-    int n = a.length(), m = b.length();
-    int[][] ops = new int[n + 1][m + 1];
-    for (int i = 0; i <= n; i++) ops[i][0] = i;                 // delete everything
-    for (int j = 0; j <= m; j++) ops[0][j] = j;                 // insert everything
-    for (int i = 1; i <= n; i++) {
-        for (int j = 1; j <= m; j++) {
-            if (a.charAt(i - 1) == b.charAt(j - 1)) {
-                ops[i][j] = ops[i - 1][j - 1];                  // the last characters already match
-            } else {
-                ops[i][j] = 1 + Math.min(ops[i - 1][j - 1],     // replace
-                                Math.min(ops[i - 1][j],         // delete from a
-                                         ops[i][j - 1]));       // insert into a
-            }
-        }
-    }
-    return ops[n][m];
+```go
+func minDistance(a string, b string) int {
+	n, m := len(a), len(b)
+	ops := make([][]int, n+1)
+	for i := range ops {
+		ops[i] = make([]int, m+1)
+		ops[i][0] = i // delete everything
+	}
+	for j := range ops[0] {
+		ops[0][j] = j // insert everything
+	}
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= m; j++ {
+			if a[i-1] == b[j-1] {
+				ops[i][j] = ops[i-1][j-1] // the last characters already match
+			} else {
+				ops[i][j] = 1 + min(ops[i-1][j-1], // replace
+					ops[i-1][j], // delete from a
+					ops[i][j-1]) // insert into a
+			}
+		}
+	}
+	return ops[n][m]
 }
 ```
 
@@ -160,18 +176,22 @@ When the last characters are equal, taking `ops[i−1][j−1]` is always at leas
 
 A palindrome reads the same from both ends, so **grow it from its centre**. There are 2n − 1 possible centres: n characters (odd lengths) and n − 1 gaps between characters (even lengths). Expand outward while the ends match:
 
-```java
-public String longestPalindrome(String s) {
-    int bestStart = 0, bestLen = 1;
-    for (int center = 0; center < s.length(); center++) {
-        for (int gap = 0; gap <= 1; gap++) {                     // gap 0: odd length; gap 1: even length
-            int l = center, r = center + gap;
-            while (l >= 0 && r < s.length() && s.charAt(l) == s.charAt(r)) { l--; r++; }
-            int len = r - l - 1;                                 // the palindrome is s(l, r), both ends exclusive
-            if (len > bestLen) { bestLen = len; bestStart = l + 1; }
-        }
-    }
-    return s.substring(bestStart, bestStart + bestLen);
+```go
+func longestPalindrome(s string) string {
+	best := ""
+	for center := range s {
+		for gap := range 2 { // gap 0: odd length; gap 1: even length
+			l, r := center, center+gap
+			for l >= 0 && r < len(s) && s[l] == s[r] {
+				l--
+				r++
+			}
+			if r-l-1 > len(best) { // the palindrome is s(l, r), both ends exclusive
+				best = s[l+1 : r]
+			}
+		}
+	}
+	return best
 }
 ```
 
@@ -185,18 +205,24 @@ A **subsequence** can skip characters, so expanding from the centre no longer wo
 
 **Order:** every state depends on *shorter* substrings inside it, so iterate i from high to low, and j from low to high.
 
-```java
-public int longestPalindromeSubseq(String s) {
-    int n = s.length();
-    int[][] lps = new int[n][n];
-    for (int i = n - 1; i >= 0; i--) {                     // [i+1, j-1], [i+1, j] and [i, j-1] are already computed
-        lps[i][i] = 1;
-        for (int j = i + 1; j < n; j++) {
-            if (s.charAt(i) == s.charAt(j)) lps[i][j] = lps[i + 1][j - 1] + 2;
-            else lps[i][j] = Math.max(lps[i + 1][j], lps[i][j - 1]);
-        }
-    }
-    return lps[0][n - 1];
+```go
+func longestPalindromeSubseq(s string) int {
+	n := len(s)
+	lps := make([][]int, n)
+	for i := range lps {
+		lps[i] = make([]int, n)
+	}
+	for i := n - 1; i >= 0; i-- { // [i+1, j-1], [i+1, j] and [i, j-1] are already computed
+		lps[i][i] = 1
+		for j := i + 1; j < n; j++ {
+			if s[i] == s[j] {
+				lps[i][j] = lps[i+1][j-1] + 2
+			} else {
+				lps[i][j] = max(lps[i+1][j], lps[i][j-1])
+			}
+		}
+	}
+	return lps[0][n-1]
 }
 ```
 
@@ -219,26 +245,30 @@ Equivalently, `lps(s) = LCS(s, reverse(s))`. Minimum Insertion Steps to Make a S
 
 **Base case:** an empty pattern matches only the empty string. But a non-empty pattern like `a*b*` *does* match the empty string, so `match[0][j]` must handle that.
 
-```java
-public boolean isMatch(String s, String p) {
-    int n = s.length(), m = p.length();
-    boolean[][] match = new boolean[n + 1][m + 1];
-    match[0][0] = true;
-    for (int j = 2; j <= m; j++) match[0][j] = p.charAt(j - 1) == '*' && match[0][j - 2];   // "a*b*" matches ""
-    for (int i = 1; i <= n; i++) {
-        for (int j = 1; j <= m; j++) {
-            char pc = p.charAt(j - 1);
-            if (pc == '*') {
-                char x = p.charAt(j - 2);                                   // the element being repeated
-                boolean zeroCopies = match[i][j - 2];
-                boolean oneMore = (x == '.' || x == s.charAt(i - 1)) && match[i - 1][j];
-                match[i][j] = zeroCopies || oneMore;
-            } else {
-                match[i][j] = (pc == '.' || pc == s.charAt(i - 1)) && match[i - 1][j - 1];
-            }
-        }
-    }
-    return match[n][m];
+```go
+func isMatch(s string, p string) bool {
+	n, m := len(s), len(p)
+	match := make([][]bool, n+1)
+	for i := range match {
+		match[i] = make([]bool, m+1)
+	}
+	match[0][0] = true
+	for j := 2; j <= m; j++ {
+		match[0][j] = p[j-1] == '*' && match[0][j-2] // "a*b*" matches ""
+	}
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= m; j++ {
+			if pc := p[j-1]; pc == '*' {
+				x := p[j-2] // the element being repeated
+				zeroCopies := match[i][j-2]
+				oneMore := (x == '.' || x == s[i-1]) && match[i-1][j]
+				match[i][j] = zeroCopies || oneMore
+			} else {
+				match[i][j] = (pc == '.' || pc == s[i-1]) && match[i-1][j-1]
+			}
+		}
+	}
+	return match[n][m]
 }
 ```
 
@@ -257,17 +287,19 @@ O(n · m). **The `match[i−1][j]` in "one more" is the key move:** it keeps `x*
 
 **Rolling:** each row depends only on the previous one. Iterate j **downward**, like the 0/1 knapsack (Ch 28 §4), because each character of s may be used at most once:
 
-```java
-public int numDistinct(String s, String t) {
-    int m = t.length();
-    int[] ways = new int[m + 1];                 // ways[j] = ways to form t[0, j) from the prefix of s seen so far
-    ways[0] = 1;                                 // the empty target: one way (use nothing)
-    for (int i = 0; i < s.length(); i++) {
-        for (int j = m; j >= 1; j--) {           // downward: ways[j - 1] still describes the earlier prefix of s
-            if (s.charAt(i) == t.charAt(j - 1)) ways[j] += ways[j - 1];
-        }
-    }
-    return ways[m];
+```go
+func numDistinct(s string, t string) int {
+	m := len(t)
+	ways := make([]int, m+1) // ways[j] = ways to form t[:j] from the prefix of s seen so far
+	ways[0] = 1              // the empty target: one way (use nothing)
+	for i := range s {
+		for j := m; j >= 1; j-- { // downward: ways[j-1] still describes the earlier prefix of s
+			if s[i] == t[j-1] {
+				ways[j] += ways[j-1]
+			}
+		}
+	}
+	return ways[m]
 }
 ```
 
@@ -352,22 +384,29 @@ Uncrossed → Q2 (it's LCS) · ASCII Delete → weighted Q2 · String Chain → 
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Uncrossed Lines</summary>
 
-**Idea.** A set of lines that don't cross connects equal numbers in the same order in both arrays, and that is exactly a common subsequence. So the answer is the LCS of the two arrays, and the code is Q2a with `int` arrays in place of strings.
+**Idea.** A set of lines that don't cross connects equal numbers in the same order in both arrays, and that is exactly a common subsequence. So the answer is the LCS of the two arrays, and the code is Q2a with `[]int` in place of strings.
 
-```java
-public int maxUncrossedLines(int[] nums1, int[] nums2) {
-    int n = nums1.length, m = nums2.length;
-    int[][] lines = new int[n + 1][m + 1];      // lines[i][j] = the answer for nums1[0..i) and nums2[0..j)
-    for (int i = 1; i <= n; i++)
-        for (int j = 1; j <= m; j++)
-            lines[i][j] = (nums1[i - 1] == nums2[j - 1])
-                    ? lines[i - 1][j - 1] + 1                         // connect the two last numbers
-                    : Math.max(lines[i - 1][j], lines[i][j - 1]);    // one of them stays unconnected
-    return lines[n][m];
+```go
+func maxUncrossedLines(nums1 []int, nums2 []int) int {
+	n, m := len(nums1), len(nums2)
+	lines := make([][]int, n+1) // lines[i][j] = the answer for nums1[:i] and nums2[:j]
+	for i := range lines {
+		lines[i] = make([]int, m+1)
+	}
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= m; j++ {
+			if nums1[i-1] == nums2[j-1] {
+				lines[i][j] = lines[i-1][j-1] + 1 // connect the two last numbers
+			} else {
+				lines[i][j] = max(lines[i-1][j], lines[i][j-1]) // one of them stays unconnected
+			}
+		}
+	}
+	return lines[n][m]
 }
 ```
 
@@ -381,30 +420,36 @@ public int maxUncrossedLines(int[] nums1, int[] nums2) {
 
 **Idea.** Same table shape as LCS, but now each deleted character costs its ASCII value and we minimise. If the last characters are equal, keep both for free. Otherwise one of them must be deleted: try both and pay that character's code.
 
-```java
-public int minimumDeleteSum(String s1, String s2) {
-    int n = s1.length(), m = s2.length();
-    int[][] cost = new int[n + 1][m + 1];       // cost[i][j] = cheapest way to make s1[0..i) and s2[0..j) equal
-    for (int i = 1; i <= n; i++) cost[i][0] = cost[i - 1][0] + s1.charAt(i - 1);   // delete all of s1's prefix
-    for (int j = 1; j <= m; j++) cost[0][j] = cost[0][j - 1] + s2.charAt(j - 1);   // delete all of s2's prefix
-    for (int i = 1; i <= n; i++) {
-        for (int j = 1; j <= m; j++) {
-            char a = s1.charAt(i - 1), b = s2.charAt(j - 1);
-            if (a == b) {
-                cost[i][j] = cost[i - 1][j - 1];                  // keep both last characters, free
-            } else {
-                cost[i][j] = Math.min(cost[i - 1][j] + a,         // delete s1's last character
-                                      cost[i][j - 1] + b);        // delete s2's last character
-            }
-        }
-    }
-    return cost[n][m];
+```go
+func minimumDeleteSum(s1 string, s2 string) int {
+	n, m := len(s1), len(s2)
+	cost := make([][]int, n+1) // cost[i][j] = cheapest way to make s1[:i] and s2[:j] equal
+	for i := range cost {
+		cost[i] = make([]int, m+1)
+	}
+	for i := 1; i <= n; i++ { // delete all of s1's prefix
+		cost[i][0] = cost[i-1][0] + int(s1[i-1])
+	}
+	for j := 1; j <= m; j++ { // delete all of s2's prefix
+		cost[0][j] = cost[0][j-1] + int(s2[j-1])
+	}
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= m; j++ {
+			if s1[i-1] == s2[j-1] {
+				cost[i][j] = cost[i-1][j-1] // keep both last characters, free
+			} else {
+				cost[i][j] = min(cost[i-1][j]+int(s1[i-1]), // delete s1's last character
+					cost[i][j-1]+int(s2[j-1])) // delete s2's last character
+			}
+		}
+	}
+	return cost[n][m]
 }
 ```
 
 **Complexity:** O(n·m) time and space.
 
-**Trap:** Row 0 and column 0 are not zeros here. Turning a prefix into the empty string means deleting every character, so they hold running ASCII sums. `cost[i - 1][j] + a` adds the `char` as its number, which is what we want.
+**Trap:** Row 0 and column 0 are not zeros here. Turning a prefix into the empty string means deleting every character, so they hold running ASCII sums. A character is a `byte`, so convert it with `int(s1[i-1])` before adding it to an `int` cost.
 
 </details>
 
@@ -412,21 +457,21 @@ public int minimumDeleteSum(String s1, String s2) {
 
 **Idea.** A predecessor is always one character shorter, so sorting by length puts every predecessor before its word. Then `best[word]` = 1 + the best over the words you get by deleting one character, like Q1's "ending at i" state. A map finds each candidate predecessor in O(1).
 
-```java
-public int longestStrChain(String[] words) {
-    Arrays.sort(words, (x, y) -> x.length() - y.length());   // every predecessor comes before its word
-    Map<String, Integer> best = new HashMap<>();             // best[word] = longest chain ending at word
-    int answer = 0;
-    for (String word : words) {
-        int len = 1;                                         // the word on its own
-        for (int i = 0; i < word.length(); i++) {
-            String pred = word.substring(0, i) + word.substring(i + 1);   // remove character i
-            len = Math.max(len, best.getOrDefault(pred, 0) + 1);
-        }
-        best.put(word, len);
-        answer = Math.max(answer, len);
-    }
-    return answer;
+```go
+func longestStrChain(words []string) int {
+	slices.SortFunc(words, func(a, b string) int { return cmp.Compare(len(a), len(b)) }) // every predecessor comes before its word
+	best := map[string]int{}                                                             // best[word] = longest chain ending at word
+	answer := 0
+	for _, word := range words {
+		length := 1 // the word on its own
+		for i := range word {
+			pred := word[:i] + word[i+1:] // remove character i
+			length = max(length, best[pred]+1)
+		}
+		best[word] = length
+		answer = max(answer, length)
+	}
+	return answer
 }
 ```
 
@@ -440,26 +485,28 @@ public int longestStrChain(String[] words) {
 
 **Idea.** After sorting, a set is valid exactly when each element divides the next one, because divisibility chains: if a | b and b | c, then a | c. So this is Q1 with "divides" in place of "is smaller": `len[i]` = the longest chain ending at `nums[i]`. A `parent` array rebuilds the chain.
 
-```java
-public List<Integer> largestDivisibleSubset(int[] nums) {
-    Arrays.sort(nums);                          // now "divides" can only point from left to right
-    int n = nums.length;
-    int[] len = new int[n], parent = new int[n];
-    int last = 0;                               // where the best chain ends
-    for (int i = 0; i < n; i++) {
-        len[i] = 1;
-        parent[i] = -1;
-        for (int j = 0; j < i; j++) {
-            if (nums[i] % nums[j] == 0 && len[j] + 1 > len[i]) {
-                len[i] = len[j] + 1;            // extend the chain that ends at j
-                parent[i] = j;
-            }
-        }
-        if (len[i] > len[last]) last = i;
-    }
-    List<Integer> subset = new ArrayList<>();
-    for (int i = last; i != -1; i = parent[i]) subset.add(nums[i]);   // walk the chain back
-    return subset;
+```go
+func largestDivisibleSubset(nums []int) []int {
+	slices.Sort(nums) // now "divides" can only point from left to right
+	n := len(nums)
+	length, parent := make([]int, n), make([]int, n)
+	last := 0 // where the best chain ends
+	for i := range n {
+		length[i], parent[i] = 1, -1
+		for j := range i {
+			if nums[i]%nums[j] == 0 && length[j]+1 > length[i] {
+				length[i], parent[i] = length[j]+1, j // extend the chain that ends at j
+			}
+		}
+		if length[i] > length[last] {
+			last = i
+		}
+	}
+	subset := []int{}
+	for i := last; i != -1; i = parent[i] { // walk the chain back
+		subset = append(subset, nums[i])
+	}
+	return subset
 }
 ```
 
@@ -473,27 +520,30 @@ public List<Integer> largestDivisibleSubset(int[] nums) {
 
 **Idea.** Q1's O(n²) DP, but each index keeps a pair: the longest length ending there, and how many subsequences reach that length. A longer length from j replaces the count; the same length from another j adds to it. At the end, add the counts of every index that reaches the overall best length.
 
-```java
-public int findNumberOfLIS(int[] nums) {
-    int n = nums.length;
-    int[] len = new int[n], count = new int[n];  // the longest length ending at i, and how many reach it
-    int bestLen = 0, answer = 0;
-    for (int i = 0; i < n; i++) {
-        len[i] = 1;
-        count[i] = 1;                            // nums[i] on its own
-        for (int j = 0; j < i; j++) {
-            if (nums[j] >= nums[i]) continue;    // must be strictly increasing
-            if (len[j] + 1 > len[i]) {           // a longer length: start counting again
-                len[i] = len[j] + 1;
-                count[i] = count[j];
-            } else if (len[j] + 1 == len[i]) {   // the same length another way: add the counts
-                count[i] += count[j];
-            }
-        }
-        if (len[i] > bestLen) { bestLen = len[i]; answer = count[i]; }
-        else if (len[i] == bestLen) answer += count[i];
-    }
-    return answer;
+```go
+func findNumberOfLIS(nums []int) int {
+	n := len(nums)
+	length, count := make([]int, n), make([]int, n) // the longest length ending at i, and how many reach it
+	bestLen, answer := 0, 0
+	for i := range n {
+		length[i], count[i] = 1, 1 // nums[i] on its own
+		for j := range i {
+			if nums[j] >= nums[i] { // must be strictly increasing
+				continue
+			}
+			if length[j]+1 > length[i] { // a longer length: start counting again
+				length[i], count[i] = length[j]+1, count[j]
+			} else if length[j]+1 == length[i] { // the same length another way: add the counts
+				count[i] += count[j]
+			}
+		}
+		if length[i] > bestLen {
+			bestLen, answer = length[i], count[i]
+		} else if length[i] == bestLen {
+			answer += count[i]
+		}
+	}
+	return answer
 }
 ```
 
@@ -507,18 +557,24 @@ public int findNumberOfLIS(int[] nums) {
 
 **Idea.** Keep the longest palindromic subsequence (Q3b) as the core. Every other character needs one inserted copy on the opposite side to mirror it. So the answer is `n − LPS`, and fewer insertions are impossible, because the characters we never mirror form a palindromic subsequence.
 
-```java
-public int minInsertions(String s) {
-    int n = s.length();
-    int[][] lps = new int[n][n];                // lps[i][j] = longest palindromic subsequence of s[i..j]
-    for (int i = n - 1; i >= 0; i--) {
-        lps[i][i] = 1;
-        for (int j = i + 1; j < n; j++) {
-            if (s.charAt(i) == s.charAt(j)) lps[i][j] = lps[i + 1][j - 1] + 2;
-            else lps[i][j] = Math.max(lps[i + 1][j], lps[i][j - 1]);
-        }
-    }
-    return n - lps[0][n - 1];                   // every character outside the LPS needs a mirror inserted
+```go
+func minInsertions(s string) int {
+	n := len(s)
+	lps := make([][]int, n) // lps[i][j] = longest palindromic subsequence of s[i..j]
+	for i := range lps {
+		lps[i] = make([]int, n)
+	}
+	for i := n - 1; i >= 0; i-- {
+		lps[i][i] = 1
+		for j := i + 1; j < n; j++ {
+			if s[i] == s[j] {
+				lps[i][j] = lps[i+1][j-1] + 2
+			} else {
+				lps[i][j] = max(lps[i+1][j], lps[i][j-1])
+			}
+		}
+	}
+	return n - lps[0][n-1] // every character outside the LPS needs a mirror inserted
 }
 ```
 
@@ -532,26 +588,34 @@ public int minInsertions(String s) {
 
 **Idea.** A prefix grid like Q2: `ok[i][j]` asks whether the first `i + j` characters of `s3` can be built from `s1[0..i)` and `s2[0..j)`. The last of those characters came either from `s1` (then `ok[i−1][j]` must hold) or from `s2` (then `ok[i][j−1]` must hold).
 
-```java
-public boolean isInterleave(String s1, String s2, String s3) {
-    int n = s1.length(), m = s2.length();
-    if (n + m != s3.length()) return false;
-    boolean[][] ok = new boolean[n + 1][m + 1]; // ok[i][j] = s3[0..i+j) interleaves s1[0..i) and s2[0..j)
-    ok[0][0] = true;
-    for (int i = 0; i <= n; i++) {
-        for (int j = 0; j <= m; j++) {
-            char last = (i + j > 0) ? s3.charAt(i + j - 1) : ' ';
-            if (i > 0 && ok[i - 1][j] && s1.charAt(i - 1) == last) ok[i][j] = true;   // last came from s1
-            if (j > 0 && ok[i][j - 1] && s2.charAt(j - 1) == last) ok[i][j] = true;   // last came from s2
-        }
-    }
-    return ok[n][m];
+```go
+func isInterleave(s1 string, s2 string, s3 string) bool {
+	n, m := len(s1), len(s2)
+	if n+m != len(s3) {
+		return false
+	}
+	ok := make([][]bool, n+1) // ok[i][j] = s3[:i+j] interleaves s1[:i] and s2[:j]
+	for i := range ok {
+		ok[i] = make([]bool, m+1)
+	}
+	ok[0][0] = true
+	for i := range n + 1 {
+		for j := range m + 1 {
+			if i > 0 && ok[i-1][j] && s1[i-1] == s3[i+j-1] { // the last character came from s1
+				ok[i][j] = true
+			}
+			if j > 0 && ok[i][j-1] && s2[j-1] == s3[i+j-1] { // the last character came from s2
+				ok[i][j] = true
+			}
+		}
+	}
+	return ok[n][m]
 }
 ```
 
 **Complexity:** O(n·m) time and space.
 
-**Trap:** Check `n + m == s3.length()` first, or index `i + j − 1` may run off `s3`. Row 0 and column 0 are filled by the same loop (one of the two cases simply doesn't apply), and `ok[0][0]` covers three empty strings.
+**Trap:** Check `n+m == len(s3)` first, or index `i + j − 1` may run off `s3`. Row 0 and column 0 are filled by the same loop (one of the two cases simply doesn't apply), and `ok[0][0]` covers three empty strings.
 
 </details>
 
@@ -559,20 +623,18 @@ public boolean isInterleave(String s1, String s2, String s3) {
 
 **Idea.** For a subsequence, only its **last letter** matters for the future. So the state is a letter, not an index: `best[c]` = the longest ideal subsequence seen so far that ends with letter `c`. A new letter `c` can follow any letter within `k` of it, so it extends the best of those.
 
-```java
-public int longestIdealString(String s, int k) {
-    int[] best = new int[26];                   // best[c] = longest ideal subsequence so far ending with letter c
-    for (int i = 0; i < s.length(); i++) {
-        int c = s.charAt(i) - 'a';
-        int longest = 0;
-        for (int d = Math.max(0, c - k); d <= Math.min(25, c + k); d++) {   // letters within k of c
-            longest = Math.max(longest, best[d]);
-        }
-        best[c] = longest + 1;                  // append this letter to the best of them
-    }
-    int answer = 0;
-    for (int b : best) answer = Math.max(answer, b);
-    return answer;
+```go
+func longestIdealString(s string, k int) int {
+	var best [26]int // best[c] = longest ideal subsequence so far ending with letter c
+	for i := range s {
+		c := int(s[i] - 'a')
+		longest := 0
+		for d := max(0, c-k); d <= min(25, c+k); d++ { // letters within k of c
+			longest = max(longest, best[d])
+		}
+		best[c] = longest + 1 // append this letter to the best of them
+	}
+	return slices.Max(best[:])
 }
 ```
 
@@ -586,23 +648,22 @@ public int longestIdealString(String s, int k) {
 
 **Idea.** Sort by width, and then a chain is an increasing subsequence of heights, which Q1's `tails` method finds in O(n log n). Envelopes of the **same** width can't nest, so sort their heights **descending**: then no two of them can be in one strictly increasing run.
 
-```java
-public int maxEnvelopes(int[][] envelopes) {
-    // Width ascending; for equal widths, height DESCENDING, so two of the same width can't chain.
-    Arrays.sort(envelopes, (x, y) -> x[0] != y[0] ? x[0] - y[0] : y[1] - x[1]);
-    int[] tails = new int[envelopes.length];    // Q1's tails, over the heights
-    int size = 0;
-    for (int[] e : envelopes) {
-        int h = e[1];
-        int lo = -1, hi = size;                  // the first k with tails[k] >= h
-        while (hi - lo > 1) {
-            int mid = lo + (hi - lo) / 2;
-            if (tails[mid] >= h) hi = mid; else lo = mid;
-        }
-        tails[hi] = h;
-        if (hi == size) size++;
-    }
-    return size;
+```go
+func maxEnvelopes(envelopes [][]int) int {
+	// Width ascending; for equal widths, height DESCENDING, so two of the same width can't chain.
+	slices.SortFunc(envelopes, func(a, b []int) int {
+		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(b[1], a[1]))
+	})
+	tails := []int{} // Q1's tails, over the heights
+	for _, e := range envelopes {
+		k, _ := slices.BinarySearch(tails, e[1]) // the first k with tails[k] >= the height
+		if k == len(tails) {
+			tails = append(tails, e[1])
+		} else {
+			tails[k] = e[1]
+		}
+	}
+	return len(tails)
 }
 ```
 
@@ -616,25 +677,33 @@ public int maxEnvelopes(int[][] envelopes) {
 
 **Idea.** The kept elements must rise to a peak and then fall. Run Q1 from the left (`up[i]` = LIS ending at i) and from the right (`down[i]` = longest strictly decreasing subsequence starting at i). The longest mountain with peak i has `up[i] + down[i] − 1` elements; remove everything else.
 
-```java
-public int minimumMountainRemovals(int[] nums) {
-    int n = nums.length;
-    int[] up = new int[n], down = new int[n];   // LIS ending at i; longest decreasing from i
-    for (int i = 0; i < n; i++) {               // Q1's O(n²) DP from the left
-        up[i] = 1;
-        for (int j = 0; j < i; j++) if (nums[j] < nums[i]) up[i] = Math.max(up[i], up[j] + 1);
-    }
-    for (int i = n - 1; i >= 0; i--) {          // the same DP from the right
-        down[i] = 1;
-        for (int j = i + 1; j < n; j++) if (nums[j] < nums[i]) down[i] = Math.max(down[i], down[j] + 1);
-    }
-    int longest = 0;                            // the longest mountain we can keep
-    for (int i = 0; i < n; i++) {
-        if (up[i] >= 2 && down[i] >= 2) {       // a peak needs something on both sides
-            longest = Math.max(longest, up[i] + down[i] - 1);   // the peak is counted twice
-        }
-    }
-    return n - longest;
+```go
+func minimumMountainRemovals(nums []int) int {
+	n := len(nums)
+	up, down := make([]int, n), make([]int, n) // LIS ending at i; longest decreasing from i
+	for i := range n {                         // Q1's O(n²) DP from the left
+		up[i] = 1
+		for j := range i {
+			if nums[j] < nums[i] {
+				up[i] = max(up[i], up[j]+1)
+			}
+		}
+	}
+	for i := n - 1; i >= 0; i-- { // the same DP from the right
+		down[i] = 1
+		for j := i + 1; j < n; j++ {
+			if nums[j] < nums[i] {
+				down[i] = max(down[i], down[j]+1)
+			}
+		}
+	}
+	longest := 0 // the longest mountain we can keep
+	for i := range n {
+		if up[i] >= 2 && down[i] >= 2 { // a peak needs something on both sides
+			longest = max(longest, up[i]+down[i]-1) // the peak is counted twice
+		}
+	}
+	return n - longest
 }
 ```
 
@@ -648,24 +717,28 @@ public int minimumMountainRemovals(int[] nums) {
 
 **Idea.** Q4's prefix table with simpler cases. `?` matches any one character. A `*` either matches nothing (`match[i][j−1]`) or absorbs the last character of `s` and stays in play for more (`match[i−1][j]`). That second case is the same "keep j" move as in the regex problem.
 
-```java
-public boolean isMatch(String s, String p) {
-    int n = s.length(), m = p.length();
-    boolean[][] match = new boolean[n + 1][m + 1];   // match[i][j] = s[0..i) matches p[0..j)
-    match[0][0] = true;
-    for (int j = 1; j <= m; j++) match[0][j] = p.charAt(j - 1) == '*' && match[0][j - 1];   // only stars match ""
-    for (int i = 1; i <= n; i++) {
-        for (int j = 1; j <= m; j++) {
-            char pc = p.charAt(j - 1);
-            if (pc == '*') {
-                match[i][j] = match[i][j - 1]        // the star matches nothing
-                           || match[i - 1][j];       // the star absorbs s[i-1] and stays available
-            } else {
-                match[i][j] = (pc == '?' || pc == s.charAt(i - 1)) && match[i - 1][j - 1];
-            }
-        }
-    }
-    return match[n][m];
+```go
+func isMatch(s string, p string) bool {
+	n, m := len(s), len(p)
+	match := make([][]bool, n+1) // match[i][j] = s[:i] matches p[:j]
+	for i := range match {
+		match[i] = make([]bool, m+1)
+	}
+	match[0][0] = true
+	for j := 1; j <= m; j++ {
+		match[0][j] = p[j-1] == '*' && match[0][j-1] // only stars match ""
+	}
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= m; j++ {
+			if p[j-1] == '*' {
+				match[i][j] = match[i][j-1] || // the star matches nothing
+					match[i-1][j] // the star absorbs s[i-1] and stays available
+			} else {
+				match[i][j] = (p[j-1] == '?' || p[j-1] == s[i-1]) && match[i-1][j-1]
+			}
+		}
+	}
+	return match[n][m]
 }
 ```
 
@@ -679,23 +752,28 @@ public boolean isMatch(String s, String p) {
 
 **Idea.** First build Q3's palindrome table `pal[i][j]`. Then a cut DP over prefixes: `pieces[i]` = the fewest palindromes that make up `s[0..i)`, found by trying every possible last piece `s[j..i)` that is a palindrome. The cuts are the pieces minus one.
 
-```java
-public int minCut(String s) {
-    int n = s.length();
-    boolean[][] pal = new boolean[n][n];        // pal[i][j] = s[i..j] is a palindrome
-    for (int i = n - 1; i >= 0; i--) {
-        for (int j = i; j < n; j++) {
-            pal[i][j] = s.charAt(i) == s.charAt(j) && (j - i < 2 || pal[i + 1][j - 1]);
-        }
-    }
-    int[] pieces = new int[n + 1];              // pieces[i] = fewest palindromes that make up s[0..i)
-    for (int i = 1; i <= n; i++) {
-        pieces[i] = i;                          // worst case: every character on its own
-        for (int j = 0; j < i; j++) {
-            if (pal[j][i - 1]) pieces[i] = Math.min(pieces[i], pieces[j] + 1);   // last piece is s[j..i)
-        }
-    }
-    return pieces[n] - 1;                       // k pieces need k - 1 cuts
+```go
+func minCut(s string) int {
+	n := len(s)
+	pal := make([][]bool, n) // pal[i][j] = s[i..j] is a palindrome
+	for i := range pal {
+		pal[i] = make([]bool, n)
+	}
+	for i := n - 1; i >= 0; i-- {
+		for j := i; j < n; j++ {
+			pal[i][j] = s[i] == s[j] && (j-i < 2 || pal[i+1][j-1])
+		}
+	}
+	pieces := make([]int, n+1) // pieces[i] = fewest palindromes that make up s[:i]
+	for i := 1; i <= n; i++ {
+		pieces[i] = i // worst case: every character on its own
+		for j := range i {
+			if pal[j][i-1] { // the last piece is s[j:i]
+				pieces[i] = min(pieces[i], pieces[j]+1)
+			}
+		}
+	}
+	return pieces[n] - 1 // k pieces need k - 1 cuts
 }
 ```
 
@@ -709,25 +787,40 @@ public int minCut(String s) {
 
 **Idea.** The LCS characters can be shared, and every other character must appear once. So build Q2a's LCS table, then walk back from `(n, m)` like the reconstruction in §3. A shared character is written once; on any other step, write the character of the side you step back on. Finally copy whatever is left of either string.
 
-```java
-public String shortestCommonSupersequence(String a, String b) {
-    int n = a.length(), m = b.length();
-    int[][] lcs = new int[n + 1][m + 1];        // Q2a's table
-    for (int i = 1; i <= n; i++)
-        for (int j = 1; j <= m; j++)
-            lcs[i][j] = (a.charAt(i - 1) == b.charAt(j - 1))
-                    ? lcs[i - 1][j - 1] + 1
-                    : Math.max(lcs[i - 1][j], lcs[i][j - 1]);
-    StringBuilder sb = new StringBuilder();     // built backwards
-    int i = n, j = m;
-    while (i > 0 && j > 0) {
-        if (a.charAt(i - 1) == b.charAt(j - 1)) { sb.append(a.charAt(i - 1)); i--; j--; }   // shared: once
-        else if (lcs[i - 1][j] >= lcs[i][j - 1]) { sb.append(a.charAt(i - 1)); i--; }      // a's character
-        else { sb.append(b.charAt(j - 1)); j--; }                                           // b's character
-    }
-    while (i > 0) sb.append(a.charAt(--i));     // whatever is left of a
-    while (j > 0) sb.append(b.charAt(--j));     // or of b
-    return sb.reverse().toString();
+```go
+func shortestCommonSupersequence(a string, b string) string {
+	n, m := len(a), len(b)
+	lcs := make([][]int, n+1) // Q2a's table
+	for i := range lcs {
+		lcs[i] = make([]int, m+1)
+	}
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= m; j++ {
+			if a[i-1] == b[j-1] {
+				lcs[i][j] = lcs[i-1][j-1] + 1
+			} else {
+				lcs[i][j] = max(lcs[i-1][j], lcs[i][j-1])
+			}
+		}
+	}
+	result := []byte{} // built backwards
+	i, j := n, m
+	for i > 0 || j > 0 {
+		switch {
+		case i > 0 && j > 0 && a[i-1] == b[j-1]: // shared: written once
+			result = append(result, a[i-1])
+			i--
+			j--
+		case j == 0 || i > 0 && lcs[i-1][j] >= lcs[i][j-1]: // a's character
+			result = append(result, a[i-1])
+			i--
+		default: // b's character
+			result = append(result, b[j-1])
+			j--
+		}
+	}
+	slices.Reverse(result)
+	return string(result)
 }
 ```
 

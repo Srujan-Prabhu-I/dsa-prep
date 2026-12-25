@@ -54,17 +54,18 @@ It's induction on the number of iterations, packaged for loops.
 
 > Given a **sorted** array `nums` (`n ≥ 1`), remove duplicates in place so each value appears once, keep the relative order, and return the number `k` of distinct values. The first `k` positions must hold them.
 
-```java
-public int removeDuplicates(int[] nums) {
-    // Invariant (at the top of each iteration): nums[0..write) holds exactly the distinct
-    // values of nums[0..i), in order. So nums[write - 1] is the largest value seen so far.
-    int write = 1;
-    for (int i = 1; i < nums.length; i++) {
-        if (nums[i] != nums[write - 1]) {
-            nums[write++] = nums[i];
-        }
-    }
-    return write;
+```go
+func removeDuplicates(nums []int) int {
+	// Invariant (at the top of each iteration): nums[0..write) holds exactly the distinct
+	// values of nums[0..i), in order. So nums[write-1] is the largest value seen so far.
+	write := 1
+	for i := 1; i < len(nums); i++ {
+		if nums[i] != nums[write-1] {
+			nums[write] = nums[i]
+			write++
+		}
+	}
+	return write
 }
 ```
 
@@ -78,14 +79,20 @@ public int removeDuplicates(int[] nums) {
 
 Appendix C's practice included **Majority Element**: an element occurs more than n/2 times, so find it in O(1) space. The standard solution is short, but it's believable only once you see the invariant:
 
-```java
-public int majorityElement(int[] nums) {
-    int candidate = 0, count = 0;
-    for (int x : nums) {
-        if (count == 0) candidate = x;
-        count += (x == candidate) ? 1 : -1;
-    }
-    return candidate;
+```go
+func majorityElement(nums []int) int {
+	candidate, count := 0, 0
+	for _, x := range nums {
+		if count == 0 {
+			candidate = x
+		}
+		if x == candidate {
+			count++
+		} else {
+			count--
+		}
+	}
+	return candidate
 }
 ```
 
@@ -138,16 +145,19 @@ The first term is fixed. To minimise the second, move the **n people with the sm
 
 The same fact as an exchange argument: suppose an optimal solution sends `i` to A and `j` to B with `dᵢ > dⱼ`. Swap them, `i` to B and `j` to A. The total changes by `dⱼ − dᵢ < 0`, so it gets cheaper, contradicting optimality. So in an optimal solution, everyone sent to A has a `d` no larger than everyone sent to B, which is the sorted split.
 
-```java
-public int twoCitySchedCost(int[][] costs) {
-    int[][] people = costs.clone();      // shallow copy is fine: we only reorder the rows
-    // differences are within ±999, so subtracting inside Integer.compare can't overflow
-    Arrays.sort(people, (p, q) -> Integer.compare(p[0] - p[1], q[0] - q[1]));
-    int n = people.length / 2, total = 0;
-    for (int i = 0; i < people.length; i++) {
-        total += (i < n) ? people[i][0] : people[i][1];
-    }
-    return total;
+```go
+func twoCitySchedCost(costs [][]int) int {
+	people := slices.Clone(costs) // shallow copy is fine: we only reorder the rows
+	slices.SortFunc(people, func(p, q []int) int { return cmp.Compare(p[0]-p[1], q[0]-q[1]) })
+	n, total := len(people)/2, 0
+	for i, p := range people {
+		if i < n {
+			total += p[0]
+		} else {
+			total += p[1]
+		}
+	}
+	return total
 }
 ```
 
@@ -165,17 +175,19 @@ Sorting numerically in descending order fails: `[30, 3]` would give `"303"`, but
 
 So the rule is just "sort by the real number `f(x) = x / (10^|x| − 1)`, descending". Sorting by any numeric key is automatically consistent and transitive. ✓
 
-```java
-public String largestNumber(int[] nums) {
-    String[] parts = new String[nums.length];
-    for (int i = 0; i < nums.length; i++) parts[i] = String.valueOf(nums[i]);
-    // a before b  ⟺  a+b > b+a. Both concatenations have the same length,
-    // so comparing them as strings compares them as numbers.
-    Arrays.sort(parts, (a, b) -> (b + a).compareTo(a + b));
-    if (parts[0].equals("0")) return "0";        // every number was 0: not "000"
-    StringBuilder sb = new StringBuilder();
-    for (String p : parts) sb.append(p);
-    return sb.toString();
+```go
+func largestNumber(nums []int) string {
+	parts := make([]string, len(nums))
+	for i, x := range nums {
+		parts[i] = strconv.Itoa(x)
+	}
+	// a before b  ⟺  a+b > b+a. Both concatenations have the same length,
+	// so comparing them as strings compares them as numbers.
+	slices.SortFunc(parts, func(a, b string) int { return cmp.Compare(b+a, a+b) })
+	if parts[0] == "0" { // every number was 0: not "000"
+		return "0"
+	}
+	return strings.Join(parts, "")
 }
 ```
 
@@ -199,21 +211,22 @@ Appendix C's Magnetic Force proof was this argument (greedy's t-th ball is never
 
 So the answer is the smallest `j` with `R(j) ≥ n − 1`. We compute the `R(j)` values level by level, scanning each index once:
 
-```java
-public int jump(int[] nums) {
-    int n = nums.length;
-    int jumps = 0;
-    int reachable = 0;        // R(jumps): furthest index reachable with `jumps` jumps
-    int nextReachable = 0;    // best i + nums[i] over the indices scanned so far
-    for (int i = 0; i < n - 1; i++) {
-        nextReachable = Math.max(nextReachable, i + nums[i]);
-        if (i == reachable) {             // we've scanned every index reachable with `jumps` jumps
-            jumps++;
-            reachable = nextReachable;    // this is R(jumps + 1), by Claim 2
-            if (reachable >= n - 1) break;
-        }
-    }
-    return jumps;
+```go
+func jump(nums []int) int {
+	jumps := 0
+	reachable := 0     // R(jumps): furthest index reachable with `jumps` jumps
+	nextReachable := 0 // best i + nums[i] over the indices scanned so far
+	for i, x := range nums[:len(nums)-1] {
+		nextReachable = max(nextReachable, i+x)
+		if i == reachable { // we've scanned every index reachable with `jumps` jumps
+			jumps++
+			reachable = nextReachable // this is R(jumps + 1), by Claim 2
+			if reachable >= len(nums)-1 {
+				break
+			}
+		}
+	}
+	return jumps
 }
 ```
 
@@ -248,14 +261,16 @@ Pick any `x`. Let `L` be the number of values `≤ x` and `R` the number of valu
 
 So the cost is lowest where neither move helps: **at a point with at least half the values on each side, which is the median**. For even n, any point between the two middle values works.
 
-```java
-static long minTotalDistance(int[] a) {
-    int[] sorted = a.clone();
-    Arrays.sort(sorted);
-    int median = sorted[sorted.length / 2];
-    long total = 0;
-    for (int v : sorted) total += Math.abs((long) v - median);   // long: n · 2·10^9 can overflow int
-    return total;
+```go
+func minTotalDistance(a []int) int {
+	sorted := slices.Clone(a)
+	slices.Sort(sorted)
+	median := sorted[len(sorted)/2]
+	total := 0
+	for _, v := range sorted {
+		total += max(v-median, median-v)
+	}
+	return total
 }
 ```
 
@@ -296,43 +311,53 @@ Apply the checklist to the coin rule with coins `{1, 3, 4}`. Tabulate small amou
 
 When the inputs are small enough to enumerate, let the computer hunt. Write the suspicious rule and a brute force that is obviously correct, then compare them on every small input:
 
-```java
-public class CoinCounterexample {
-    // The suspicious rule: largest coin first. Coins must be listed in descending order.
-    static int greedy(int amount, int[] coinsDescending) {
-        int used = 0;
-        for (int coin : coinsDescending) {
-            used += amount / coin;
-            amount %= coin;
-        }
-        return amount == 0 ? used : -1;
-    }
+```go
+package main
 
-    // Obviously correct for three coin types: try every count of the first two coins.
-    static int bruteForce(int amount, int c1, int c2, int c3) {
-        int best = Integer.MAX_VALUE;
-        for (int x = 0; x * c1 <= amount; x++) {
-            for (int y = 0; x * c1 + y * c2 <= amount; y++) {
-                int rest = amount - x * c1 - y * c2;
-                if (rest % c3 == 0) best = Math.min(best, x + y + rest / c3);
-            }
-        }
-        return best == Integer.MAX_VALUE ? -1 : best;
-    }
+import (
+	"fmt"
+	"math"
+)
 
-    public static void main(String[] args) {
-        int[] coins = {4, 3, 1};
-        for (int amount = 1; amount <= 50; amount++) {
-            int g = greedy(amount, coins);
-            int b = bruteForce(amount, 4, 3, 1);
-            if (g != b) {
-                System.out.println("Counterexample: amount " + amount
-                        + ", greedy uses " + g + ", optimal uses " + b);
-                return;
-            }
-        }
-        System.out.println("No counterexample up to 50");
-    }
+// The suspicious rule: largest coin first. Coins must be listed in descending order.
+func greedy(amount int, coinsDescending []int) int {
+	used := 0
+	for _, coin := range coinsDescending {
+		used += amount / coin
+		amount %= coin
+	}
+	if amount > 0 {
+		return -1
+	}
+	return used
+}
+
+// Obviously correct for three coin types: try every count of the first two coins.
+func bruteForce(amount, c1, c2, c3 int) int {
+	best := math.MaxInt
+	for x := 0; x*c1 <= amount; x++ {
+		for y := 0; x*c1+y*c2 <= amount; y++ {
+			if rest := amount - x*c1 - y*c2; rest%c3 == 0 {
+				best = min(best, x+y+rest/c3)
+			}
+		}
+	}
+	if best == math.MaxInt {
+		return -1
+	}
+	return best
+}
+
+func main() {
+	for amount := 1; amount <= 50; amount++ {
+		g := greedy(amount, []int{4, 3, 1})
+		b := bruteForce(amount, 4, 3, 1)
+		if g != b {
+			fmt.Printf("Counterexample: amount %d, greedy uses %d, optimal uses %d\n", amount, g, b)
+			return
+		}
+	}
+	fmt.Println("No counterexample up to 50")
 }
 ```
 
@@ -445,7 +470,7 @@ No. That's strong evidence, but only a proof covers all inputs. One failing test
 
 <details><summary>3. Why must you prove that the Largest Number comparator is transitive?</summary>
 
-Sorting assumes a consistent order. A non-transitive comparator can produce wrong orders, or make Java throw "Comparison method violates its general contract!". The proof shows the rule is really "sort by a numeric key", which is always consistent.
+Sorting assumes a consistent order. A non-transitive comparator can produce wrong orders, silently: Go's sort doesn't check. (Java sometimes throws "Comparison method violates its general contract!".) The proof shows the rule is really "sort by a numeric key", which is always consistent.
 </details>
 
 <details><summary>4. In the Boyer–Moore proof, where exactly is "more than n/2" used?</summary>

@@ -157,7 +157,7 @@ These are the confusions the Mixed Sets reveal most often. When your first candi
 | BFS | Are the edge weights different? | Dijkstra or 0-1 BFS |
 | Dijkstra | Are there negative edges? | Bellman–Ford, or a DAG DP |
 | DFS for "shortest" | Is it unweighted? | BFS (DFS doesn't give shortest paths) |
-| Heap | Do you need to delete arbitrary elements? | Ordered set (`TreeMap`) |
+| Heap | Do you need to delete arbitrary elements? | Ordered set (Ch 4 §6's `TreeMap`), or lazy deletion |
 | Backtracking over subsets | Do sub-searches overlap? | DP (memoise the remaining set or the summary) |
 | Bitmask DP | Is n really ≤ 20? | Meet in the middle (≤ 40), or another state |
 | Segment tree | Are there any updates at all? | Prefix sums or a sparse table |

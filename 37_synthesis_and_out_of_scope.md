@@ -39,22 +39,20 @@ The second count is usually a product of "how many ways to choose the left end" 
 * `l` in `(last[c], i]`, where `last[c]` is the previous position of c (or −1), so that no earlier c is inside: `i − last[c]` choices;
 * `r` in `[i, n − 1]`: `n − i` choices.
 
-```java
-public long appealSum(String s) {
-    int n = s.length();
-    int[] last = new int[26];
-    Arrays.fill(last, -1);
-    long total = 0;
-    for (int i = 0; i < n; i++) {
-        int c = s.charAt(i) - 'a';
-        total += (long) (i - last[c]) * (n - i);     // substrings in which i is c's first occurrence
-        last[c] = i;
-    }
-    return total;
+```go
+func appealSum(s string) int64 {
+	var last [26]int // last[c] = 1 + the last index of letter c (0 = not seen yet)
+	total := 0
+	for i := range s {
+		c := s[i] - 'a'
+		total += (i + 1 - last[c]) * (len(s) - i) // substrings in which i is c's first occurrence
+		last[c] = i + 1
+	}
+	return int64(total)
 }
 ```
 
-**O(n).** The `(long)` cast matters: the product reaches 2.5·10⁹. **The slow version** (for each start, extend the end and keep a count of distinct letters) is O(n²) and is the stress-test oracle.
+**O(n).** One product alone reaches 2.5·10⁹, past 32 bits, which is why the signature returns an `int64`. **The slow version** (for each start, extend the end and keep a count of distinct letters) is O(n²) and is the stress-test oracle.
 
 ### Worked Y1b · [Count Unique Characters of All Substrings of a Given String](https://leetcode.com/problems/count-unique-characters-of-all-substrings-of-a-given-string/)
 
@@ -62,17 +60,31 @@ public long appealSum(String s) {
 
 Now position i counts in a substring only if its letter appears nowhere else in it. So `l` is in `(prev[i], i]` and `r` in `[i, next[i])`, where prev and next are the neighbouring occurrences of the same letter:
 
-```java
-public int uniqueLetterString(String s) {
-    int n = s.length();
-    int[] prev = new int[n], next = new int[n], seen = new int[26];
-    Arrays.fill(seen, -1);
-    for (int i = 0; i < n; i++) { int c = s.charAt(i) - 'A'; prev[i] = seen[c]; seen[c] = i; }
-    Arrays.fill(seen, n);
-    for (int i = n - 1; i >= 0; i--) { int c = s.charAt(i) - 'A'; next[i] = seen[c]; seen[c] = i; }
-    long total = 0;
-    for (int i = 0; i < n; i++) total += (long) (i - prev[i]) * (next[i] - i);
-    return (int) total;
+```go
+func uniqueLetterString(s string) int {
+	n := len(s)
+	prev, next := make([]int, n), make([]int, n)
+	seen := map[byte]int{}
+	for i := range s { // the previous index with the same letter, or -1
+		prev[i] = -1
+		if p, ok := seen[s[i]]; ok {
+			prev[i] = p
+		}
+		seen[s[i]] = i
+	}
+	clear(seen)
+	for i := n - 1; i >= 0; i-- { // the next index with the same letter, or n
+		next[i] = n
+		if p, ok := seen[s[i]]; ok {
+			next[i] = p
+		}
+		seen[s[i]] = i
+	}
+	total := 0
+	for i := range s {
+		total += (i - prev[i]) * (next[i] - i)
+	}
+	return total
 }
 ```
 
@@ -95,36 +107,36 @@ That's O(2^(n/2) · n) instead of O(2ⁿ).
 
 Split the array into two halves. A subsequence is a subset of the left half plus a subset of the right half, chosen independently. For a left sum a, the best right sum is the one closest to `goal − a`: the first right sum ≥ it, or the one just before.
 
-```java
-public int minAbsDifference(int[] nums, int goal) {
-    int n = nums.length, half = n / 2;
-    int[] left = subsetSums(nums, 0, half), right = subsetSums(nums, half, n);
-    Arrays.sort(right);
-    long best = Long.MAX_VALUE;
-    for (int a : left) {
-        long need = (long) goal - a;
-        int lo = -1, hi = right.length;                 // Ch 10: hi ends as the first right sum >= need
-        while (hi - lo > 1) {
-            int mid = lo + (hi - lo) / 2;
-            if (right[mid] >= need) hi = mid; else lo = mid;
-        }
-        if (hi < right.length) best = Math.min(best, right[hi] - need);
-        if (hi > 0) best = Math.min(best, need - right[hi - 1]);
-    }
-    return (int) best;
+```go
+func minAbsDifference(nums []int, goal int) int {
+	half := len(nums) / 2
+	left, right := subsetSums(nums[:half]), subsetSums(nums[half:])
+	slices.Sort(right)
+	best := math.MaxInt
+	for _, a := range left {
+		need := goal - a
+		i, _ := slices.BinarySearch(right, need) // Ch 10: the first right sum >= need
+		if i < len(right) {
+			best = min(best, right[i]-need)
+		}
+		if i > 0 {
+			best = min(best, need-right[i-1])
+		}
+	}
+	return best
 }
 
-// All 2^(to - from) subset sums of a[from, to), each built from a smaller mask (Ch 17).
-private int[] subsetSums(int[] a, int from, int to) {
-    int k = to - from;
-    int[] sums = new int[1 << k];
-    for (int mask = 1; mask < (1 << k); mask++)
-        sums[mask] = sums[mask & (mask - 1)] + a[from + Integer.numberOfTrailingZeros(mask)];
-    return sums;
+// All 2^n subset sums of a, each built from a smaller mask (Ch 17).
+func subsetSums(a []int) []int {
+	sums := make([]int, 1<<len(a))
+	for mask := 1; mask < len(sums); mask++ {
+		sums[mask] = sums[mask&(mask-1)] + a[bits.TrailingZeros(uint(mask))]
+	}
+	return sums
 }
 ```
 
-**O(2^(n/2) · n):** about 2·10⁷ for the sort and the searches together. **Ranges:** each half's sums are at most 20 · 10⁷ = 2·10⁸ in absolute value, so they fit in `int`; but `goal − a` can reach 1.2·10⁹ and the differences more, so they're `long`. **Two pointers instead of binary search, in prose:** sort both sides, then walk one ascending and the other descending, as in Two Sum on sorted arrays (Ch 11).
+**O(2^(n/2) · n):** about 2·10⁷ for the sort and the searches together. **Two pointers instead of binary search, in prose:** sort both sides, then walk one ascending and the other descending, as in Two Sum on sorted arrays (Ch 11).
 
 **Recognition:** n between about 30 and 45, an exponential search, and an objective that **splits into two independent halves**. When the halves must agree on something (both contain exactly n/2 elements), group each side's sums by that count first (Partition Array Into Two Arrays, practice).
 
@@ -142,38 +154,52 @@ private int[] subsetSums(int[] a, int from, int to) {
 1. Apply **all** the hits first. What's left is the grid after the last hit, *before* counting falls. Build a DSU over it, with an extra **roof** node joined to every top-row brick.
 2. Undo the hits from last to first. Restoring a brick joins it to its neighbours (and to the roof if it's in the top row). The bricks that become connected to the roof **because of this brick** are exactly the bricks that fell when it was hit, forwards. So the answer is the roof component's growth, minus 1 for the restored brick itself.
 
-```java
-public int[] hitBricks(int[][] grid, int[][] hits) {
-    int rows = grid.length, cols = grid[0].length, roof = rows * cols;
-    int[][] g = new int[rows][];
-    for (int r = 0; r < rows; r++) g[r] = grid[r].clone();
-    for (int[] h : hits) g[h[0]][h[1]]--;                   // brick 1 -> 0; empty 0 -> -1 (never a brick)
+```go
+// uses DSU (Ch 24 §0)
+func hitBricks(grid [][]int, hits [][]int) []int {
+	rows, cols := len(grid), len(grid[0])
+	roof := rows * cols
+	g := make([][]int, rows)
+	for r := range g {
+		g[r] = slices.Clone(grid[r])
+	}
+	for _, h := range hits { // brick 1 -> 0; empty 0 -> -1 (never a brick)
+		g[h[0]][h[1]]--
+	}
 
-    DSU dsu = new DSU(rows * cols + 1);                      // Ch 24, with sizeOf
-    for (int r = 0; r < rows; r++)
-        for (int c = 0; c < cols; c++)
-            if (g[r][c] == 1) attach(g, dsu, r, c);
+	dsu := NewDSU(rows*cols + 1)
+	attach := func(r, c int) { // join brick (r, c) to its neighbours (and the roof)
+		id := r*cols + c
+		if r == 0 {
+			dsu.union(id, roof)
+		}
+		for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			nr, nc := r+d[0], c+d[1]
+			if nr >= 0 && nr < rows && nc >= 0 && nc < cols && g[nr][nc] == 1 {
+				dsu.union(id, nr*cols+nc)
+			}
+		}
+	}
+	for r := range rows {
+		for c := range cols {
+			if g[r][c] == 1 {
+				attach(r, c)
+			}
+		}
+	}
 
-    int[] answer = new int[hits.length];
-    for (int k = hits.length - 1; k >= 0; k--) {
-        int r = hits[k][0], c = hits[k][1];
-        if (++g[r][c] != 1) continue;                       // the hit was on an empty cell: nothing fell
-        int before = dsu.sizeOf(roof);
-        attach(g, dsu, r, c);
-        answer[k] = Math.max(0, dsu.sizeOf(roof) - before - 1);
-    }
-    return answer;
-}
-
-private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-private void attach(int[][] g, DSU dsu, int r, int c) {    // join brick (r, c) to its neighbours (and the roof)
-    int cols = g[0].length, id = r * cols + c;
-    if (r == 0) dsu.union(id, g.length * cols);
-    for (int[] d : DIRS) {
-        int nr = r + d[0], nc = c + d[1];
-        if (nr >= 0 && nr < g.length && nc >= 0 && nc < cols && g[nr][nc] == 1) dsu.union(id, nr * cols + nc);
-    }
+	answer := make([]int, len(hits))
+	for k := len(hits) - 1; k >= 0; k-- {
+		r, c := hits[k][0], hits[k][1]
+		g[r][c]++
+		if g[r][c] != 1 { // the hit was on an empty cell: nothing fell
+			continue
+		}
+		before := dsu.sizeOf(roof)
+		attach(r, c)
+		answer[k] = max(0, dsu.sizeOf(roof)-before-1)
+	}
+	return answer
 }
 ```
 
@@ -197,16 +223,18 @@ These aren't algorithms. They are **bounds you prove** to show that an apparentl
 * **The answer is bounded by the input.** For example, the k-th smallest of something is at most k steps from a known start, or the number of operations is at most log n. When the answer is provably small, iterate over the **answer** instead of over the input.
 * **Few reachable states.** Sometimes the state space looks huge, but an exchange argument shows that only a few states are worth visiting. *Example:* the fewest operations to bring x ≤ 10¹⁸ down to 1, where each operation subtracts 1, halves an even x, or divides a multiple of 3 by 3. Memoising f(x − 1) would visit up to 10¹⁸ values. But **subtracting 1 more than x mod 2 times and then halving is never better than halving first** (two subtractions before a halving equal one after it). So the only useful moves are "drop to the nearest multiple of 2, then halve" and "drop to the nearest multiple of 3, then divide":
 
-  ```java
-  Map<Long, Long> memo = new HashMap<>();
-  long fewest(long x) {                       // the fewest operations to reach 1
-      if (x <= 1) return 0;
-      if (x <= 3) return 1;                   // 2 -> 1 and 3 -> 1 each take one step
-      Long known = memo.get(x);
-      if (known != null) return known;
-      long best = Math.min(x % 2 + 1 + fewest(x / 2), x % 3 + 1 + fewest(x / 3));
-      memo.put(x, best);
-      return best;
+  ```go
+  memo := map[int]int{}
+  var fewest func(x int) int // the fewest operations to reach 1
+  fewest = func(x int) int {
+  	if x <= 3 { // 2 -> 1 and 3 -> 1 each take one step
+  		return min(x/2, 1)
+  	}
+  	if known, ok := memo[x]; ok {
+  		return known
+  	}
+  	memo[x] = min(x%2+1+fewest(x/2), x%3+1+fewest(x/3))
+  	return memo[x]
   }
   ```
 
@@ -236,10 +264,10 @@ These aren't algorithms. They are **bounds you prove** to show that an apparentl
 | **Link-cut trees / dynamic connectivity** | Trees or graphs that gain **and** lose edges online | Online edge deletions | Offline: reverse time (§4) |
 | **Sprague–Grundy / Nim** | Sums of independent games | Many piles, take-away moves | Recognition fact: in Nim, the first player wins iff the XOR of the pile sizes is non-zero. Single game: DP (Ch 30) |
 | **Matrix exponentiation** | A linear recurrence (Fibonacci-like, or counting paths of exactly n steps) evaluated at n up to 10¹⁸ | "the n-th term mod p" with n ≈ 10¹⁸ and a small, fixed set of states | Write the recurrence as a k × k matrix and use Ch 18's fast power on matrices, O(k³ log n). If n ≤ 10⁷, the plain O(n · k) DP is enough |
-| **Morris traversal** | Inorder traversal of a binary tree in O(1) extra space, by temporarily rewiring null right pointers | "inorder without recursion or a stack" as a follow-up | The stack-based iterative inorder (Ch 19) is the expected answer; name Morris as the O(1)-space option |
+| **Morris traversal** | Inorder traversal of a binary tree in O(1) extra space, by temporarily rewiring `nil` right pointers | "inorder without recursion or a stack" as a follow-up | The stack-based iterative inorder (Ch 19) is the expected answer; name Morris as the O(1)-space option |
 | **Computational geometry** (convex hull, segment intersection, sweeps on angles) | Points and shapes | "Smallest fence around all points", "do these segments cross" | Rare in interviews; for grid/axis-aligned shapes, intervals and sweeps (Ch 14) |
 
-**A note for backend loops: concurrency questions.** Some backend interviews include a coding question about threads rather than algorithms: a bounded blocking queue, "print in order" across threads, a thread-safe rate limiter or cache. That's not DSA, so this handbook doesn't teach it, but your backend preparation should. Know `synchronized`, `wait`/`notify`, `ReentrantLock` with `Condition`, `Semaphore`, `ConcurrentHashMap` and `BlockingQueue`, and be able to explain a race condition and a deadlock. Ch 16's rate-limiter follow-ups show how a DSA design question turns into this discussion.
+**A note for backend loops: concurrency questions.** Some backend interviews include a coding question about concurrency rather than algorithms: a bounded blocking queue, "print in order" across goroutines, a concurrency-safe rate limiter or cache. That's not DSA, so this handbook doesn't teach it, but your backend preparation should. Know goroutines, buffered and unbuffered channels, `select`, `sync.Mutex` and `sync.RWMutex`, `sync.WaitGroup`, `sync/atomic`, `context` cancellation and `go test -race`, and be able to explain a race condition and a deadlock. Ch 16's rate-limiter follow-ups show how a DSA design question turns into this discussion.
 
 **What "out of scope" doesn't mean.** It doesn't mean "never study it". After this handbook, if your target company's OA has a history of a topic (contest-style OAs sometimes do), pick it up then. Each has standard references, and the prerequisites in this handbook are sufficient.
 
@@ -266,8 +294,8 @@ These aren't algorithms. They are **bounds you prove** to show that an apparentl
 | Trap | Fix |
 | :--- | :--- |
 | Two elements both claiming one unit of f (ties) | Fix the owner: first occurrence, or a strict left / non-strict right boundary |
-| `int` products in contribution sums | Cast one factor to `long` before multiplying |
-| Meet in the middle with `List<Integer>` of 2²⁰ sums | Use `int[]` (boxing costs ~16 bytes and a pointer each; Ch 3) |
+| 32-bit products in contribution sums | Fine in Go's 64-bit `int`; in Java or C++, widen one factor before multiplying |
+| Meet in the middle by appending 2²⁰ sums one at a time | Allocate `make([]int, 1<<k)` once: the size is known |
 | Reverse time: forgetting cells that were never there | Decrement-on-apply, increment-on-undo, and act only on transitions to "present" |
 | Offline answers written in the sorted order | Carry the original index and write `answer[idx]` |
 
@@ -286,7 +314,7 @@ These aren't algorithms. They are **bounds you prove** to show that an apparentl
 <details><summary>Nudges</summary>
 
 1. Remove to Sort: the kept part is a sorted prefix `[0..i]` plus a sorted suffix `[j..n−1]`. Find the longest of each; then, for each prefix end, advance a pointer in the suffix to the first value ≥ it (two pointers), removing what lies between.
-2. Meet in the Middle: count the subsets with sum exactly x, n ≤ 40. Enumerate both halves, sort them, and count matching pairs with two pointers, handling runs of equal sums. The count needs `long`, and so do the sums.
+2. Meet in the Middle: count the subsets with sum exactly x, n ≤ 40. Enumerate both halves, sort them, and count matching pairs with two pointers, handling runs of equal sums.
 3. Median K: the values are distinct, 1..n. A subarray containing k has median k iff (count greater than k) − (count smaller than k) is 0 or 1. Record the balance of every left extension from k's index in a map; for each right extension with balance b, add count[−b] + count[1 − b].
 4. Two Arrays Min Diff: each half has n of the 2n numbers. For the left half, group subset sums by how many elements they use (c), and for the right half by n − c. Sort each group, and binary search for the partner that brings the chosen sum closest to total / 2.
 5. Wizards: Σ over subarrays of (min × sum). Each element is the min of subarrays with l in (L, i] and r in [i, R), with L and R from Ch 12's monotonic stack (strict on one side). Summing the subarray sums over those choices needs **prefix sums of prefix sums**: with P the prefix sums, it's (i − L) · Σ_{r=i..R−1} P[r + 1] − (R − i) · Σ_{l=L+1..i} P[l]. Work mod 10⁹ + 7.
@@ -301,26 +329,35 @@ Remove to Sort → keep a prefix and a suffix, two pointers · Meet in the Middl
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode; full programs are given where the judge reads input itself. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Shortest Subarray to be Removed to Make Array Sorted</summary>
 
 **Idea.** What stays is a sorted prefix `arr[0..i]` plus a sorted suffix `arr[j..n−1]`, with `arr[i] ≤ arr[j]`. First find the longest sorted prefix (ending at `left`) and the longest sorted suffix (starting at `right`). Keeping only one of them is always allowed. Then, for each prefix end i, move j forward to the first suffix value ≥ `arr[i]`. As i grows, `arr[i]` grows, so j never moves back: two pointers.
 
-```java
-public int findLengthOfShortestSubarray(int[] arr) {
-    int n = arr.length;
-    int left = 0;                                    // arr[0..left] is the longest sorted prefix
-    while (left + 1 < n && arr[left] <= arr[left + 1]) left++;
-    if (left == n - 1) return 0;                     // already sorted
-    int right = n - 1;                               // arr[right..n-1] is the longest sorted suffix
-    while (right > 0 && arr[right - 1] <= arr[right]) right--;
-    int best = Math.min(n - left - 1, right);        // keep only the prefix, or only the suffix
-    for (int i = 0, j = right; i <= left; i++) {     // keep arr[0..i] and arr[j..n-1]
-        while (j < n && arr[j] < arr[i]) j++;        // first suffix value that may follow arr[i]
-        best = Math.min(best, j - i - 1);            // remove arr[i+1..j-1]
-    }
-    return best;
+```go
+func findLengthOfShortestSubarray(arr []int) int {
+	n := len(arr)
+	left := 0 // arr[0..left] is the longest sorted prefix
+	for left+1 < n && arr[left] <= arr[left+1] {
+		left++
+	}
+	if left == n-1 { // already sorted
+		return 0
+	}
+	right := n - 1 // arr[right..n-1] is the longest sorted suffix
+	for right > 0 && arr[right-1] <= arr[right] {
+		right--
+	}
+	best := min(n-left-1, right) // keep only the prefix, or only the suffix
+	j := right
+	for i := 0; i <= left; i++ { // keep arr[0..i] and arr[j..n-1]
+		for j < n && arr[j] < arr[i] { // first suffix value that may follow arr[i]
+			j++
+		}
+		best = min(best, j-i-1) // remove arr[i+1..j-1]
+	}
+	return best
 }
 ```
 
@@ -334,55 +371,64 @@ public int findLengthOfShortestSubarray(int[] arr) {
 
 **Idea.** Split the numbers into two halves and list the 2^(n/2) subset sums of each, in sorted order. A subset with sum x is one left sum plus one right sum that add up to x. Walk the left sums upwards and the right sums downwards (Ch 11). On a match, count the whole run of equal sums on each side and multiply the run lengths. The sorted list is built by merging: adding one element merges the old list with the old list + that element.
 
-```java
-import java.util.*;
+```go
+package main
 
-public class MeetInTheMiddle {
-    public static void main(String[] args) {
-        Scanner in = new Scanner(System.in);
-        int n = in.nextInt();
-        long x = in.nextLong();
-        long[] t = new long[n];
-        for (int i = 0; i < n; i++) t[i] = in.nextLong();
-        long[] left = sortedSubsetSums(t, 0, n / 2), right = sortedSubsetSums(t, n / 2, n);
-        long count = 0;                                     // up to 2^40 subsets: long
-        int i = 0, j = right.length - 1;                    // left goes up, right comes down
-        while (i < left.length && j >= 0) {
-            long sum = left[i] + right[j];
-            if (sum < x) i++;
-            else if (sum > x) j--;
-            else {                                          // a match: count whole runs of equal sums
-                long a = left[i], b = right[j], runA = 0, runB = 0;
-                while (i < left.length && left[i] == a) { i++; runA++; }
-                while (j >= 0 && right[j] == b) { j--; runB++; }
-                count += runA * runB;                       // every pair from the two runs works
-            }
-        }
-        System.out.println(count);
-    }
+import "fmt"
 
-    // All 2^(to - from) subset sums of a[from, to), in sorted order. Each new element doubles the list:
-    // the old sums, and the old sums + a[i], are both sorted, so merge them (Ch 9) instead of sorting at the end.
-    static long[] sortedSubsetSums(long[] a, int from, int to) {
-        long[] sums = new long[1 << (to - from)], merged = new long[sums.length];
-        int size = 1;                                       // sums[0] = 0: the empty subset
-        for (int i = from; i < to; i++) {
-            int p = 0, q = 0, k = 0;
-            while (p < size || q < size) {                  // merge sums[0..size) with sums[0..size) + a[i]
-                if (q == size || (p < size && sums[p] <= sums[q] + a[i])) merged[k++] = sums[p++];
-                else merged[k++] = sums[q++] + a[i];
-            }
-            long[] swap = sums; sums = merged; merged = swap;
-            size *= 2;
-        }
-        return sums;                                        // up to 20 · 10^9: long
-    }
+func main() {
+	var n, x int
+	fmt.Scan(&n, &x)
+	t := make([]int, n)
+	for i := range t {
+		fmt.Scan(&t[i])
+	}
+	left, right := sortedSubsetSums(t[:n/2]), sortedSubsetSums(t[n/2:])
+	count := 0
+	i, j := 0, len(right)-1 // left goes up, right comes down
+	for i < len(left) && j >= 0 {
+		sum := left[i] + right[j]
+		if sum < x {
+			i++
+		} else if sum > x {
+			j--
+		} else { // a match: count whole runs of equal sums
+			a, b, runA, runB := left[i], right[j], 0, 0
+			for ; i < len(left) && left[i] == a; i++ {
+				runA++
+			}
+			for ; j >= 0 && right[j] == b; j-- {
+				runB++
+			}
+			count += runA * runB // every pair from the two runs works
+		}
+	}
+	fmt.Println(count)
+}
+
+// All 2^n subset sums of a, in sorted order. Each new element doubles the list: the old sums, and
+// the old sums + x, are both sorted, so merge them (Ch 9) instead of sorting at the end.
+func sortedSubsetSums(a []int) []int {
+	sums := []int{0} // the empty subset
+	for _, x := range a {
+		merged := make([]int, 0, 2*len(sums))
+		p := 0 // the next old sum to place
+		for _, s := range sums {
+			for p < len(sums) && sums[p] <= s+x { // the old sums that come before s+x
+				merged = append(merged, sums[p])
+				p++
+			}
+			merged = append(merged, s+x)
+		}
+		sums = merged
+	}
+	return sums
 }
 ```
 
 **Complexity:** O(2^(n/2)) time per half, plus O(2^(n/2)) for the two-pointer walk; about 10⁶ sums per half.
 
-**Trap:** Count runs, not single pairs: with many equal sums, the pairs multiply (40 ones with x = 20 gives C(40, 20) ≈ 1.4·10¹¹). So the count is `long`, and so are the sums (20 × 10⁹). The merge matters for speed: building the sums and then `Arrays.sort` took about 0.7 s cold here, close to the 1 s limit; the merge took about 0.16 s.
+**Trap:** Count runs, not single pairs: with many equal sums, the pairs multiply (40 ones with x = 20 gives C(40, 20) ≈ 1.4·10¹¹). The merge also saves time: sorting 2²⁰ sums per half costs a log factor that the merge avoids.
 
 </details>
 
@@ -390,26 +436,26 @@ public class MeetInTheMiddle {
 
 **Idea.** The values are distinct, so only "bigger than k" and "smaller than k" matter. A subarray containing k has median k exactly when (count bigger) − (count smaller) is 0 (odd length) or 1 (even length; the median is the left middle). Split the balance at k's index: store how many left extensions give each balance in a map, then for each right extension with balance b, add the left extensions with balance −b or 1 − b.
 
-```java
-public int countSubarrays(int[] nums, int k) {
-    int n = nums.length, pos = 0;
-    while (nums[pos] != k) pos++;                          // every counted subarray contains k
-    Map<Integer, Integer> leftCount = new HashMap<>();     // balance of nums[l..pos] -> how many l
-    int balance = 0;                                       // (count greater than k) - (count smaller than k)
-    for (int l = pos; l >= 0; l--) {
-        if (nums[l] > k) balance++;
-        else if (nums[l] < k) balance--;
-        leftCount.merge(balance, 1, Integer::sum);
-    }
-    int count = 0;
-    balance = 0;
-    for (int r = pos; r < n; r++) {
-        if (nums[r] > k) balance++;
-        else if (nums[r] < k) balance--;
-        // the whole subarray's balance must be 0 (odd length) or 1 (even length)
-        count += leftCount.getOrDefault(-balance, 0) + leftCount.getOrDefault(1 - balance, 0);
-    }
-    return count;
+```go
+func countSubarrays(nums []int, k int) int {
+	pos := slices.Index(nums, k) // every counted subarray contains k
+	side := func(x int) int {    // +1 for a value above k, -1 below, 0 for k itself
+		return cmp.Compare(x, k)
+	}
+	leftCount := map[int]int{} // balance of nums[l..pos] -> how many l
+	balance := 0               // (count greater than k) - (count smaller than k)
+	for l := pos; l >= 0; l-- {
+		balance += side(nums[l])
+		leftCount[balance]++
+	}
+	count := 0
+	balance = 0
+	for _, x := range nums[pos:] {
+		balance += side(x)
+		// the whole subarray's balance must be 0 (odd length) or 1 (even length)
+		count += leftCount[-balance] + leftCount[1-balance]
+	}
+	return count
 }
 ```
 
@@ -423,45 +469,44 @@ public int countSubarrays(int[] nums, int k) {
 
 **Idea.** Y2, but the chosen half must have exactly n of the 2n numbers. So group each side's subset sums by how many elements they use. If c elements come from the left half, exactly n − c come from the right. The difference is |total − 2·s| for the chosen sum s, so for each left sum a, binary search the sorted group `right[n − c]` for the first b with 2(a + b) ≥ total, and check it and the one before.
 
-```java
-public int minimumDifference(int[] nums) {
-    int n = nums.length / 2;
-    long total = 0;
-    for (int x : nums) total += x;
-    int[][] left = sumsByCount(nums, 0, n), right = sumsByCount(nums, n, 2 * n);
-    for (int[] group : right) Arrays.sort(group);
-    long best = Long.MAX_VALUE;
-    for (int c = 0; c <= n; c++) {                       // c elements from the left half...
-        int[] partners = right[n - c];                   // ...so exactly n - c from the right half
-        for (int a : left[c]) {
-            // Ch 10: hi ends as the first partner b with 2 * (a + b) >= total
-            int lo = -1, hi = partners.length;
-            while (hi - lo > 1) {
-                int mid = lo + (hi - lo) / 2;
-                if (2L * (a + partners[mid]) >= total) hi = mid; else lo = mid;
-            }
-            if (hi < partners.length) best = Math.min(best, 2L * (a + partners[hi]) - total);
-            if (hi > 0) best = Math.min(best, total - 2L * (a + partners[hi - 1]));
-        }
-    }
-    return (int) best;                                   // |sum1 - sum2| = |total - 2 * sum1|
+```go
+func minimumDifference(nums []int) int {
+	n := len(nums) / 2
+	total := 0
+	for _, x := range nums {
+		total += x
+	}
+	left, right := sumsByCount(nums[:n]), sumsByCount(nums[n:])
+	best := math.MaxInt
+	for c, group := range left { // c elements from the left half...
+		partners := right[n-c] // ...so exactly n - c from the right half
+		slices.Sort(partners)
+		for _, a := range group {
+			// Ch 10: the first partner b with 2 * (a + b) >= total
+			i := sort.Search(len(partners), func(i int) bool { return 2*(a+partners[i]) >= total })
+			if i < len(partners) {
+				best = min(best, 2*(a+partners[i])-total)
+			}
+			if i > 0 {
+				best = min(best, total-2*(a+partners[i-1]))
+			}
+		}
+	}
+	return best // |sum1 - sum2| = |total - 2 * sum1|
 }
 
-// groups[c] = the sums of all subsets of a[from, to) that use exactly c elements.
-private int[][] sumsByCount(int[] a, int from, int to) {
-    int k = to - from;
-    int[] sums = new int[1 << k], size = new int[k + 1];
-    for (int mask = 1; mask < (1 << k); mask++)
-        sums[mask] = sums[mask & (mask - 1)] + a[from + Integer.numberOfTrailingZeros(mask)];
-    for (int mask = 0; mask < (1 << k); mask++) size[Integer.bitCount(mask)]++;
-    int[][] groups = new int[k + 1][];
-    for (int c = 0; c <= k; c++) groups[c] = new int[size[c]];
-    int[] filled = new int[k + 1];
-    for (int mask = 0; mask < (1 << k); mask++) {
-        int c = Integer.bitCount(mask);
-        groups[c][filled[c]++] = sums[mask];
-    }
-    return groups;
+// groups[c] = the sums of all subsets of a that use exactly c elements.
+func sumsByCount(a []int) [][]int {
+	groups := make([][]int, len(a)+1)
+	sums := make([]int, 1<<len(a))
+	for mask := range sums {
+		if mask > 0 {
+			sums[mask] = sums[mask&(mask-1)] + a[bits.TrailingZeros(uint(mask))]
+		}
+		c := bits.OnesCount(uint(mask))
+		groups[c] = append(groups[c], sums[mask])
+	}
+	return groups
 }
 ```
 
@@ -475,44 +520,49 @@ private int[][] sumsByCount(int[] a, int from, int to) {
 
 **Idea.** Y1 with Ch 12's monotonic stack. Element i is the minimum of the subarrays with l in (L, i] and r in [i, R). L is the previous strictly smaller element, and R the next smaller-or-equal one, so ties have exactly one owner. Its share is strength[i] × (the sum of all those subarray sums). With P the prefix sums and PP the prefix sums of P, that inner sum is (i − L)·Σ P[r + 1] − (R − i)·Σ P[l], and each Σ is one PP difference.
 
-```java
-public int totalStrength(int[] strength) {
-    final long MOD = 1_000_000_007L;
-    int n = strength.length;
-    // Ch 12: L = previous index with a strictly smaller value, R = next index with a smaller-or-equal value,
-    // so each subarray's minimum is owned by exactly one index (the rightmost of equal minimums).
-    int[] L = new int[n], R = new int[n], stack = new int[n];
-    int top = 0;
-    for (int i = 0; i < n; i++) {
-        while (top > 0 && strength[stack[top - 1]] >= strength[i]) top--;
-        L[i] = top == 0 ? -1 : stack[top - 1];
-        stack[top++] = i;
-    }
-    top = 0;
-    for (int i = n - 1; i >= 0; i--) {
-        while (top > 0 && strength[stack[top - 1]] > strength[i]) top--;
-        R[i] = top == 0 ? n : stack[top - 1];
-        stack[top++] = i;
-    }
-    // P[i] = strength[0] + ... + strength[i-1];  PP[i] = P[0] + ... + P[i-1]   (both mod MOD)
-    long[] P = new long[n + 1], PP = new long[n + 2];
-    for (int i = 0; i < n; i++) P[i + 1] = (P[i] + strength[i]) % MOD;
-    for (int i = 0; i <= n; i++) PP[i + 1] = (PP[i] + P[i]) % MOD;
+```go
+func totalStrength(strength []int) int {
+	const mod = 1_000_000_007
+	n := len(strength)
+	// Ch 12: left = previous index with a strictly smaller value, right = next index with a smaller-or-equal
+	// value, so each subarray's minimum is owned by exactly one index (the rightmost of equal minimums).
+	left, right := make([]int, n), make([]int, n)
+	stack := []int{}
+	for i, x := range strength {
+		right[i] = n
+		for len(stack) > 0 && strength[stack[len(stack)-1]] >= x {
+			right[stack[len(stack)-1]] = i
+			stack = stack[:len(stack)-1]
+		}
+		left[i] = -1
+		if len(stack) > 0 {
+			left[i] = stack[len(stack)-1]
+		}
+		stack = append(stack, i)
+	}
+	// p[i] = strength[0] + ... + strength[i-1];  pp[i] = p[0] + ... + p[i-1]   (both mod 1_000_000_007)
+	p, pp := make([]int, n+1), make([]int, n+2)
+	for i, x := range strength {
+		p[i+1] = (p[i] + x) % mod
+	}
+	for i, x := range p {
+		pp[i+1] = (pp[i] + x) % mod
+	}
 
-    long total = 0;
-    for (int i = 0; i < n; i++) {
-        long rightSums = (PP[R[i] + 1] - PP[i + 1] + MOD) % MOD;    // P[r + 1] for r in [i, R - 1]
-        long leftSums = (PP[i + 1] - PP[L[i] + 1] + MOD) % MOD;     // P[l] for l in [L + 1, i]
-        long sumOfSums = ((i - L[i]) * rightSums % MOD - (R[i] - i) * leftSums % MOD + MOD) % MOD;
-        total = (total + strength[i] * sumOfSums) % MOD;           // min × (sum of all those subarray sums)
-    }
-    return (int) total;
+	total := 0
+	for i, x := range strength {
+		rightSums := (pp[right[i]+1] - pp[i+1] + mod) % mod // p[r+1] for r in [i, right-1]
+		leftSums := (pp[i+1] - pp[left[i]+1] + mod) % mod   // p[l] for l in [left+1, i]
+		sumOfSums := ((i-left[i])*rightSums%mod - (right[i]-i)*leftSums%mod + mod) % mod
+		total = (total + x*sumOfSums) % mod // min × (sum of all those subarray sums)
+	}
+	return total
 }
 ```
 
 **Complexity:** O(n) time and space.
 
-**Trap:** One side strict, the other not, or equal minimums are counted twice: `[1, 3, 1, 2]` must give 44. Every subtraction mod 10⁹ + 7 needs `+ MOD` before `% MOD`, or it can go negative. Products of two values below 10⁹ + 7 fit in `long`, but take `% MOD` after each one.
+**Trap:** One side strict, the other not, or equal minimums are counted twice: `[1, 3, 1, 2]` must give 44. Every subtraction mod 10⁹ + 7 needs `+ mod` before `% mod`, or it can go negative. Products of two values below 10⁹ + 7 fit in 64 bits, but take `% mod` after each one.
 
 </details>
 
@@ -520,24 +570,27 @@ public int totalStrength(int[] strength) {
 
 **Idea.** Y1 per element, as an incremental count. The imbalance is (distinct values − 1) − (pairs of present values that differ by exactly 1). Fix the start and extend the end with a `seen[]` array. A new value adds one distinct value, then loses one for each neighbour x − 1 and x + 1 already present. A repeated value changes nothing.
 
-```java
-public int sumImbalanceNumbers(int[] nums) {
-    int n = nums.length, total = 0;
-    for (int start = 0; start < n; start++) {
-        boolean[] seen = new boolean[n + 2];             // values are 1..n; room for x - 1 and x + 1
-        int imbalance = -1;                              // (distinct values - 1) - (pairs of values differing by 1)
-        for (int end = start; end < n; end++) {
-            int x = nums[end];
-            if (!seen[x]) {                              // a repeated value changes nothing
-                seen[x] = true;
-                imbalance++;                             // one more distinct value: one more gap...
-                if (seen[x - 1]) imbalance--;            // ...unless it sits right next to x - 1
-                if (seen[x + 1]) imbalance--;            // ...or next to x + 1
-            }
-            total += imbalance;
-        }
-    }
-    return total;
+```go
+func sumImbalanceNumbers(nums []int) int {
+	n, total := len(nums), 0
+	for start := range nums {
+		seen := make([]bool, n+2) // values are 1..n; room for x - 1 and x + 1
+		imbalance := -1           // (distinct values - 1) - (pairs of values differing by 1)
+		for _, x := range nums[start:] {
+			if !seen[x] { // a repeated value changes nothing
+				seen[x] = true
+				imbalance++    // one more distinct value: one more gap...
+				if seen[x-1] { // ...unless it sits right next to x - 1
+					imbalance--
+				}
+				if seen[x+1] { // ...or next to x + 1
+					imbalance--
+				}
+			}
+			total += imbalance
+		}
+	}
+	return total
 }
 ```
 
@@ -551,59 +604,65 @@ public int sumImbalanceNumbers(int[] nums) {
 
 **Idea.** Offline (§4). Sort the points by nums1 descending and the queries by x descending. Before answering a query, add every point with nums1 ≥ x; the points already added never become invalid, because x only falls. Then the query wants the max of nums1 + nums2 over added points with nums2 ≥ y: a max segment tree indexed by the compressed nums2, queried on the ranks from the first value ≥ y to the end.
 
-```java
-public int[] maximumSumQueries(int[] nums1, int[] nums2, int[][] queries) {
-    int n = nums1.length, q = queries.length;
-    int[] ys = nums2.clone();                            // compress nums2 (Ch 9 §5)
-    Arrays.sort(ys);
-    int m = 0;
-    for (int y : ys) if (m == 0 || ys[m - 1] != y) ys[m++] = y;
+```go
+func maximumSumQueries(nums1 []int, nums2 []int, queries [][]int) []int {
+	ys := slices.Clone(nums2) // compress nums2 (Ch 9 §5)
+	slices.Sort(ys)
+	ys = slices.Compact(ys)
+	m := len(ys)
 
-    Integer[] points = new Integer[n], order = new Integer[q];
-    for (int i = 0; i < n; i++) points[i] = i;
-    for (int i = 0; i < q; i++) order[i] = i;
-    Arrays.sort(points, (a, b) -> nums1[b] - nums1[a]);              // nums1 descending
-    Arrays.sort(order, (a, b) -> queries[b][0] - queries[a][0]);     // x descending
+	points, order := make([]int, len(nums1)), make([]int, len(queries))
+	for i := range points {
+		points[i] = i
+	}
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(points, func(a, b int) int { return cmp.Compare(nums1[b], nums1[a]) })          // nums1 descending
+	slices.SortFunc(order, func(a, b int) int { return cmp.Compare(queries[b][0], queries[a][0]) }) // x descending
 
-    int[] tree = new int[2 * m];                         // max segment tree over nums2 ranks (Ch 34 §6)
-    Arrays.fill(tree, -1);                               // -1 = no point yet
-    int[] answer = new int[q];
-    int p = 0;
-    for (int qi : order) {
-        int x = queries[qi][0], y = queries[qi][1];
-        while (p < n && nums1[points[p]] >= x) {         // add every point with nums1 >= x
-            int i = points[p++];
-            int leaf = m + Arrays.binarySearch(ys, 0, m, nums2[i]);
-            tree[leaf] = Math.max(tree[leaf], nums1[i] + nums2[i]);
-            for (leaf /= 2; leaf >= 1; leaf /= 2) tree[leaf] = Math.max(tree[2 * leaf], tree[2 * leaf + 1]);
-        }
-        answer[qi] = maxOn(tree, m, firstAtLeast(ys, m, y), m);      // ranks with nums2 >= y
-    }
-    return answer;
+	tree := make([]int, 2*m) // max segment tree over nums2 ranks (Ch 34 §6)
+	for i := range tree {
+		tree[i] = -1 // no point yet
+	}
+	answer := make([]int, len(queries))
+	next := 0
+	for _, qi := range order {
+		x, y := queries[qi][0], queries[qi][1]
+		for ; next < len(points) && nums1[points[next]] >= x; next++ { // add every point with nums1 >= x
+			i := points[next]
+			rank, _ := slices.BinarySearch(ys, nums2[i])
+			leaf := m + rank
+			tree[leaf] = max(tree[leaf], nums1[i]+nums2[i])
+			for leaf /= 2; leaf >= 1; leaf /= 2 {
+				tree[leaf] = max(tree[2*leaf], tree[2*leaf+1])
+			}
+		}
+		from, _ := slices.BinarySearch(ys, y) // ranks with nums2 >= y
+		answer[qi] = maxOn(tree, from, m)
+	}
+	return answer
 }
 
-private int firstAtLeast(int[] ys, int m, int y) {      // Ch 10: the first rank whose value is >= y
-    int lo = -1, hi = m;
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (ys[mid] >= y) hi = mid; else lo = mid;
-    }
-    return hi;
-}
-
-private int maxOn(int[] tree, int size, int lo, int hi) {           // max over ranks [lo, hi)
-    int res = -1;
-    for (lo += size, hi += size; lo < hi; lo /= 2, hi /= 2) {
-        if ((lo & 1) == 1) res = Math.max(res, tree[lo++]);
-        if ((hi & 1) == 1) res = Math.max(res, tree[--hi]);
-    }
-    return res;
+func maxOn(tree []int, lo, hi int) int { // max over ranks [lo, hi)
+	res, size := -1, len(tree)/2
+	for lo, hi = lo+size, hi+size; lo < hi; lo, hi = lo/2, hi/2 {
+		if lo%2 == 1 {
+			res = max(res, tree[lo])
+			lo++
+		}
+		if hi%2 == 1 {
+			hi--
+			res = max(res, tree[hi])
+		}
+	}
+	return res
 }
 ```
 
 **Complexity:** O((n + q) log n) time, O(n + q) space.
 
-**Trap:** Write each answer to `answer[qi]`, the query's original index, not in sorted order. An empty range or no added point must give −1, so the tree starts filled with −1. The sum reaches 2·10⁹, which still fits in `int` (the limit is about 2.147·10⁹), but only just.
+**Trap:** Write each answer to `answer[qi]`, the query's original index, not in sorted order. An empty range or no added point must give −1, so the tree starts filled with −1.
 
 </details>
 

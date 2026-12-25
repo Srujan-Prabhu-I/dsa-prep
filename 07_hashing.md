@@ -13,11 +13,11 @@ This chapter first builds a hash table from scratch, so you know exactly what "O
 
 ### 0.1 The problem it solves
 
-**The interface first.** A **map** (also called a dictionary) stores **key → value** pairs with unique keys and supports three operations: `put(key, value)` (insert, or overwrite an existing key), `get(key)` (the value, or "absent"), and `remove(key)`. A **set** is a map with no values: `add`, `contains`, `remove`. Neither promises any order. That's a *contract*. A hash table is one way to implement it; a balanced search tree (`TreeMap`, Ch 15) is another, with different costs and an ordering guarantee.
+**The interface first.** A **map** (also called a dictionary) stores **key → value** pairs with unique keys and supports three operations: `put(key, value)` (insert, or overwrite an existing key), `get(key)` (the value, or "absent"), and `remove(key)`. A **set** is a map with no values: `add`, `contains`, `remove`. Neither promises any order. That's a *contract*. A hash table is one way to implement it; a balanced search tree (`TreeMap`, Ch 4 §6 and Ch 15) is another, with different costs and an ordering guarantee.
 
-Suppose the keys are small integers, say 0 to 10⁶. Then an array does everything: `seen[x] = true`, `count[x]++`. Each operation is O(1), because the key *is* the index. This is **direct addressing**, and you've already used it as `int[26]` letter counts (Ch 3 §6). Whenever the key range allows, it's the fastest option.
+Suppose the keys are small integers, say 0 to 10⁶. Then an array does everything: `seen[x] = true`, `count[x]++`. Each operation is O(1), because the key *is* the index. This is **direct addressing**, and you've already used it as `[26]int` letter counts (Ch 3 §6). Whenever the key range allows, it's the fastest option.
 
-But keys are often too spread out (any `int` up to 10⁹), or aren't numbers at all (strings, pairs). An array indexed by key would be far too large.
+But keys are often too spread out (any number up to 10⁹), or aren't numbers at all (strings, pairs). An array indexed by key would be far too large.
 
 ### 0.2 The idea: squeeze keys into a small array
 
@@ -42,7 +42,7 @@ bucket 4 │ (empty)
 
 `get` never looks at buckets 0, 1, 3 or 4 when the key belongs in bucket 2. The work is the length of **one** chain, not the number of keys. Bucket 2 is unusually long here because this "hash" is poor for these keys, which is exactly the failure described below.
 
-**Why it's fast.** If the hash function spreads keys evenly, then n keys in m buckets give an average of n/m keys per bucket. That ratio is the **load factor** α. Keep α below a constant (Java uses 0.75), and every operation scans a constant-length list on average: **O(1) expected**.
+**Why it's fast.** If the hash function spreads keys evenly, then n keys in m buckets give an average of n/m keys per bucket. That ratio is the **load factor** α. Keep α below a constant (Java uses 0.75, and Go 0.875), and every operation scans a constant-length list on average: **O(1) expected**.
 
 **Keeping α small as the table fills:** when the size passes 0.75 m, allocate a larger bucket array and **re-insert everything** (a *rehash*), because every key's bucket changes when m changes. This is the dynamic-array growth trick from Ch 5 §0.2 again. The table roughly doubles each time, so the total rehashing work is O(n), and each insertion is amortised O(1). Growing the table above from 5 to 10 buckets moves keys to new places:
 
@@ -53,92 +53,104 @@ m = 5:   bucket 2 │ 12 → 7 → 17          m = 10:  bucket 2 │ 12
          bucket 3 │ 3                             bucket 3 │ 3
 ```
 
-**When it isn't fast.** If many keys hash to the same bucket, that bucket's list gets long, and operations degrade towards O(n). That happens with a poor hash function, or with inputs deliberately built to collide. Java's `HashMap` limits the damage: a bucket that grows past 8 entries is converted into a balanced tree (Ch 15), so the worst case is O(log n). In interviews, say **"O(1) expected"** for hash operations.
+**When it isn't fast.** If many keys hash to the same bucket, that bucket's list gets long, and operations degrade towards O(n). That happens with a poor hash function, or with inputs deliberately built to collide. Go's `map` guards against the second one: every map hashes with its own random seed, so nobody can prepare colliding inputs in advance. (Java's `HashMap` takes another route and turns long buckets into balanced trees.) In interviews, say **"O(1) expected"** for hash operations.
 
-### 0.3 What Java needs from your keys
+### 0.3 What Go needs from your keys
 
-Java computes `key.hashCode()` to choose the bucket and `key.equals(other)` to find the match inside it. That only works if **equal keys always produce equal hash codes**, and `Integer`, `String` and records all guarantee it. That's why Ch 3 §15 warned:
-* a class that overrides `equals` but not `hashCode` puts equal keys in different buckets, so lookups silently fail;
-* arrays (`int[]`) use identity, so two arrays with equal contents are different keys;
-* changing a key *after* inserting it strands it in the wrong bucket.
+Go needs two things from a key type: a way to hash it, to choose the bucket, and `==`, to find the match inside it. That only works if **equal keys always produce equal hashes**. Go generates both for every *comparable* type: numbers, strings, structs and fixed-size arrays. That's why Ch 3 §15 said:
+* a pointer key is compared by its *address*, so two nodes with equal contents are two different keys;
+* slices (`[]int`, `[]byte`) can't be keys at all: the code doesn't compile. Use a string, a struct or a fixed-size array;
+* a `float64` key is risky: rounding makes "equal" values differ, and a NaN key can never be found again.
 
 ### 0.4 Common misconceptions
 
 | Belief | Reality |
 | :--- | :--- |
 | "Hash operations are O(1), period" | O(1) **expected**, given a good hash and a bounded load factor; many collisions degrade them |
-| "A HashMap keeps insertion order" | No order at all. `LinkedHashMap` keeps insertion order; `TreeMap` keeps sorted order (Ch 4 §7, Ch 15) |
-| "Iterating over a HashMap is O(size)" | O(size + number of buckets); fine in practice, but a map that held many keys and then shrank still pays for its buckets |
-| "An `int[26]` count array is a different technique" | It's a hash table whose hash is `c − 'a'`, with no collisions: direct addressing |
-| "Two `int[]` with the same contents are the same key" | Arrays compare by identity; use a `String`, a `List<Integer>` or a record as the key |
+| "A map keeps insertion order" | No order at all, and Go deliberately shuffles the iteration order on every run. For sorted order, collect and sort the keys, or use a `TreeMap` (Ch 4 §6) |
+| "Iterating over a map is O(size)" | O(size + number of buckets); fine in practice, but a map that held many keys and then shrank still pays for its buckets |
+| "A `[26]int` count array is a different technique" | It's a hash table whose hash is `c − 'a'`, with no collisions: direct addressing |
+| "Two pointers to equal structs are the same key" | Pointers compare by identity. Use the struct itself as the key, not a pointer to it |
 
 ### Worked P0 · [Design HashMap](https://leetcode.com/problems/design-hashmap/)
 
 > Implement `put(key, value)`, `get(key)` (return −1 if absent) and `remove(key)` for integer keys, **without** using any built-in hash table.
 
-A plain `int[1_000_001]` would pass, since LeetCode keeps keys within 10⁶. But the point is to build the real thing: buckets, chains, a load factor and resizing. Each bucket is an `ArrayList` of `{key, value}` pairs. (Java's own `HashMap` uses linked nodes for its chains; you'll meet those in Ch 13.)
+A plain slice of 1 000 001 ints would pass, since LeetCode keeps keys within 10⁶. But the point is to build the real thing: buckets, chains, a load factor and resizing. Each bucket is a slice of `{key, value}` pairs. (Go's own `map` doesn't chain: it stores entries in groups of eight slots and moves on to another group when one is full. The idea of hash, then search a small area, is the same.)
 
-```java
-class MyHashMap {
-    private List<List<int[]>> buckets = newBuckets(17);   // each entry is {key, value}
-    private int size = 0;
+```go
+type entry struct{ key, value int }
 
-    private static List<List<int[]>> newBuckets(int capacity) {
-        List<List<int[]>> b = new ArrayList<>(capacity);
-        for (int i = 0; i < capacity; i++) b.add(new ArrayList<>());
-        return b;
-    }
+type MyHashMap struct {
+	buckets [][]entry
+	size    int
+}
 
-    // The bucket a key belongs to. For an object key this would use key.hashCode().
-    private List<int[]> bucketFor(int key) {
-        return buckets.get(Math.floorMod(Integer.hashCode(key), buckets.size()));
-    }
+func Constructor() MyHashMap {
+	return MyHashMap{buckets: make([][]entry, 17)}
+}
 
-    public void put(int key, int value) {
-        List<int[]> bucket = bucketFor(key);
-        for (int[] entry : bucket) {
-            if (entry[0] == key) { entry[1] = value; return; }       // existing key: overwrite
-        }
-        bucket.add(new int[] {key, value});
-        size++;
-        if (size > buckets.size() * 3 / 4) resize();                // keep the load factor ≤ 0.75
-    }
+// The index of the bucket a key belongs to. A string key would be turned into a number first.
+func (m *MyHashMap) bucketFor(key int) int {
+	b := len(m.buckets)
+	return (key%b + b) % b // never negative, even for a negative key
+}
 
-    public int get(int key) {
-        for (int[] entry : bucketFor(key)) {
-            if (entry[0] == key) return entry[1];
-        }
-        return -1;
-    }
+func (m *MyHashMap) Put(key int, value int) {
+	b := m.bucketFor(key)
+	for i := range m.buckets[b] {
+		if m.buckets[b][i].key == key { // existing key: overwrite
+			m.buckets[b][i].value = value
+			return
+		}
+	}
+	m.buckets[b] = append(m.buckets[b], entry{key, value})
+	m.size++
+	if m.size > len(m.buckets)*3/4 { // keep the load factor ≤ 0.75
+		m.resize()
+	}
+}
 
-    public void remove(int key) {
-        List<int[]> bucket = bucketFor(key);
-        for (int i = 0; i < bucket.size(); i++) {
-            if (bucket.get(i)[0] == key) {
-                bucket.set(i, bucket.get(bucket.size() - 1));       // move the last entry into the gap,
-                bucket.remove(bucket.size() - 1);                   // then drop the last slot: O(1)
-                size--;
-                return;
-            }
-        }
-    }
+func (m *MyHashMap) Get(key int) int {
+	for _, e := range m.buckets[m.bucketFor(key)] {
+		if e.key == key {
+			return e.value
+		}
+	}
+	return -1
+}
 
-    private void resize() {
-        List<List<int[]>> old = buckets;
-        buckets = newBuckets(old.size() * 2 + 1);   // odd sizes spread patterned keys (16, 32, 48, …)
-        for (List<int[]> bucket : old) {
-            for (int[] entry : bucket) bucketFor(entry[0]).add(entry);   // every key gets a new bucket
-        }
-    }
+func (m *MyHashMap) Remove(key int) {
+	b := m.bucketFor(key)
+	bucket := m.buckets[b]
+	for i := range bucket {
+		if bucket[i].key == key {
+			bucket[i] = bucket[len(bucket)-1]     // move the last entry into the gap,
+			m.buckets[b] = bucket[:len(bucket)-1] // then drop the last slot: O(1)
+			m.size--
+			return
+		}
+	}
+}
+
+func (m *MyHashMap) resize() {
+	old := m.buckets
+	m.buckets = make([][]entry, len(old)*2+1) // odd sizes spread patterned keys (16, 32, 48, …)
+	for _, bucket := range old {
+		for _, e := range bucket { // every key gets a new bucket
+			b := m.bucketFor(e.key)
+			m.buckets[b] = append(m.buckets[b], e)
+		}
+	}
 }
 ```
 
 Three design points, each a reason the operations stay O(1):
-* **`Math.floorMod`**, not `%`, because a negative key's `%` is negative (Ch 3 §10), which isn't a valid index.
-* **Odd bucket counts.** With m = 16, the keys 16, 32, 48, … all have remainder 0 and share one bucket. An odd m spreads them out. (Java's `HashMap` uses powers of two and mixes the hash code's bits instead; the goal is the same.)
+* **`(key%b + b) % b`**, not just `key % b`, because a negative key's `%` is negative (Ch 3 §10), which isn't a valid index.
+* **Odd bucket counts.** With m = 16, the keys 16, 32, 48, … all have remainder 0 and share one bucket. An odd m spreads them out. (Real libraries, Go's included, use powers of two and mix the bits of the hash instead; the goal is the same.)
 * **Swap-with-last removal.** Order inside a bucket doesn't matter, so deletion needs no shifting. You'll use the same trick in Ch 16 for a set with random access.
 
-Verify it like `IntList`: 100 000 random operations against `java.util.HashMap`, compared after every step.
+Verify it like `IntList`: 100 000 random operations against a built-in `map[int]int`, compared after every step.
 
 ---
 
@@ -150,21 +162,22 @@ Verify it like `IntList`: 100 000 random operations against `java.util.HashMap`,
 
 **Brute force:** every pair, O(n²). **Bottleneck:** for each `j`, we re-scan the earlier elements looking for **one specific value**, `target − nums[j]`. Ask: *what must I remember about the past?* Just the values seen so far, each with an index, in a structure that answers "is this value present?" instantly.
 
-```java
-public int[] twoSum(int[] nums, int target) {
-    Map<Integer, Integer> indexOf = new HashMap<>();   // value -> an index where it appears, in nums[0..i)
-    for (int i = 0; i < nums.length; i++) {
-        Integer j = indexOf.get(target - nums[i]);    // the complement, if we've seen it
-        if (j != null) return new int[] {j, i};
-        indexOf.put(nums[i], i);                       // only now does nums[i] join the past
-    }
-    return new int[0];                                 // unreachable: an answer is guaranteed
+```go
+func twoSum(nums []int, target int) []int {
+	indexOf := map[int]int{} // value -> an index where it appears, in nums[:i]
+	for i, x := range nums {
+		if j, ok := indexOf[target-x]; ok { // the complement, if we've seen it
+			return []int{j, i}
+		}
+		indexOf[x] = i // only now does nums[i] join the past
+	}
+	return nil // unreachable: an answer is guaranteed
 }
 ```
 
 * **Query before insert.** If you insert first, `nums[i]` can pair with itself (target 6, value 3).
 * **Duplicates work:** for `[3, 3]`, target 6, the first 3 is stored, and the second finds it.
-* **Overflow check:** `target − nums[i]` lies in `[−2·10⁹, 2·10⁹]`, which fits in `int` (limit ±2.147·10⁹), barely. If the bounds were larger, use `long`.
+* **Use the two-value read, `j, ok := …`.** A plain `indexOf[…]` returns 0 for a missing key, and 0 is also a real index.
 
 **O(n) expected time, O(n) space.** An alternative is to sort and walk two pointers inwards (Ch 11): O(n log n) time and O(1) extra space, but you lose the original indices unless you sort (value, index) pairs.
 
@@ -180,27 +193,32 @@ Comparing every pair is O(n² · k) for n strings of length k. Better: compute a
 
 **Key 1: the sorted string.** All anagrams sort to the same letters: `"eat" → "aet"`. O(k log k) per string.
 
-```java
-public List<List<String>> groupAnagrams(String[] strs) {
-    Map<String, List<String>> groups = new HashMap<>();
-    for (String s : strs) {
-        char[] chars = s.toCharArray();
-        Arrays.sort(chars);
-        groups.computeIfAbsent(new String(chars), k -> new ArrayList<>()).add(s);
-    }
-    return new ArrayList<>(groups.values());
+```go
+func groupAnagrams(strs []string) [][]string {
+	groups := map[string][]string{}
+	for _, s := range strs {
+		chars := []byte(s)
+		slices.Sort(chars)
+		key := string(chars)
+		groups[key] = append(groups[key], s)
+	}
+	result := [][]string{}
+	for _, group := range groups {
+		result = append(result, group)
+	}
+	return result
 }
 ```
 
 **Key 2: the letter counts.** O(k) per string, faster when strings are long:
 
-```java
-private static String signature(String s) {
-    int[] count = new int[26];
-    for (int i = 0; i < s.length(); i++) count[s.charAt(i) - 'a']++;
-    StringBuilder key = new StringBuilder();
-    for (int c : count) key.append(c).append('#');   // '#' separates the counts
-    return key.toString();
+```go
+func signature(s string) [26]int { // use map[[26]int][]string: an array is a valid key
+	var count [26]int
+	for i := 0; i < len(s); i++ {
+		count[s[i]-'a']++
+	}
+	return count
 }
 ```
 
@@ -224,24 +242,30 @@ Other canonical keys you'll meet:
 
 > **Attempt first (25 minutes).** Given an unsorted array, return the length of the longest run of consecutive integers that all appear in it, **in O(n) time**. `[100, 4, 200, 1, 3, 2]` → 4 (the run 1, 2, 3, 4).
 
-**Sorting** solves it in O(n log n): sort, then scan for runs. The O(n) requirement rules that out, so ask two questions. *Is the order of the input important?* No. *What do we need to know?* Only **which values are present**, so put them in a `HashSet`.
+**Sorting** solves it in O(n log n): sort, then scan for runs. The O(n) requirement rules that out, so ask two questions. *Is the order of the input important?* No. *What do we need to know?* Only **which values are present**, so put them in a set.
 
 Now, from each value `x`, walk upwards (`x + 1`, `x + 2`, …) while values are present. Done naively, that's O(n²): for the run 1…n, you'd walk from 1, then again from 2, then from 3, ….
 
 **The fix is to walk only from the *start* of a run.** A value `x` starts a run exactly when `x − 1` is absent. Each run then gets walked once, from its start, so the total walking over all runs is at most n steps.
 
-```java
-public int longestConsecutive(int[] nums) {
-    Set<Integer> present = new HashSet<>();
-    for (int x : nums) present.add(x);
-    int best = 0;
-    for (int x : present) {                       // iterate the SET, so duplicates are already gone
-        if (present.contains(x - 1)) continue;    // x is not the start of a run
-        int length = 1;
-        while (present.contains(x + length)) length++;
-        best = Math.max(best, length);
-    }
-    return best;
+```go
+func longestConsecutive(nums []int) int {
+	present := map[int]bool{}
+	for _, x := range nums {
+		present[x] = true
+	}
+	best := 0
+	for x := range present { // iterate the SET, so duplicates are already gone
+		if present[x-1] { // x is not the start of a run
+			continue
+		}
+		length := 1
+		for present[x+length] {
+			length++
+		}
+		best = max(best, length)
+	}
+	return best
 }
 ```
 
@@ -249,7 +273,7 @@ public int longestConsecutive(int[] nums) {
 
 > **Trap: iterating over `nums` instead of `present`.** With input `[1, 1, 1, …, 1, 2, 3, …, k]`, every one of the duplicate 1s is "the start of a run" and walks the whole run again, which is O(n²). Iterating over the set removes the duplicates first.
 
-The values are within ±10⁹ here, so `x − 1` and `x + length` can't overflow. If keys could be `Integer.MIN_VALUE`, `x − 1` would wrap to `MAX_VALUE`.
+The values are within ±10⁹ here, so `x − 1` and `x + length` can't overflow. Reading a missing key returns `false` and never inserts it, so it's safe to do inside the `range` loop.
 
 ---
 
@@ -259,32 +283,33 @@ The values are within ±10⁹ here, so `x − 1` and `x + length` can't overflow
 
 > Return the smallest positive integer missing from an unsorted array, in **O(n) time and O(1) extra space**. `[3, 4, −1, 1]` → 2; `[7, 8, 9]` → 1.
 
-A `HashSet` gives O(n) time but uses O(n) space. To get O(1) space, find the structure first.
+A hash set gives O(n) time but uses O(n) space. To get O(1) space, find the structure first.
 
 **Observation:** with n elements, the answer is always in `[1, n + 1]`. At best the array holds exactly 1…n, making the answer n + 1; any gap makes it smaller. So only the values 1…n matter, and **there are exactly n slots to record them in: the array itself**. Put value `v` in its "home" slot, index `v − 1`. Afterwards, the first slot `i` that doesn't hold `i + 1` gives the answer.
 
-```java
-public int firstMissingPositive(int[] nums) {
-    int n = nums.length;
-    for (int i = 0; i < n; i++) {
-        // While nums[i] is a value in [1, n] whose home slot doesn't hold it yet, swap it home.
-        // The "home doesn't hold it" check also stops the loop on duplicates.
-        while (nums[i] >= 1 && nums[i] <= n && nums[nums[i] - 1] != nums[i]) {
-            int v = nums[i];
-            nums[i] = nums[v - 1];
-            nums[v - 1] = v;
-        }
-    }
-    for (int i = 0; i < n; i++) {
-        if (nums[i] != i + 1) return i + 1;
-    }
-    return n + 1;
+```go
+func firstMissingPositive(nums []int) int {
+	n := len(nums)
+	for i := range nums {
+		// While nums[i] is a value in [1, n] whose home slot doesn't hold it yet, swap it home.
+		// The "home doesn't hold it" check also stops the loop on duplicates.
+		for nums[i] >= 1 && nums[i] <= n && nums[nums[i]-1] != nums[i] {
+			v := nums[i]
+			nums[i], nums[v-1] = nums[v-1], v
+		}
+	}
+	for i, x := range nums {
+		if x != i+1 {
+			return i + 1
+		}
+	}
+	return n + 1
 }
 ```
 
 **Why the nested `while` is still O(n):** every swap puts at least one value into its home slot, where it stays forever. There are only n slots, so there are at most n swaps over the *whole* run.
 
-**The second way to use the array as storage: sign marks.** If every value is in `[1, n]` and you're allowed to modify the array, mark "value `v` has been seen" by making `nums[v − 1]` negative, and read the original value back with `Math.abs`. Find All Duplicates, in the practice set, uses this.
+**The second way to use the array as storage: sign marks.** If every value is in `[1, n]` and you're allowed to modify the array, mark "value `v` has been seen" by making `nums[v − 1]` negative, and read the original value back as its absolute value. Find All Duplicates, in the practice set, uses this.
 
 ---
 
@@ -296,18 +321,19 @@ public int firstMissingPositive(int[] nums) {
 
 Trying every horizontal position is hopeless: widths can sum to 2·10⁹. **Reframe it:** a line at position x crosses every row *except* the rows with a brick edge at x. So minimising crossings means **finding the position where the most rows have an edge**. Each row's edges are its running sums, excluding the last (that's the wall's outer edge). Count them in a map:
 
-```java
-public int leastBricks(List<List<Integer>> wall) {
-    Map<Integer, Integer> edgesAt = new HashMap<>();   // position -> number of rows with an edge there
-    int mostEdges = 0;
-    for (List<Integer> row : wall) {
-        int position = 0;
-        for (int i = 0; i < row.size() - 1; i++) {     // skip the last brick: its edge is the border
-            position += row.get(i);
-            mostEdges = Math.max(mostEdges, edgesAt.merge(position, 1, Integer::sum));
-        }
-    }
-    return wall.size() - mostEdges;
+```go
+func leastBricks(wall [][]int) int {
+	edgesAt := map[int]int{} // position -> number of rows with an edge there
+	mostEdges := 0
+	for _, row := range wall {
+		position := 0
+		for _, brick := range row[:len(row)-1] { // skip the last brick: its edge is the border
+			position += brick
+			edgesAt[position]++
+			mostEdges = max(mostEdges, edgesAt[position])
+		}
+	}
+	return len(wall) - mostEdges
 }
 ```
 
@@ -320,10 +346,10 @@ O(total number of bricks). **The pattern: invent the key that the question is re
 | Situation | Why a hash table fails | Use instead |
 | :--- | :--- | :--- |
 | You need **order**: nearest key, k-th smallest, everything in a range | Hashing scatters keys deliberately, so it knows nothing about order | Sorting + binary search (Ch 9–10), `TreeMap` (Ch 4 §6, Ch 15) |
-| Keys are small integers | A map works, but costs 10–50× more than an array | Direct addressing: `int[]`, `boolean[]` |
-| Memory is tight with 10⁷ keys | ~40–50 bytes per entry (Ch 2 §7) | Arrays, or sort the data and scan it |
+| Keys are small integers | A map works, but costs 10–50× more than an array | Direct addressing: `[]int`, `[]bool` |
+| Memory is tight with 10⁷ keys | ~20–40 bytes per entry (Ch 2 §7) | Arrays, or sort the data and scan it |
 | Keys are `double` | 0.1 + 0.2 ≠ 0.3, so "equal" keys hash differently | Canonical integer forms (reduced fractions, scaled integers) |
-| Adversarial input | Crafted keys can share buckets | Accept O(log n) per operation via Java's tree buckets; on hackable judges, randomise the hash |
+| Adversarial input | Crafted keys can share buckets | Go's `map` already uses a random seed; randomise any hash you write yourself (Ch 35) |
 
 ---
 
@@ -361,10 +387,10 @@ O(total number of bricks). **The pattern: invent the key that the question is re
 | Inserting before querying, so an element pairs with itself | Query, then insert (Two Sum) |
 | A canonical key that merges different groups | Separators between counts; check both directions |
 | Iterating over the input instead of the set (Longest Consecutive) | Iterate over the set |
-| `map.get(k)` unboxed into `int` when the key is absent | `getOrDefault`, or check for `null` |
-| `map.get(a) == map.get(b)` with counts above 127 | `.equals` or `intValue()` (Ch 3 §13) |
-| Using `int[]` as a key | `String`, `List<Integer>`, a record, or a packed `long` (Ch 3 §15) |
-| A `Map<Character, Integer>` for lowercase letters | `int[26]` |
+| A missing key silently reads as 0, which may also be a real value | `v, ok := m[k]` |
+| Writing to a `nil` map | Create it first: `map[K]V{}` (Ch 4 §5) |
+| Relying on the order of a `range` over a map | Collect the keys and sort them |
+| A `map[byte]int` for lowercase letters | `[26]int` |
 
 ---
 
@@ -386,7 +412,7 @@ O(total number of bricks). **The pattern: invent the key that the question is re
 2. Isomorphic: the mapping must be one-to-one in **both** directions. Use two maps, or the "index of first appearance" key from §2.
 3. All Duplicates: values are in `[1, n]`. Mark "seen v" by negating `nums[v − 1]`. A value whose slot is already negative is a duplicate.
 4. Close Strings: which properties survive both operations (swapping two characters, and relabelling every copy of one letter as another)? The set of letters used, and the *multiset* of counts.
-5. Bad Pairs: count the *good* pairs (`j − i = nums[j] − nums[i]` ⟺ `nums[i] − i = nums[j] − j`) and subtract them from all pairs. Use `long`.
+5. Bad Pairs: count the *good* pairs (`j − i = nums[j] − nums[i]` ⟺ `nums[i] − i = nums[j] − j`) and subtract them from all pairs.
 6. 4Sum II: n ≤ 200, so n⁴ is far too slow. Count every sum `a + b` in a map, then look up `−(c + d)`: n² + n².
 7. Two-Letter Words: pair each word with its reverse. Words like `"gg"` pair with themselves, and at most one leftover one can sit in the middle.
 8. Stretch, Max Points: fix one point and hash the *direction* to every other point, reduced by `gcd` with a fixed sign. `gcd(a, b) = gcd(b, a % b)`, with `gcd(a, 0) = |a|`.
@@ -400,21 +426,22 @@ Contains Dup II → P1 with the last index · Isomorphic → P2 (bijection both 
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Contains Duplicate II</summary>
 
 **Idea.** Worked P1, remembering the past. Keep the **latest** index of each value in a map. For `nums[i]`, the nearest earlier copy is the latest one, so one lookup decides whether some copy is within `k`. Then overwrite the index, since every future copy will be nearer to `i` than to the older ones.
 
-```java
-public boolean containsNearbyDuplicate(int[] nums, int k) {
-    Map<Integer, Integer> lastIndex = new HashMap<>();   // value -> the latest index where it appeared
-    for (int i = 0; i < nums.length; i++) {
-        Integer j = lastIndex.get(nums[i]);
-        if (j != null && i - j <= k) return true;        // the nearest earlier copy is the latest one
-        lastIndex.put(nums[i], i);                       // overwrite: a later copy is always nearer
-    }
-    return false;
+```go
+func containsNearbyDuplicate(nums []int, k int) bool {
+	lastIndex := map[int]int{} // value -> the latest index where it appeared
+	for i, x := range nums {
+		if j, ok := lastIndex[x]; ok && i-j <= k { // the nearest earlier copy is the latest one
+			return true
+		}
+		lastIndex[x] = i // overwrite: a later copy is always nearer
+	}
+	return false
 }
 ```
 
@@ -428,18 +455,24 @@ public boolean containsNearbyDuplicate(int[] nums, int k) {
 
 **Idea.** The canonical key from §2: replace each character by the index where it first appeared, so `"egg"` and `"add"` both become `[0, 1, 1]`. Two strings are isomorphic exactly when their keys are equal. Compare the keys position by position as you build them. Storing `index + 1` lets 0 mean "not seen yet".
 
-```java
-public boolean isIsomorphic(String s, String t) {
-    // Canonical key (§2): replace each character by where it first appeared. Isomorphic strings
-    // have the same key. first[c] = 1 + index of c's first appearance; 0 = not seen yet.
-    int[] firstS = new int[128], firstT = new int[128];   // both strings are ASCII
-    for (int i = 0; i < s.length(); i++) {
-        char a = s.charAt(i), b = t.charAt(i);
-        if (firstS[a] == 0) firstS[a] = i + 1;
-        if (firstT[b] == 0) firstT[b] = i + 1;
-        if (firstS[a] != firstT[b]) return false;         // the two keys differ at position i
-    }
-    return true;
+```go
+func isIsomorphic(s string, t string) bool {
+	// Canonical key (§2): replace each character by where it first appeared. Isomorphic strings
+	// have the same key. first[c] = 1 + index of c's first appearance; 0 = not seen yet.
+	var firstS, firstT [128]int // both strings are ASCII
+	for i := 0; i < len(s); i++ {
+		a, b := s[i], t[i]
+		if firstS[a] == 0 {
+			firstS[a] = i + 1
+		}
+		if firstT[b] == 0 {
+			firstT[b] = i + 1
+		}
+		if firstS[a] != firstT[b] { // the two keys differ at position i
+			return false
+		}
+	}
+	return true
 }
 ```
 
@@ -451,23 +484,26 @@ public boolean isIsomorphic(String s, String t) {
 
 <details><summary>Solution 3 · Find All Duplicates in an Array</summary>
 
-**Idea.** The values are in `[1, n]`, so the array can be its own "seen" table (§4). Value `v` has home slot `v − 1`; mark "v seen" by making that slot negative. When you meet `v` and its home slot is already negative, `v` is a duplicate. `Math.abs` recovers the original value of a slot that was already marked.
+**Idea.** The values are in `[1, n]`, so the array can be its own "seen" table (§4). Value `v` has home slot `v − 1`; mark "v seen" by making that slot negative. When you meet `v` and its home slot is already negative, `v` is a duplicate. The absolute value recovers the original value of a slot that was already marked.
 
-```java
-public List<Integer> findDuplicates(int[] nums) {
-    List<Integer> result = new ArrayList<>();
-    for (int i = 0; i < nums.length; i++) {
-        int v = Math.abs(nums[i]);              // the original value, even if this slot was already marked
-        if (nums[v - 1] < 0) result.add(v);     // v's home slot is marked: v was seen before
-        else nums[v - 1] = -nums[v - 1];        // mark "v seen" by making its home slot negative
-    }
-    return result;
+```go
+func findDuplicates(nums []int) []int {
+	result := []int{}
+	for _, x := range nums {
+		v := max(x, -x) // the original value, even if this slot was already marked
+		if nums[v-1] < 0 {
+			result = append(result, v) // v's home slot is marked: v was seen before
+		} else {
+			nums[v-1] = -nums[v-1] // mark "v seen" by making its home slot negative
+		}
+	}
+	return result
 }
 ```
 
 **Complexity:** O(n) time, O(1) extra space (the output list doesn't count).
 
-**Trap:** Read `Math.abs(nums[i])`, not `nums[i]`: the current slot may already have been negated by an earlier value, and `nums[-v - 1]` would crash. Each value appears at most twice, so each duplicate is reported exactly once. This changes the input; say so in an interview.
+**Trap:** Take the absolute value of `x` first: the current slot may already have been negated by an earlier value, and a negative index panics. (Go has no built-in `abs` for integers; `max(x, -x)` does it.) Each value appears at most twice, so each duplicate is reported exactly once. This changes the input; say so in an interview.
 
 </details>
 
@@ -475,18 +511,24 @@ public List<Integer> findDuplicates(int[] nums) {
 
 **Idea.** Find what the two operations can't change. Swapping two characters changes no counts. Relabelling every `a` as `b` and every `b` as `a` swaps two counts but doesn't change the **set** of letters or the **multiset** of counts. So both must match, and that is also enough. The sorted count array is a canonical key for the multiset (§2).
 
-```java
-public boolean closeStrings(String word1, String word2) {
-    if (word1.length() != word2.length()) return false;
-    int[] count1 = new int[26], count2 = new int[26];
-    for (char c : word1.toCharArray()) count1[c - 'a']++;
-    for (char c : word2.toCharArray()) count2[c - 'a']++;
-    for (int i = 0; i < 26; i++) {
-        if ((count1[i] == 0) != (count2[i] == 0)) return false;   // the SET of letters must match
-    }
-    Arrays.sort(count1);                                          // the multiset of counts must match:
-    Arrays.sort(count2);                                          // sorting makes it a canonical key
-    return Arrays.equals(count1, count2);
+```go
+func closeStrings(word1 string, word2 string) bool {
+	if len(word1) != len(word2) {
+		return false
+	}
+	var count1, count2 [26]int
+	for i := range len(word1) {
+		count1[word1[i]-'a']++
+		count2[word2[i]-'a']++
+	}
+	for i := range count1 {
+		if (count1[i] == 0) != (count2[i] == 0) { // the SET of letters must match
+			return false
+		}
+	}
+	slices.Sort(count1[:]) // the multiset of counts must match:
+	slices.Sort(count2[:]) // sorting makes it a canonical key
+	return count1 == count2
 }
 ```
 
@@ -500,24 +542,23 @@ public boolean closeStrings(String word1, String word2) {
 
 **Idea.** Count by a derived key (§5). A pair is good when `j − i == nums[j] − nums[i]`, which rearranges to `nums[i] − i == nums[j] − j`. So good pairs share the key `nums[i] − i`. Count them with a map, the way Two Sum counts complements, then subtract from all `n(n − 1)/2` pairs.
 
-```java
-public long countBadPairs(int[] nums) {
-    // Good pair: j - i == nums[j] - nums[i], i.e. nums[i] - i == nums[j] - j. Count by that key.
-    Map<Integer, Integer> countOfKey = new HashMap<>();   // nums[i] - i -> how many earlier i have it
-    long good = 0;
-    for (int j = 0; j < nums.length; j++) {
-        int key = nums[j] - j;
-        good += countOfKey.getOrDefault(key, 0);          // every earlier index with this key pairs well with j
-        countOfKey.merge(key, 1, Integer::sum);
-    }
-    long n = nums.length;
-    return n * (n - 1) / 2 - good;                        // all pairs minus the good ones
+```go
+func countBadPairs(nums []int) int64 {
+	// Good pair: j - i == nums[j] - nums[i], i.e. nums[i] - i == nums[j] - j. Count by that key.
+	countOfKey := map[int]int{} // nums[i] - i -> how many earlier i have it
+	good := 0
+	for j, x := range nums {
+		good += countOfKey[x-j] // every earlier index with this key pairs well with j
+		countOfKey[x-j]++
+	}
+	n := len(nums)
+	return int64(n*(n-1)/2 - good) // all pairs minus the good ones
 }
 ```
 
 **Complexity:** O(n) expected time, O(n) space.
 
-**Trap:** With n = 10⁵ there are about 5·10⁹ pairs, which overflows `int`: `good`, `n` and the result must be `long`. Compute `n` as a `long` **before** multiplying. Test `[1, 2, 3, 4, 5]` → 0 (all good).
+**Trap:** With n = 10⁵ there are about 5·10⁹ pairs, more than 32 bits can hold. Go's `int` is fine, and LeetCode's signature asks for an `int64`, so convert once at the end. Test `[1, 2, 3, 4, 5]` → 0 (all good).
 
 </details>
 
@@ -525,23 +566,27 @@ public long countBadPairs(int[] nums) {
 
 **Idea.** Two Sum on pair sums. Count every `a + b` from the first two arrays in a map: n² entries. Then for every `c + d` from the last two arrays, look up how many first-half pairs equal `−(c + d)`. That's 2 · n² work instead of n⁴.
 
-```java
-public int fourSumCount(int[] nums1, int[] nums2, int[] nums3, int[] nums4) {
-    Map<Integer, Integer> countOfSum = new HashMap<>();      // a + b -> how many (i, j) pairs give it
-    for (int a : nums1) {
-        for (int b : nums2) countOfSum.merge(a + b, 1, Integer::sum);
-    }
-    int count = 0;
-    for (int c : nums3) {
-        for (int d : nums4) count += countOfSum.getOrDefault(-(c + d), 0);   // pairs that cancel c + d
-    }
-    return count;
+```go
+func fourSumCount(nums1 []int, nums2 []int, nums3 []int, nums4 []int) int {
+	countOfSum := map[int]int{} // a + b -> how many (i, j) pairs give it
+	for _, a := range nums1 {
+		for _, b := range nums2 {
+			countOfSum[a+b]++
+		}
+	}
+	count := 0
+	for _, c := range nums3 {
+		for _, d := range nums4 {
+			count += countOfSum[-(c + d)] // pairs that cancel c + d; 0 if there are none
+		}
+	}
+	return count
 }
 ```
 
 **Complexity:** O(n²) expected time, O(n²) space.
 
-**Trap:** Add the **count** from the map, not 1: many `(a, b)` pairs can share a sum. With all zeros and n = 200 the answer is 200⁴ = 1.6·10⁹, which still fits in `int`; the values are at most 2²⁸ in size, so no sum overflows either.
+**Trap:** Add the **count** from the map, not 1: many `(a, b)` pairs can share a sum. With all zeros and n = 200 the answer is 200⁴ = 1.6·10⁹.
 
 </details>
 
@@ -549,26 +594,26 @@ public int fourSumCount(int[] nums1, int[] nums2, int[] nums3, int[] nums4) {
 
 **Idea.** Pair each word with its reverse, Two Sum style: if the reverse is waiting unpaired, the two go on opposite ends of the palindrome (+4 letters); otherwise this word waits. At the end, one leftover word with equal letters, like `"gg"`, can sit in the middle (+2). A 26 × 26 array replaces the map.
 
-```java
-public int longestPalindrome(String[] words) {
-    int[][] waiting = new int[26][26];      // waiting[a][b] = unpaired copies of the word "ab"
-    int length = 0;
-    for (String w : words) {
-        int a = w.charAt(0) - 'a', b = w.charAt(1) - 'a';
-        if (waiting[b][a] > 0) {            // its reverse is waiting: pair them, one at each end
-            waiting[b][a]--;
-            length += 4;
-        } else {
-            waiting[a][b]++;                // wait for a partner
-        }
-    }
-    for (int c = 0; c < 26; c++) {
-        if (waiting[c][c] > 0) {            // a leftover word like "gg" can sit alone in the middle
-            length += 2;
-            break;                          // there is only one middle
-        }
-    }
-    return length;
+```go
+func longestPalindrome(words []string) int {
+	var waiting [26][26]int // waiting[a][b] = unpaired copies of the word "ab"
+	length := 0
+	for _, w := range words {
+		a, b := w[0]-'a', w[1]-'a'
+		if waiting[b][a] > 0 { // its reverse is waiting: pair them, one at each end
+			waiting[b][a]--
+			length += 4
+		} else {
+			waiting[a][b]++ // wait for a partner
+		}
+	}
+	for c := range waiting {
+		if waiting[c][c] > 0 { // a leftover word like "gg" can sit alone in the middle
+			length += 2
+			break // there is only one middle
+		}
+	}
+	return length
 }
 ```
 
@@ -582,31 +627,31 @@ public int longestPalindrome(String[] words) {
 
 **Idea.** Fix a point `i`. Every other point lies on a line through `i`, decided by the direction `(dy, dx)`. Reduce the direction by its gcd and give it a fixed sign, so all points on the same line get the same key (§2). The largest count for one key, plus `i` itself, is the best line through `i`. Only points after `i` are needed: the best line is found from its first point.
 
-```java
-record Direction(int dy, int dx) {}                          // equals/hashCode for free: a safe map key
-
-public int maxPoints(int[][] points) {
-    int n = points.length, best = 1;                         // a single point is on a line
-    for (int i = 0; i < n; i++) {
-        Map<Direction, Integer> countOf = new HashMap<>();   // direction from point i -> points that way
-        for (int j = i + 1; j < n; j++) {
-            int dy = points[j][1] - points[i][1], dx = points[j][0] - points[i][0];
-            int g = gcd(dy, dx);                             // never 0: the points are distinct
-            dy /= g;
-            dx /= g;
-            if (dx < 0 || (dx == 0 && dy < 0)) {             // fixed sign: (-1, -2) and (1, 2) are one line
-                dy = -dy;
-                dx = -dx;
-            }
-            int onLine = countOf.merge(new Direction(dy, dx), 1, Integer::sum);
-            best = Math.max(best, onLine + 1);               // + 1 for point i itself
-        }
-    }
-    return best;
+```go
+func maxPoints(points [][]int) int {
+	type Direction struct{ dy, dx int } // compared by value: a safe map key
+	best := 1                           // a single point is on a line
+	for i, p := range points {
+		countOf := map[Direction]int{} // direction from point i -> points that way
+		for _, q := range points[i+1:] {
+			dy, dx := q[1]-p[1], q[0]-p[0]
+			g := gcd(dy, dx) // never 0: the points are distinct
+			d := Direction{dy / g, dx / g}
+			if d.dx < 0 || (d.dx == 0 && d.dy < 0) { // fixed sign: (-1, -2) and (1, 2) are one line
+				d = Direction{-d.dy, -d.dx}
+			}
+			countOf[d]++
+			best = max(best, countOf[d]+1) // + 1 for point i itself
+		}
+	}
+	return best
 }
 
-private int gcd(int a, int b) {
-    return b == 0 ? Math.abs(a) : gcd(b, a % b);
+func gcd(a, b int) int {
+	if b == 0 {
+		return max(a, -a)
+	}
+	return gcd(b, a%b)
 }
 ```
 
@@ -618,31 +663,38 @@ private int gcd(int a, int b) {
 
 <details><summary>Solution Stretch 2 · Minimum Area Rectangle</summary>
 
-**Idea.** Put every point in a `HashSet` for O(1) membership (like Worked P3). Treat every pair of points as the two **opposite** corners of a rectangle with sides parallel to the axes. That needs different x and different y; then the other two corners are `(x1, y2)` and `(x2, y1)`. If both are present, it's a rectangle.
+**Idea.** Put every point in a set for O(1) membership (like Worked P3). Treat every pair of points as the two **opposite** corners of a rectangle with sides parallel to the axes. That needs different x and different y; then the other two corners are `(x1, y2)` and `(x2, y1)`. If both are present, it's a rectangle.
 
-```java
-record Point(int x, int y) {}                                 // a safe HashSet key
-
-public int minAreaRect(int[][] points) {
-    Set<Point> present = new HashSet<>();
-    for (int[] p : points) present.add(new Point(p[0], p[1]));
-    int best = Integer.MAX_VALUE;
-    for (int i = 0; i < points.length; i++) {
-        for (int j = i + 1; j < points.length; j++) {
-            int x1 = points[i][0], y1 = points[i][1], x2 = points[j][0], y2 = points[j][1];
-            if (x1 == x2 || y1 == y2) continue;               // can't be opposite corners
-            if (present.contains(new Point(x1, y2)) && present.contains(new Point(x2, y1))) {   // the other two corners
-                best = Math.min(best, Math.abs(x1 - x2) * Math.abs(y1 - y2));   // at most (4·10^4)²: fits in int
-            }
-        }
-    }
-    return best == Integer.MAX_VALUE ? 0 : best;               // no rectangle at all
+```go
+func minAreaRect(points [][]int) int {
+	type Point struct{ x, y int } // compared by value: a safe map key
+	present := map[Point]bool{}
+	for _, p := range points {
+		present[Point{p[0], p[1]}] = true
+	}
+	best := math.MaxInt
+	for i, p := range points {
+		for _, q := range points[i+1:] {
+			x1, y1, x2, y2 := p[0], p[1], q[0], q[1]
+			if x1 == x2 || y1 == y2 { // can't be opposite corners
+				continue
+			}
+			if present[Point{x1, y2}] && present[Point{x2, y1}] { // the other two corners
+				width, height := max(x1-x2, x2-x1), max(y1-y2, y2-y1)
+				best = min(best, width*height)
+			}
+		}
+	}
+	if best == math.MaxInt { // no rectangle at all
+		return 0
+	}
+	return best
 }
 ```
 
 **Complexity:** O(n²) expected time, O(n) space.
 
-**Trap:** A plain `int[]` key would never match (arrays compare by identity), so use a record. Skip pairs on the same row or column, or every pair would look like a rectangle of area 0. Return 0, not `MAX_VALUE`, when no rectangle exists.
+**Trap:** The points arrive as slices, which can't be map keys, so copy each one into a struct. Skip pairs on the same row or column, or every pair would look like a rectangle of area 0. Return 0, not `math.MaxInt`, when no rectangle exists.
 
 </details>
 
@@ -650,14 +702,14 @@ public int minAreaRect(int[][] points) {
 
 ## 11. Self-test
 
-<details><summary>1. What is the load factor, and why does Java resize at 0.75?</summary>
+<details><summary>1. What is the load factor, and why does a table resize at a limit like 0.75?</summary>
 
 The load factor is entries ÷ buckets, which is the average chain length. Keeping it below a constant keeps every operation O(1) expected. 0.75 balances memory against chain length; resizing roughly doubles the table, so the rehashing cost is amortised O(1) per insert.
 </details>
 
 <details><summary>2. Why is a hash map O(1) "expected" and not O(1) worst case?</summary>
 
-The bound depends on keys spreading evenly over the buckets. Keys that collide (by bad luck, a poor hash function or adversarial input) can make one bucket long. Java's tree buckets cap the worst case at O(log n).
+The bound depends on keys spreading evenly over the buckets. Keys that collide (by bad luck, a poor hash function or adversarial input) can make one bucket long. Go's random seed makes a prepared attack impractical, but it doesn't change the theoretical worst case.
 </details>
 
 <details><summary>3. Give a canonical key for "two strings follow the same pattern" ("egg" and "add" yes, "foo" and "bar" no).</summary>
@@ -681,7 +733,7 @@ No. "Smaller than" needs order, which hashing destroys. That's a job for a sorte
 
 Move on when you can:
 
-* write `MyHashMap` (buckets, load factor, resize) from a blank file and match `java.util.HashMap` on 100 000 random operations;
+* write `MyHashMap` (buckets, load factor, resize) from a blank file and match a built-in map on 100 000 random operations;
 * explain why its operations are O(1) expected, and name two ways that guarantee breaks;
 * write Two Sum, Group Anagrams (both keys), Longest Consecutive Sequence and First Missing Positive from blank files, each in under 10 minutes;
 * for any canonical key you design, argue both directions;

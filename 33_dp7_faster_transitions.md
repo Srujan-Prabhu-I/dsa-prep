@@ -40,38 +40,36 @@ Each speed-up replaces "loop over the range" with "ask a structure about the ran
 1. `best` is **non-decreasing** (more jobs available can't lower the best profit). So the best compatible predecessor is simply the **largest** j that is compatible, with no need to compare candidates.
 2. "Largest j with `end[j − 1] ≤ start`" is a **boundary** in a sorted array: the first index whose end exceeds `start`, which is Ch 10's binary search.
 
-```java
-public int jobScheduling(int[] startTime, int[] endTime, int[] profit) {
-    int n = startTime.length;
-    Integer[] order = new Integer[n];
-    for (int i = 0; i < n; i++) order[i] = i;
-    Arrays.sort(order, (a, b) -> Integer.compare(endTime[a], endTime[b]));
-    int[] ends = new int[n];
-    for (int i = 0; i < n; i++) ends[i] = endTime[order[i]];
+```go
+func jobScheduling(startTime []int, endTime []int, profit []int) int {
+	n := len(startTime)
+	order := make([]int, n)
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int { return cmp.Compare(endTime[a], endTime[b]) })
+	ends := make([]int, n)
+	for i, job := range order {
+		ends[i] = endTime[job]
+	}
 
-    int[] best = new int[n + 1];                        // best[i]: the first i jobs in end order
-    for (int i = 1; i <= n; i++) {
-        int job = order[i - 1];
-        int j = firstGreater(ends, startTime[job]);     // jobs 0..j-1 end at or before this start
-        best[i] = Math.max(best[i - 1], profit[job] + best[j]);
-    }
-    return best[n];
+	best := make([]int, n+1) // best[i]: the first i jobs in end order
+	for i, job := range order {
+		j := firstGreater(ends, startTime[job]) // jobs 0..j-1 end at or before this start
+		best[i+1] = max(best[i], profit[job]+best[j])
+	}
+	return best[n]
 }
 
 // The first index whose value is > x (n if none): Ch 10's boundary search.
-private int firstGreater(int[] a, int x) {
-    int lo = -1, hi = a.length;                       // virtual sentinels: false at -1, true at n
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (a[mid] > x) hi = mid; else lo = mid;
-    }
-    return hi;
+func firstGreater(a []int, x int) int {
+	return sort.Search(len(a), func(i int) bool { return a[i] > x })
 }
 ```
 
-**O(n log n).** Job `i − 1` itself never counts as its own predecessor: its end is greater than its start, so `j ≤ i − 1`. Total profit is at most 5·10⁴ · 10⁴ = 5·10⁸, which fits in an `int`. Check this every time; Events II (practice) doesn't change the bound, but other variants do.
+**O(n log n).** Job `i − 1` itself never counts as its own predecessor: its end is greater than its start, so `j ≤ i − 1`.
 
-**Alternative, in prose.** Sort by *start* and fill from the right: `best[i] = max(best[i + 1], profit[i] + best[first job starting ≥ end[i]])`. Or keep a `TreeMap<endTime, bestProfit>` and use `floorEntry` (Ch 15). All three are the same idea: the predecessors form a sorted prefix, and a monotone `best` makes the boundary the answer.
+**Alternative, in prose.** Sort by *start* and fill from the right: `best[i] = max(best[i + 1], profit[i] + best[first job starting ≥ end[i]])`. Or keep a `TreeMap` from end time to best profit and use `Floor` (Ch 4 §6). All three are the same idea: the predecessors form a sorted prefix, and a monotone `best` makes the boundary the answer.
 
 **"Strict or not?"** This problem allows a job to start at the exact moment the previous one ends, so the boundary is `end ≤ start` (first *greater*). In Two Best Non-Overlapping Events and Events II (practice) the end time is **inclusive**, so the boundary becomes `end < start` (first *greater or equal*). One character, and the most common bug in this family.
 
@@ -89,20 +87,23 @@ private int firstGreater(int[] a, int x) {
 
 **Why the deque is still correct (dominance, Ch 12 §5).** If j < j′ and `score[j] ≤ score[j′]`, then j can never be the window max again: j′ is at least as good *and* leaves the window later. So the deque holds indices with **strictly decreasing** scores, and the front is the max.
 
-```java
-public int maxResult(int[] nums, int k) {
-    int n = nums.length;
-    int[] score = new int[n];
-    score[0] = nums[0];
-    ArrayDeque<Integer> window = new ArrayDeque<>();   // indices; scores strictly decreasing front to back
-    window.add(0);
-    for (int i = 1; i < n; i++) {
-        if (window.peekFirst() < i - k) window.pollFirst();               // left the window [i-k, i-1]
-        score[i] = nums[i] + score[window.peekFirst()];
-        while (!window.isEmpty() && score[window.peekLast()] <= score[i]) window.pollLast();   // dominated
-        window.addLast(i);
-    }
-    return score[n - 1];
+```go
+func maxResult(nums []int, k int) int {
+	n := len(nums)
+	score := make([]int, n)
+	score[0] = nums[0]
+	window := []int{0} // indices; scores strictly decreasing front to back
+	for i := 1; i < n; i++ {
+		if window[0] < i-k { // left the window [i-k, i-1]
+			window = window[1:]
+		}
+		score[i] = nums[i] + score[window[0]]
+		for len(window) > 0 && score[window[len(window)-1]] <= score[i] { // dominated
+			window = window[:len(window)-1]
+		}
+		window = append(window, i)
+	}
+	return score[n-1]
 }
 ```
 
@@ -118,23 +119,30 @@ public int maxResult(int[] nums, int k) {
 
 The answer is `max(best[i])` over all i, because the subsequence can end anywhere. This is Jump Game VI with two changes: the `max(0, …)` lets a subsequence start fresh (Kadane's idea, Ch 27), and the answer is a max over all ends.
 
-```java
-public int constrainedSubsetSum(int[] nums, int k) {
-    int n = nums.length, answer = Integer.MIN_VALUE;
-    int[] best = new int[n];
-    ArrayDeque<Integer> window = new ArrayDeque<>();
-    for (int i = 0; i < n; i++) {
-        if (!window.isEmpty() && window.peekFirst() < i - k) window.pollFirst();
-        best[i] = nums[i] + (window.isEmpty() ? 0 : Math.max(0, best[window.peekFirst()]));
-        answer = Math.max(answer, best[i]);
-        while (!window.isEmpty() && best[window.peekLast()] <= best[i]) window.pollLast();
-        window.addLast(i);
-    }
-    return answer;
+```go
+func constrainedSubsetSum(nums []int, k int) int {
+	answer := math.MinInt
+	best := make([]int, len(nums))
+	window := []int{}
+	for i, x := range nums {
+		if len(window) > 0 && window[0] < i-k {
+			window = window[1:]
+		}
+		best[i] = x
+		if len(window) > 0 {
+			best[i] += max(0, best[window[0]])
+		}
+		answer = max(answer, best[i])
+		for len(window) > 0 && best[window[len(window)-1]] <= best[i] {
+			window = window[:len(window)-1]
+		}
+		window = append(window, i)
+	}
+	return answer
 }
 ```
 
-**Sums fit in `int`:** at most 10⁵ · 10⁴ = 10⁹. With a larger bound, this is where `long` is needed.
+**Sums** are at most 10⁵ · 10⁴ = 10⁹, which even fits in 32 bits.
 
 **Min instead of max** (minimum cost to reach i using a jump of at most k) is the same deque with the comparison flipped. Delivering Boxes (stretch) applies it to a cost with an extra prefix-sum term.
 
@@ -150,21 +158,24 @@ public int constrainedSubsetSum(int[] nums, int k) {
 
 **The shape:** we don't need the max, just **whether any** state in a window is true. "Any" is "count > 0", and the count of trues in a window is a difference of **prefix counts** over the `reach` array itself, built as we go. The window ends at `j − minJump < j`, so its prefix count is already known when we reach j.
 
-```java
-public boolean canReach(String s, int minJump, int maxJump) {
-    int n = s.length();
-    boolean[] reach = new boolean[n];
-    int[] reachedBefore = new int[n + 1];          // reachedBefore[x] = how many of 0..x-1 are reachable
-    reach[0] = true;
-    reachedBefore[1] = 1;
-    for (int j = 1; j < n; j++) {
-        int lo = j - maxJump, hi = j - minJump;    // i must lie in [lo, hi]
-        if (s.charAt(j) == '0' && hi >= 0) {
-            reach[j] = reachedBefore[hi + 1] - reachedBefore[Math.max(lo, 0)] > 0;
-        }
-        reachedBefore[j + 1] = reachedBefore[j] + (reach[j] ? 1 : 0);
-    }
-    return reach[n - 1];
+```go
+func canReach(s string, minJump int, maxJump int) bool {
+	n := len(s)
+	reach := make([]bool, n)
+	reachedBefore := make([]int, n+1) // reachedBefore[x] = how many of 0..x-1 are reachable
+	reach[0] = true
+	reachedBefore[1] = 1
+	for j := 1; j < n; j++ {
+		lo, hi := j-maxJump, j-minJump // i must lie in [lo, hi]
+		if s[j] == '0' && hi >= 0 {
+			reach[j] = reachedBefore[hi+1]-reachedBefore[max(lo, 0)] > 0
+		}
+		reachedBefore[j+1] = reachedBefore[j]
+		if reach[j] {
+			reachedBefore[j+1]++
+		}
+	}
+	return reach[n-1]
 }
 ```
 
@@ -185,26 +196,28 @@ public boolean canReach(String s, int minJump, int maxJump) {
 
 **The slow version** is states (n·k = 10⁶) × transition (up to n) = 10⁹. **The shape:** the sum reads a **contiguous range of the previous row**, `ways[i − 1][j − i + 1 .. j]`. So build the previous row's prefix sums once, and each entry costs O(1):
 
-```java
-public int kInversePairs(int n, int k) {
-    final int MOD = 1_000_000_007;
-    long[] prev = new long[k + 1];                 // row i = 1: only the identity, with 0 pairs
-    prev[0] = 1;
-    for (int i = 2; i <= n; i++) {
-        long[] prefix = new long[k + 2];           // prefix[x] = prev[0] + … + prev[x - 1]
-        for (int x = 0; x <= k; x++) prefix[x + 1] = (prefix[x] + prev[x]) % MOD;
-        long[] cur = new long[k + 1];
-        for (int j = 0; j <= k; j++) {
-            int from = Math.max(0, j - (i - 1));   // the range prev[from .. j]
-            cur[j] = (prefix[j + 1] - prefix[from] + MOD) % MOD;
-        }
-        prev = cur;
-    }
-    return (int) prev[k];
+```go
+func kInversePairs(n int, k int) int {
+	const mod = 1_000_000_007
+	prev := make([]int, k+1) // row i = 1: only the identity, with 0 pairs
+	prev[0] = 1
+	for i := 2; i <= n; i++ {
+		prefix := make([]int, k+2) // prefix[x] = prev[0] + … + prev[x-1]
+		for x, ways := range prev {
+			prefix[x+1] = (prefix[x] + ways) % mod
+		}
+		cur := make([]int, k+1)
+		for j := range cur {
+			from := max(0, j-(i-1)) // the range prev[from..j]
+			cur[j] = (prefix[j+1] - prefix[from] + mod) % mod
+		}
+		prev = cur
+	}
+	return prev[k]
 }
 ```
 
-**O(n·k) = 10⁶.** **`+ MOD` before `% MOD`:** both prefix values are already reduced, so their difference can be negative (Ch 18 §4). **Alternative, in prose:** the sliding form `cur[j] = cur[j − 1] + prev[j] − prev[j − i]` (when j − i ≥ 0) is the same sum maintained incrementally, without a prefix array.
+**O(n·k) = 10⁶.** **`+ mod` before `% mod`:** both prefix values are already reduced, so their difference can be negative (Ch 18 §4). **Alternative, in prose:** the sliding form `cur[j] = cur[j − 1] + prev[j] − prev[j − i]` (when j − i ≥ 0) is the same sum maintained incrementally, without a prefix array.
 
 ---
 
@@ -237,7 +250,7 @@ public int kInversePairs(int n, int k) {
 | The window's ends don't both move forward | The deque's "leaves later" argument fails | A segment tree (Ch 34) or a `TreeMap` multiset (Ch 15) |
 | The constraint is on a **value**, e.g. "previous element smaller" | The range isn't contiguous in index order | Sort by value, or index a Fenwick tree by value (Ch 34) |
 | A max over a window *with deletions in the middle* | A deque only removes from the ends | A `TreeMap` multiset (Ch 15) |
-| Sums mod p, then a difference | Negative intermediate | `(a − b + MOD) % MOD` |
+| Sums mod p, then a difference | Negative intermediate | `(a − b + mod) % mod` |
 
 ---
 
@@ -265,8 +278,8 @@ public int kInversePairs(int n, int k) {
 | Pushing i into the deque before reading the max | Expire, read, then push |
 | Storing **values** in the deque | Store **indices**; you need them to expire the front |
 | Off-by-one in prefix arrays | `prefix[x]` = the sum of the first x entries; the range `[lo, hi]` is `prefix[hi + 1] − prefix[lo]` |
-| Clamping a window start below 0 | `Math.max(lo, 0)`, and skip windows with `hi < 0` |
-| Sorting job indices with `int[]` and a comparator | Use `Integer[]` (Ch 3), or sort `int[][]` rows |
+| Clamping a window start below 0 | `max(lo, 0)`, and skip windows with `hi < 0` |
+| Sorting `startTime`, `endTime` and `profit` separately | The jobs fall apart. Sort a slice of indices, or a slice of structs |
 
 ---
 
@@ -285,56 +298,45 @@ public int kInversePairs(int n, int k) {
 1. Two Best Events: at most two events, and the end time is inclusive. Sort by start time, build a **suffix max** of values, and for each event binary search for the first event starting after its end.
 2. Events II: F1 with a count. `best[i][c]` = the most value using the first i events (by end) and at most c of them. n·k ≤ 10⁶, so the extra dimension is affordable. End times are inclusive.
 3. 3 Subarrays: compute every window sum of length k (Ch 8). Then `bestLeft[i]` = the index of the best window starting at or before i, and `bestRight[i]` the same from the right. Try every middle window. Ties must pick the lexicographically smallest indices, so compare with `>` on the left and `>=` on the right.
-4. Target String: all words have the same length, so only the **column** matters. Precount `cnt[col][letter]`. `ways[i][col]` = the ways to form the first i characters of target using columns before col. Mod 10⁹ + 7, with `long`.
-5. Rectangle ≤ K: fix the top and bottom rows, and compress the band into one array of column sums. Now find the largest subarray sum ≤ k: for each prefix sum P, you want the smallest earlier prefix ≥ P − k, which is a `TreeSet.ceiling` (Ch 15). Loop over the smaller dimension.
+4. Target String: all words have the same length, so only the **column** matters. Precount `cnt[col][letter]`. `ways[i][col]` = the ways to form the first i characters of target using columns before col. Mod 10⁹ + 7.
+5. Rectangle ≤ K: fix the top and bottom rows, and compress the band into one array of column sums. Now find the largest subarray sum ≤ k: for each prefix sum P, you want the smallest earlier prefix ≥ P − k, which is `Ceiling` on a `TreeMap` (Ch 4 §6). Loop over the smaller dimension.
 6. Stretch, Delivering Boxes: `trips[i]` = the minimum trips to deliver the first i boxes. The last trip carries boxes j..i−1, limited by count and weight (a window whose left edge only moves right). Its cost is 2 + (the number of port changes inside it), which is a prefix-sum difference. Minimise `trips[j] − changes[j]` over the window with a deque.
 7. Stretch, Music Playlists: `ways[i][j]` = playlists of length i using exactly j distinct songs. The i-th song is either new (n − (j − 1) choices) or a replay of one of the j songs not played in the last k slots (max(j − k, 0) choices).
 </details>
 
 <details><summary>Key</summary>
 
-Two Best Events → sort + suffix max + binary search · Events II → F1 with k · 3 Subarrays → best-left / best-right prefix arrays + reconstruction · Target String → precount letters per column, then DP · Rectangle ≤ K → fix the row pair + TreeSet of prefix sums · Delivering Boxes → F2 with prefix costs · Music Playlists → counting DP with a reuse constraint
+Two Best Events → sort + suffix max + binary search · Events II → F1 with k · 3 Subarrays → best-left / best-right prefix arrays + reconstruction · Target String → precount letters per column, then DP · Rectangle ≤ K → fix the row pair + an ordered set of prefix sums · Delivering Boxes → F2 with prefix costs · Music Playlists → counting DP with a reuse constraint
 </details>
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Two Best Non-Overlapping Events</summary>
 
 **Idea.** Sort the events by start time and build a **suffix max** of the values: `suffixBest[i]` = the best single event among events i onward. For each event e, the events that may come after it are exactly those starting after e's end, which is a suffix of the sorted order. Binary search for where that suffix begins and add its best value.
 
-```java
-public int maxTwoEvents(int[][] events) {
-    int n = events.length;
-    Arrays.sort(events, (a, b) -> Integer.compare(a[0], b[0]));    // by start time
-    int[] starts = new int[n];
-    for (int i = 0; i < n; i++) starts[i] = events[i][0];
-    int[] suffixBest = new int[n + 1];                 // suffixBest[i] = best value among events i..n-1
-    for (int i = n - 1; i >= 0; i--) suffixBest[i] = Math.max(suffixBest[i + 1], events[i][2]);
-
-    int answer = 0;
-    for (int[] e : events) {
-        int j = firstGreater(starts, e[1]);            // first event starting AFTER e ends (end is inclusive)
-        answer = Math.max(answer, e[2] + suffixBest[j]);   // suffixBest[n] = 0: e alone
-    }
-    return answer;
-}
-
-// The first index whose value is > x (n if none): Ch 10's boundary search.
-private int firstGreater(int[] a, int x) {
-    int lo = -1, hi = a.length;
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (a[mid] > x) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func maxTwoEvents(events [][]int) int {
+	n := len(events)
+	slices.SortFunc(events, func(a, b []int) int { return cmp.Compare(a[0], b[0]) }) // by start time
+	suffixBest := make([]int, n+1)                                                   // suffixBest[i] = best value among events i..n-1
+	for i := n - 1; i >= 0; i-- {
+		suffixBest[i] = max(suffixBest[i+1], events[i][2])
+	}
+	answer := 0
+	for _, e := range events {
+		j := sort.Search(n, func(i int) bool { return events[i][0] > e[1] }) // first event starting AFTER e ends (end is inclusive)
+		answer = max(answer, e[2]+suffixBest[j])                             // suffixBest[n] = 0: e alone
+	}
+	return answer
 }
 ```
 
 **Complexity:** O(n log n) time, O(n) space.
 
-**Trap:** The end time is **inclusive**: an event ending at 3 and one starting at 3 overlap, so search for the first start **greater** than the end. `suffixBest[n] = 0` covers "attend only e". Two values are at most 2·10⁶, so `int` is enough.
+**Trap:** The end time is **inclusive**: an event ending at 3 and one starting at 3 overlap, so search for the first start **greater** than the end. `suffixBest[n] = 0` covers "attend only e".
 
 </details>
 
@@ -342,38 +344,26 @@ private int firstGreater(int[] a, int x) {
 
 **Idea.** Worked F1 with a count. Sort by end time. `best[i][c]` = the most value using the first i events with at most c of them. The i-th event is skipped, or taken together with the best from the events that end strictly before it starts. Those events form a prefix of the sorted order, so a binary search finds where it ends, once per event.
 
-```java
-public int maxValue(int[][] events, int k) {
-    int n = events.length;
-    Arrays.sort(events, (a, b) -> Integer.compare(a[1], b[1]));    // by end time
-    int[] ends = new int[n];
-    for (int i = 0; i < n; i++) ends[i] = events[i][1];
-
-    int[][] best = new int[n + 1][k + 1];              // best[i][c]: the first i events, at most c of them
-    for (int i = 1; i <= n; i++) {
-        int[] e = events[i - 1];
-        int j = firstAtLeast(ends, e[0]);              // events 0..j-1 end strictly before e starts
-        for (int c = 1; c <= k; c++) {
-            best[i][c] = Math.max(best[i - 1][c], e[2] + best[j][c - 1]);   // skip e, or take it
-        }
-    }
-    return best[n][k];
-}
-
-// The first index whose value is >= x (n if none).
-private int firstAtLeast(int[] a, int x) {
-    int lo = -1, hi = a.length;
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (a[mid] >= x) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func maxValue(events [][]int, k int) int {
+	n := len(events)
+	slices.SortFunc(events, func(a, b []int) int { return cmp.Compare(a[1], b[1]) }) // by end time
+	best := make([][]int, n+1)                                                       // best[i][c]: the first i events, at most c of them
+	best[0] = make([]int, k+1)
+	for i, e := range events {
+		best[i+1] = make([]int, k+1)
+		j := sort.Search(n, func(x int) bool { return events[x][1] >= e[0] }) // events 0..j-1 end strictly before e starts
+		for c := 1; c <= k; c++ {
+			best[i+1][c] = max(best[i][c], e[2]+best[j][c-1]) // skip e, or take it
+		}
+	}
+	return best[n][k]
 }
 ```
 
 **Complexity:** O(n log n + n · k) time, at most about 10⁶ cells. O(n · k) space.
 
-**Trap:** End times are inclusive, so the boundary is `end < start`: search for the first end **at least** `start` (first-greater-or-equal), not first-greater. That one character is the bug F1 warns about. k ≤ 1000 here (because k ≤ n and n · k ≤ 10⁶), so the total is at most 10⁹ and fits in an `int`.
+**Trap:** End times are inclusive, so the boundary is `end < start`: search for the first end **at least** `start` (first-greater-or-equal), not first-greater. That one character is the bug F1 warns about.
 
 </details>
 
@@ -381,41 +371,52 @@ private int firstAtLeast(int[] a, int x) {
 
 **Idea.** Compute every window sum of length k. Then `bestLeft[i]` = the best window starting at or before i, and `bestRight[i]` = the best starting at or after i. Try every middle window `mid`: the left window must start by `mid − k` and the right one at `mid + k` or later, so both partners are a single lookup. Each window is a predecessor range of the form "a prefix" or "a suffix", built once.
 
-```java
-public int[] maxSumOfThreeSubarrays(int[] nums, int k) {
-    int n = nums.length, w = n - k + 1;                // w windows; window i is nums[i..i+k-1]
-    int[] sum = new int[w];
-    int run = 0;
-    for (int i = 0; i < n; i++) {                      // sliding window sums (Ch 8)
-        run += nums[i];
-        if (i >= k) run -= nums[i - k];
-        if (i >= k - 1) sum[i - k + 1] = run;
-    }
-    int[] bestLeft = new int[w];                       // bestLeft[i] = best window starting at or before i
-    for (int i = 1; i < w; i++)
-        bestLeft[i] = sum[i] > sum[bestLeft[i - 1]] ? i : bestLeft[i - 1];      // '>': keep the earlier on ties
-    int[] bestRight = new int[w];                      // bestRight[i] = best window starting at or after i
-    bestRight[w - 1] = w - 1;
-    for (int i = w - 2; i >= 0; i--)
-        bestRight[i] = sum[i] >= sum[bestRight[i + 1]] ? i : bestRight[i + 1];  // '>=': prefer the earlier
+```go
+func maxSumOfThreeSubarrays(nums []int, k int) []int {
+	w := len(nums) - k + 1 // w windows; window i is nums[i..i+k-1]
+	sum := make([]int, w)
+	run := 0
+	for i, x := range nums { // sliding window sums (Ch 8)
+		run += x
+		if i >= k {
+			run -= nums[i-k]
+		}
+		if i >= k-1 {
+			sum[i-k+1] = run
+		}
+	}
+	bestLeft := make([]int, w) // bestLeft[i] = best window starting at or before i
+	for i := 1; i < w; i++ {
+		bestLeft[i] = bestLeft[i-1]
+		if sum[i] > sum[bestLeft[i]] { // '>': keep the earlier on ties
+			bestLeft[i] = i
+		}
+	}
+	bestRight := make([]int, w) // bestRight[i] = best window starting at or after i
+	bestRight[w-1] = w - 1
+	for i := w - 2; i >= 0; i-- {
+		bestRight[i] = bestRight[i+1]
+		if sum[i] >= sum[bestRight[i]] { // '>=': prefer the earlier
+			bestRight[i] = i
+		}
+	}
 
-    int[] answer = null;
-    int bestTotal = -1;
-    for (int mid = k; mid + k < w; mid++) {            // the middle window, with room on both sides
-        int left = bestLeft[mid - k], right = bestRight[mid + k];
-        int total = sum[left] + sum[mid] + sum[right];
-        if (total > bestTotal) {                       // '>': the first (smallest) middle wins ties
-            bestTotal = total;
-            answer = new int[]{left, mid, right};
-        }
-    }
-    return answer;
+	var answer []int
+	bestTotal := -1
+	for mid := k; mid+k < w; mid++ { // the middle window, with room on both sides
+		left, right := bestLeft[mid-k], bestRight[mid+k]
+		if total := sum[left] + sum[mid] + sum[right]; total > bestTotal { // '>': the first (smallest) middle wins ties
+			bestTotal = total
+			answer = []int{left, mid, right}
+		}
+	}
+	return answer
 }
 ```
 
 **Complexity:** O(n) time and space.
 
-**Trap:** Ties must give the lexicographically smallest indices. Use `>` when building `bestLeft` (keep the earlier window), `>=` when building `bestRight` from the right (move to the earlier window), and `>` when comparing middles. All three windows together are part of the array, so their sum is at most 2·10⁴ · 65 535 ≈ 1.3·10⁹, which fits in an `int`.
+**Trap:** Ties must give the lexicographically smallest indices. Use `>` when building `bestLeft` (keep the earlier window), `>=` when building `bestRight` from the right (move to the earlier window), and `>` when comparing middles.
 
 </details>
 
@@ -423,70 +424,82 @@ public int[] maxSumOfThreeSubarrays(int[] nums, int k) {
 
 **Idea.** All words have the same length, so the only thing that matters about a choice is its **column**. Count `cnt[col][letter]` once. `ways[i][col]` = the ways to form the first i characters of target using only columns before col. Column col is either not used for character i − 1, or character i − 1 is taken from column col (in `cnt` ways) after the first i − 1 characters used columns before col. The slow version would sum over every earlier column; carrying `ways[i][col]` forward is that sum kept as a running prefix.
 
-```java
-public int numWays(String[] words, String target) {
-    final int MOD = 1_000_000_007;
-    int len = words[0].length(), m = target.length();
-    int[][] cnt = new int[len][26];                    // cnt[col][letter] over all words
-    for (String w : words)
-        for (int col = 0; col < len; col++) cnt[col][w.charAt(col) - 'a']++;
-
-    long[][] ways = new long[m + 1][len + 1];          // ways[i][col]: first i target chars, using columns < col
-    for (int col = 0; col <= len; col++) ways[0][col] = 1;     // the empty prefix: one way
-    for (int i = 1; i <= m; i++) {
-        int letter = target.charAt(i - 1) - 'a';
-        for (int col = 0; col < len; col++) {
-            // column col unused for char i-1, or char i-1 taken from column col
-            ways[i][col + 1] = (ways[i][col] + ways[i - 1][col] * cnt[col][letter]) % MOD;
-        }
-    }
-    return (int) ways[m][len];
+```go
+func numWays(words []string, target string) int {
+	const mod = 1_000_000_007
+	n, m := len(words[0]), len(target)
+	count := make([][26]int, n) // count[col][letter] over all words
+	for _, w := range words {
+		for col := range w {
+			count[col][w[col]-'a']++
+		}
+	}
+	ways := make([][]int, m+1) // ways[i][col]: first i target chars, using columns < col
+	for i := range ways {
+		ways[i] = make([]int, n+1)
+	}
+	for col := range ways[0] {
+		ways[0][col] = 1 // the empty prefix: one way
+	}
+	for i := 1; i <= m; i++ {
+		letter := target[i-1] - 'a'
+		for col := range n {
+			// column col unused for char i-1, or char i-1 taken from column col
+			ways[i][col+1] = (ways[i][col] + ways[i-1][col]*count[col][letter]) % mod
+		}
+	}
+	return ways[m][n]
 }
 ```
 
 **Complexity:** O(m · len) time and space (10⁶ cells), plus O(words · len) to count.
 
-**Trap:** `ways[i - 1][col] * cnt[col][letter]` can reach about 10⁹ · 1000, so both are `long` and the result is reduced every step. `ways[0][col] = 1` for every col, not only col 0: the empty prefix can be "finished" before any column.
+**Trap:** `ways[i-1][col] * count[col][letter]` can reach about 10⁹ · 1000, so reduce at every step. `ways[0][col] = 1` for every col, not only col 0: the empty prefix can be "finished" before any column.
 
 </details>
 
 <details><summary>Solution 5 · Max Sum of Rectangle No Larger Than K</summary>
 
-**Idea.** Fix a top row and a bottom row and squash the band between them into one array of column sums. Now the question is the largest subarray sum ≤ k. For each prefix sum P, the best start is the **smallest** earlier prefix that is ≥ `P − k`, which a `TreeSet.ceiling` finds. Loop the row pairs over the smaller dimension, so the log factor applies to the bigger one.
+**Idea.** Fix a top row and a bottom row and squash the band between them into one array of column sums. Now the question is the largest subarray sum ≤ k. For each prefix sum P, the best start is the **smallest** earlier prefix that is ≥ `P − k`, which `Ceiling` on a `TreeMap` finds. Loop the row pairs over the smaller dimension, so the log factor applies to the bigger one.
 
-```java
-public int maxSumSubmatrix(int[][] matrix, int k) {
-    int rows = matrix.length, cols = matrix[0].length;
-    if (rows > cols) {                                 // loop over pairs of the SMALLER dimension
-        int[][] t = new int[cols][rows];
-        for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) t[c][r] = matrix[r][c];
-        matrix = t;
-        rows = matrix.length;
-        cols = matrix[0].length;
-    }
-    int best = Integer.MIN_VALUE;
-    for (int top = 0; top < rows; top++) {
-        int[] band = new int[cols];                    // band[c] = sum of column c over rows top..bottom
-        for (int bottom = top; bottom < rows; bottom++) {
-            for (int c = 0; c < cols; c++) band[c] += matrix[bottom][c];
-            TreeSet<Integer> prefixes = new TreeSet<>();
-            prefixes.add(0);                           // the empty prefix
-            int prefix = 0;
-            for (int c = 0; c < cols; c++) {
-                prefix += band[c];
-                Integer earlier = prefixes.ceiling(prefix - k);   // smallest earlier prefix >= prefix - k
-                if (earlier != null) best = Math.max(best, prefix - earlier);
-                prefixes.add(prefix);
-            }
-        }
-    }
-    return best;
+```go
+// uses TreeMap (Ch 4 §6)
+func maxSumSubmatrix(matrix [][]int, k int) int {
+	rows, cols := len(matrix), len(matrix[0])
+	if rows > cols { // loop over pairs of the SMALLER dimension: transpose first
+		t := make([][]int, cols)
+		for c := range t {
+			t[c] = make([]int, rows)
+			for r := range rows {
+				t[c][r] = matrix[r][c]
+			}
+		}
+		matrix, rows, cols = t, cols, rows
+	}
+	best := math.MinInt
+	for top := range rows {
+		band := make([]int, cols) // band[c] = sum of column c over rows top..bottom
+		for bottom := top; bottom < rows; bottom++ {
+			prefixes := NewTreeMap[int, bool](cmp.Compare[int]) // used as an ordered set
+			prefixes.Put(0, true)                               // the empty prefix
+			prefix := 0
+			for c := range cols {
+				band[c] += matrix[bottom][c]
+				prefix += band[c]
+				if e := prefixes.Ceiling(prefix - k); e != nil { // smallest earlier prefix >= prefix - k
+					best = max(best, prefix-e.Key)
+				}
+				prefixes.Put(prefix, true)
+			}
+		}
+	}
+	return best
 }
 ```
 
 **Complexity:** O(min² · max · log max) time, where min and max are the two dimensions. O(max) space.
 
-**Trap:** Put 0 in the set before the scan, so a subarray that starts at column 0 is counted. Kadane's algorithm doesn't work here: the best sum ≤ k is not the best sum overall. Sums are at most 100 · 100 · 100 = 10⁶, so `int` is fine.
+**Trap:** Put 0 in the set before the scan, so a subarray that starts at column 0 is counted. Kadane's algorithm doesn't work here: the best sum ≤ k is not the best sum overall.
 
 </details>
 
@@ -494,37 +507,42 @@ public int maxSumSubmatrix(int[][] matrix, int k) {
 
 **Idea.** `trips[i]` = the fewest trips to deliver the first i boxes. The last trip carries boxes j..i−1 and costs 2 (out and back) plus the number of port changes inside it, `changes[i − 1] − changes[j]`. So `trips[i] = changes[i − 1] + 2 + min over j of (trips[j] − changes[j])`. The allowed j's (by box count and by weight) form a window whose left edge only moves right, so a monotonic deque gives the min, as in Worked F2a.
 
-```java
-public int boxDelivering(int[][] boxes, int portsCount, int maxBoxes, int maxWeight) {
-    int n = boxes.length;
-    int[] changes = new int[n];                    // changes[x] = port changes between consecutive boxes 0..x
-    long[] weight = new long[n + 1];               // weight[x] = total weight of boxes 0..x-1
-    for (int x = 0; x < n; x++) {
-        if (x > 0) changes[x] = changes[x - 1] + (boxes[x][0] != boxes[x - 1][0] ? 1 : 0);
-        weight[x + 1] = weight[x] + boxes[x][1];
-    }
-    int[] trips = new int[n + 1];                  // trips[i] = fewest trips to deliver the first i boxes
-    ArrayDeque<Integer> window = new ArrayDeque<>();   // candidate j's; key(j) = trips[j] - changes[j] increasing
-    for (int i = 1; i <= n; i++) {
-        int j = i - 1;                             // the last trip may start at box i-1: a new candidate
-        while (!window.isEmpty() && key(trips, changes, window.peekLast()) >= key(trips, changes, j)) window.pollLast();
-        window.addLast(j);
-        while (i - window.peekFirst() > maxBoxes || weight[i] - weight[window.peekFirst()] > maxWeight)
-            window.pollFirst();                    // the trip j..i-1 is too big: j left the window for good
-        // last trip carries boxes j..i-1: 2 trips (out and back) + the port changes inside it
-        trips[i] = key(trips, changes, window.peekFirst()) + changes[i - 1] + 2;
-    }
-    return trips[n];
-}
-
-private int key(int[] trips, int[] changes, int j) {
-    return trips[j] - changes[j];
+```go
+func boxDelivering(boxes [][]int, portsCount int, maxBoxes int, maxWeight int) int {
+	n := len(boxes)
+	changes := make([]int, n)  // changes[x] = port changes between consecutive boxes 0..x
+	weight := make([]int, n+1) // weight[x] = total weight of boxes 0..x-1
+	for x, box := range boxes {
+		if x > 0 {
+			changes[x] = changes[x-1]
+			if box[0] != boxes[x-1][0] {
+				changes[x]++
+			}
+		}
+		weight[x+1] = weight[x] + box[1]
+	}
+	trips := make([]int, n+1) // trips[i] = fewest trips to deliver the first i boxes
+	key := func(j int) int { return trips[j] - changes[j] }
+	window := []int{} // candidate j's, with key(j) increasing
+	for i := 1; i <= n; i++ {
+		j := i - 1 // the last trip may start at box i-1: a new candidate
+		for len(window) > 0 && key(window[len(window)-1]) >= key(j) {
+			window = window[:len(window)-1]
+		}
+		window = append(window, j)
+		for i-window[0] > maxBoxes || weight[i]-weight[window[0]] > maxWeight {
+			window = window[1:] // the trip from window[0] is too big: it left the window for good
+		}
+		// last trip carries boxes window[0]..i-1: 2 trips (out and back) + the port changes inside it
+		trips[i] = key(window[0]) + changes[i-1] + 2
+	}
+	return trips[n]
 }
 ```
 
 **Complexity:** O(n) time: each j enters and leaves the deque once. O(n) space.
 
-**Trap:** Total weights reach 10⁵ · 10⁵ = 10¹⁰, so the weight prefix array is `long`. Store **indices** in the deque, not keys, because expiring the front needs the index. The new candidate j = i − 1 is always a valid start (one box always fits), so the window is never empty when you read it.
+**Trap:** Store **indices** in the deque, not keys, because expiring the front needs the index. The new candidate j = i − 1 is always a valid start (one box always fits), so the window is never empty when you read it.
 
 </details>
 
@@ -532,25 +550,28 @@ private int key(int[] trips, int[] changes, int j) {
 
 **Idea.** `ways[i][j]` = playlists of length i that use exactly j different songs. The i-th song is either new (any of the `n − (j − 1)` songs not yet used) or a replay. A replay must not be one of the last k songs played, and those k are all different, so `j − k` songs are allowed (or none if j ≤ k). The answer is `ways[goal][n]`.
 
-```java
-public int numMusicPlaylists(int n, int goal, int k) {
-    final int MOD = 1_000_000_007;
-    long[][] ways = new long[goal + 1][n + 1];        // ways[i][j]: length i, exactly j different songs
-    ways[0][0] = 1;
-    for (int i = 1; i <= goal; i++) {
-        for (int j = 1; j <= Math.min(i, n); j++) {
-            long fresh = ways[i - 1][j - 1] * (n - (j - 1));       // a song never played before
-            long replay = ways[i - 1][j] * Math.max(j - k, 0);     // an old song not among the last k
-            ways[i][j] = (fresh + replay) % MOD;
-        }
-    }
-    return (int) ways[goal][n];
+```go
+func numMusicPlaylists(n int, goal int, k int) int {
+	const mod = 1_000_000_007
+	ways := make([][]int, goal+1) // ways[i][j]: length i, exactly j different songs
+	for i := range ways {
+		ways[i] = make([]int, n+1)
+	}
+	ways[0][0] = 1
+	for i := 1; i <= goal; i++ {
+		for j := 1; j <= min(i, n); j++ {
+			fresh := ways[i-1][j-1] * (n - (j - 1)) // a song never played before
+			replay := ways[i-1][j] * max(j-k, 0)    // an old song not among the last k
+			ways[i][j] = (fresh + replay) % mod
+		}
+	}
+	return ways[goal][n]
 }
 ```
 
 **Complexity:** O(goal · n) time and space.
 
-**Trap:** `Math.max(j - k, 0)`: when j ≤ k there is nothing to replay, and a negative count would subtract. Each product is up to about 10⁹ · 100, so keep the table in `long` and reduce once per cell.
+**Trap:** `max(j-k, 0)`: when j ≤ k there is nothing to replay, and a negative count would subtract. Each product is only up to about 10⁹ · 100, so reducing once per cell is enough.
 
 </details>
 

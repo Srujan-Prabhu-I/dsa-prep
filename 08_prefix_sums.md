@@ -57,22 +57,25 @@ Max has no inverse. On `[5, 1, 2]`, the prefix maxima are `5, 5, 5`, and nothing
 
 > Given `nums`, answer many queries `sumRange(left, right)` (inclusive).
 
-```java
-class NumArray {
-    private final long[] prefix;            // prefix[i] = nums[0] + ... + nums[i-1]
+```go
+type NumArray struct {
+	prefix []int // prefix[i] = nums[0] + ... + nums[i-1]
+}
 
-    public NumArray(int[] nums) {
-        prefix = new long[nums.length + 1];
-        for (int i = 0; i < nums.length; i++) prefix[i + 1] = prefix[i] + nums[i];
-    }
+func Constructor(nums []int) NumArray {
+	prefix := make([]int, len(nums)+1)
+	for i, x := range nums {
+		prefix[i+1] = prefix[i] + x
+	}
+	return NumArray{prefix}
+}
 
-    public int sumRange(int left, int right) {     // inclusive [left, right] = half-open [left, right + 1)
-        return (int) (prefix[right + 1] - prefix[left]);
-    }
+func (a *NumArray) SumRange(left int, right int) int { // inclusive [left, right] = half-open [left, right + 1)
+	return a.prefix[right+1] - a.prefix[left]
 }
 ```
 
-O(n) to build and O(1) per query. `long` is the safe default for prefix sums: n values of up to 10⁹ overflow `int` quickly. (Here LeetCode's bounds happen to fit in `int`.) LeetCode gives the range as **inclusive** `[left, right]`, so convert it once, at the boundary, to half-open `[left, right + 1)`, and keep everything inside your code half-open.
+O(n) to build and O(1) per query. Go's 64-bit `int` is safe for prefix sums: even 10⁶ values of up to 10⁹ add up to only 10¹⁵. (In Java or C++, use a 64-bit type.) LeetCode gives the range as **inclusive** `[left, right]`, so convert it once, at the boundary, to half-open `[left, right + 1)`, and keep everything inside your code half-open.
 
 ### Worked P1b · [Range Sum Query 2D — Immutable](https://leetcode.com/problems/range-sum-query-2d-immutable/)
 
@@ -92,21 +95,27 @@ Let `P[r][c]` be the sum of the rectangle covering rows `[0, r)` and columns `[0
    └────────┴───────────┘
 ```
 
-```java
-class NumMatrix {
-    private final int[][] prefix;    // prefix[r][c] = sum of rows [0, r) × columns [0, c)
+```go
+type NumMatrix struct {
+	prefix [][]int // prefix[r][c] = sum of rows [0, r) × columns [0, c)
+}
 
-    public NumMatrix(int[][] matrix) {
-        int rows = matrix.length, cols = matrix[0].length;
-        prefix = new int[rows + 1][cols + 1];
-        for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++)
-                prefix[r + 1][c + 1] = prefix[r][c + 1] + prefix[r + 1][c] - prefix[r][c] + matrix[r][c];
-    }
+func Constructor(matrix [][]int) NumMatrix {
+	rows, cols := len(matrix), len(matrix[0])
+	prefix := make([][]int, rows+1)
+	prefix[0] = make([]int, cols+1)
+	for r := 0; r < rows; r++ {
+		prefix[r+1] = make([]int, cols+1)
+		for c := 0; c < cols; c++ {
+			prefix[r+1][c+1] = prefix[r][c+1] + prefix[r+1][c] - prefix[r][c] + matrix[r][c]
+		}
+	}
+	return NumMatrix{prefix}
+}
 
-    public int sumRegion(int r1, int c1, int r2, int c2) {
-        return prefix[r2 + 1][c2 + 1] - prefix[r1][c2 + 1] - prefix[r2 + 1][c1] + prefix[r1][c1];
-    }
+func (m *NumMatrix) SumRegion(r1 int, c1 int, r2 int, c2 int) int {
+	p := m.prefix
+	return p[r2+1][c2+1] - p[r1][c2+1] - p[r2+1][c1] + p[r1][c1]
 }
 ```
 
@@ -138,19 +147,17 @@ Everything in this section and the next two is an instance of that sentence. Wha
 
 **Fix the right end.** With `P[0] = 0` and `P[i] = nums[0] + … + nums[i−1]`, the subarray `nums[l..r]` sums to `P[r+1] − P[l]`, so it works exactly when **`P[l] = P[r+1] − k`**. For a fixed `r`, "how many left ends work?" becomes "how many earlier prefixes equal one specific value?": a hash-map lookup.
 
-```java
-public int subarraySum(int[] nums, int k) {
-    // countOfPrefix.get(p) = how many l in [0, r] have P[l] == p
-    Map<Integer, Integer> countOfPrefix = new HashMap<>();
-    countOfPrefix.put(0, 1);              // P[0] = 0: the empty prefix
-    int prefix = 0;                       // |prefix| <= 2*10^4 * 1000 = 2*10^7, fits in int
-    int count = 0;
-    for (int x : nums) {
-        prefix += x;                                          // prefix == P[r+1]
-        count += countOfPrefix.getOrDefault(prefix - k, 0);   // left ends with P[l] == P[r+1] - k
-        countOfPrefix.merge(prefix, 1, Integer::sum);         // only now does P[r+1] join the past
-    }
-    return count;
+```go
+func subarraySum(nums []int, k int) int {
+	// countOfPrefix[p] = how many l in [0, r] have P[l] == p
+	countOfPrefix := map[int]int{0: 1} // P[0] = 0: the empty prefix
+	prefix, count := 0, 0
+	for _, x := range nums {
+		prefix += x                      // prefix == P[r+1]
+		count += countOfPrefix[prefix-k] // left ends with P[l] == P[r+1] - k
+		countOfPrefix[prefix]++          // only now does P[r+1] join the past
+	}
+	return count
 }
 ```
 
@@ -164,21 +171,27 @@ public int subarraySum(int[] nums, int k) {
 
 **Transform first.** Replace every 0 with −1. Then "equal numbers of 0s and 1s" means "**sum = 0**", which means two prefixes with **the same value**. To make the subarray *longest*, pair each `r` with the **earliest** `l` that has the same prefix value.
 
-```java
-public int findMaxLength(int[] nums) {
-    Map<Integer, Integer> firstIndexOf = new HashMap<>();   // prefix value -> earliest i with P[i] == value
-    firstIndexOf.put(0, 0);                                  // P[0] = 0
-    int prefix = 0, best = 0;
-    for (int i = 0; i < nums.length; i++) {
-        prefix += (nums[i] == 1) ? 1 : -1;                   // prefix == P[i + 1]
-        Integer first = firstIndexOf.putIfAbsent(prefix, i + 1);   // only the FIRST occurrence is kept
-        if (first != null) best = Math.max(best, i + 1 - first);
-    }
-    return best;
+```go
+func findMaxLength(nums []int) int {
+	firstIndexOf := map[int]int{0: 0} // prefix value -> earliest i with P[i] == value; P[0] = 0
+	prefix, best := 0, 0
+	for i, x := range nums {
+		if x == 1 { // after this, prefix == P[i + 1]
+			prefix++
+		} else {
+			prefix--
+		}
+		if first, ok := firstIndexOf[prefix]; ok {
+			best = max(best, i+1-first)
+		} else {
+			firstIndexOf[prefix] = i + 1 // only the FIRST occurrence is kept
+		}
+	}
+	return best
 }
 ```
 
-`putIfAbsent` returns the existing value, or `null` after inserting. That one call does the "store only the first index" rule. Prefix values lie in `[−n, n]`, so an `int[2n + 1]` with an offset of n would replace the map and run faster.
+The `if`/`else` is the "store only the first index" rule: a prefix value that's already in the map is never overwritten. Prefix values lie in `[−n, n]`, so a slice of size `2n + 1` with an offset of n would replace the map and run faster.
 
 **The reusable move here is the transform:** *rewrite the condition so that it becomes "a sum equals something".* Balanced counts become a zero sum; "more 1s than 0s" becomes a positive sum; "exactly k odd numbers" becomes a count of odd numbers equal to k. Nice Subarrays in the practice set is that last one.
 
@@ -194,24 +207,24 @@ public int findMaxLength(int[] nums) {
 
 > `k | (P[r] − P[l])` ⟺ `P[r] mod k = P[l] mod k`.
 
-So the answer is the number of pairs `l < r` of prefixes with equal remainders. Fix `r` and add the number of earlier prefixes with the same remainder. There are only k possible remainders, so an `int[k]` replaces the hash map.
+So the answer is the number of pairs `l < r` of prefixes with equal remainders. Fix `r` and add the number of earlier prefixes with the same remainder. There are only k possible remainders, so a slice of size `k` replaces the hash map.
 
-```java
-public int subarraysDivByK(int[] nums, int k) {
-    int[] countOfRemainder = new int[k];       // how many prefixes so far have each remainder
-    countOfRemainder[0] = 1;                    // P[0] = 0
-    int prefix = 0, count = 0;
-    for (int x : nums) {
-        prefix = Math.floorMod(prefix + x, k);  // keep only the remainder, always in [0, k)
-        count += countOfRemainder[prefix];
-        countOfRemainder[prefix]++;
-    }
-    return count;
+```go
+func subarraysDivByK(nums []int, k int) int {
+	countOfRemainder := make([]int, k) // how many prefixes so far have each remainder
+	countOfRemainder[0] = 1            // P[0] = 0
+	prefix, count := 0, 0
+	for _, x := range nums {
+		prefix = ((prefix+x)%k + k) % k // keep only the remainder, always in [0, k)
+		count += countOfRemainder[prefix]
+		countOfRemainder[prefix]++
+	}
+	return count
 }
 ```
 
 Two details make or break this:
-* **`Math.floorMod`, not `%`.** With negative numbers, `%` gives negative remainders (Ch 3 §10). Then −1 and 4 (mod 5), which are the *same* class, get counted separately, and `countOfRemainder[-1]` crashes anyway.
+* **`(x%k + k) % k`, not just `x % k`.** With negative numbers, `%` gives negative remainders (Ch 3 §10). Then −1 and 4 (mod 5), which are the *same* class, get counted separately, and `countOfRemainder[-1]` panics anyway.
 * **Storing only the remainder** keeps `prefix` small, so it can't overflow even when the true prefix sums are large.
 
 The trace for `[4, 5, 0, −2, −3, 1], k = 5`: the prefix remainders are `0, 4, 4, 4, 2, 4, 0`. The remainder 4 occurs 4 times, giving C(4, 2) = 6 pairs, and the remainder 0 occurs twice, giving 1 pair. Total **7** ✓. That shows a second way to compute the same count: tally each remainder, then add c(c − 1)/2 for each.
@@ -226,21 +239,27 @@ The trace for `[4, 5, 0, −2, −3, 1], k = 5`: the prefix remainders are `0, 4
 
 **What property of a prefix decides this?** A substring `s[l, r)` has an even count of `a` exactly when the counts of `a` in the two prefixes `s[0, l)` and `s[0, r)` have the **same parity** (both even or both odd). So we need the five vowel parities to agree. The prefix "state" is **five yes/no flags**, one per vowel, and the substring qualifies when the two prefixes have **the same state**. It's the Contiguous Array idea again: "longest" means storing the first index of each state.
 
-**Encoding five flags as one number.** Give vowel `v` the value 2ᵛ (a = 1, e = 2, i = 4, o = 8, u = 16). A state is the sum of the values of the vowels whose count is currently odd, a number in `[0, 32)`. Flipping vowel `v`'s flag means adding 2ᵛ if it was off and subtracting it if it was on. Java's **XOR** operator does that in one step: `state ^ (1 << v)` flips exactly that flag and leaves the others alone. Ch 17 covers XOR and bitmasks properly; this one use is all you need here.
+**Encoding five flags as one number.** Give vowel `v` the value 2ᵛ (a = 1, e = 2, i = 4, o = 8, u = 16). A state is the sum of the values of the vowels whose count is currently odd, a number in `[0, 32)`. Flipping vowel `v`'s flag means adding 2ᵛ if it was off and subtracting it if it was on. The **XOR** operator, `^`, does that in one step: `state ^ (1 << v)` flips exactly that flag and leaves the others alone. Ch 17 covers XOR and bitmasks properly; this one use is all you need here.
 
-```java
-public int findTheLongestSubstring(String s) {
-    int[] firstSeen = new int[32];            // state -> earliest prefix index with that state, or -1
-    Arrays.fill(firstSeen, -1);
-    firstSeen[0] = 0;                         // the empty prefix: every count is 0 (even)
-    int state = 0, best = 0;
-    for (int i = 0; i < s.length(); i++) {
-        int v = "aeiou".indexOf(s.charAt(i));
-        if (v >= 0) state ^= 1 << v;          // flip that vowel's parity flag
-        if (firstSeen[state] < 0) firstSeen[state] = i + 1;
-        else best = Math.max(best, i + 1 - firstSeen[state]);
-    }
-    return best;
+```go
+func findTheLongestSubstring(s string) int {
+	var firstSeen [32]int // state -> earliest prefix index with that state, or -1
+	for i := range firstSeen {
+		firstSeen[i] = -1
+	}
+	firstSeen[0] = 0 // the empty prefix: every count is 0 (even)
+	state, best := 0, 0
+	for i := 0; i < len(s); i++ {
+		if v := strings.IndexByte("aeiou", s[i]); v >= 0 {
+			state ^= 1 << v // flip that vowel's parity flag
+		}
+		if firstSeen[state] < 0 {
+			firstSeen[state] = i + 1
+		} else {
+			best = max(best, i+1-firstSeen[state])
+		}
+	}
+	return best
 }
 ```
 
@@ -260,20 +279,20 @@ The reverse problem: you're given many updates "**add v to every element of `a[l
 
 > Flights are numbered 1…n. Each booking `[first, last, seats]` reserves `seats` on every flight from `first` to `last` inclusive. Return the total seats on each flight.
 
-```java
-public int[] corpFlightBookings(int[][] bookings, int n) {
-    int[] diff = new int[n + 1];             // 0-indexed flights; diff[n] absorbs updates that end at the last flight
-    for (int[] b : bookings) {
-        diff[b[0] - 1] += b[2];              // inclusive [first, last] (1-indexed) = half-open [first-1, last)
-        diff[b[1]] -= b[2];
-    }
-    int[] seats = new int[n];
-    int running = 0;
-    for (int i = 0; i < n; i++) {
-        running += diff[i];                  // running = seats on flight i
-        seats[i] = running;
-    }
-    return seats;
+```go
+func corpFlightBookings(bookings [][]int, n int) []int {
+	diff := make([]int, n+1) // 0-indexed flights; diff[n] absorbs updates that end at the last flight
+	for _, b := range bookings {
+		diff[b[0]-1] += b[2] // inclusive [first, last] (1-indexed) = half-open [first-1, last)
+		diff[b[1]] -= b[2]
+	}
+	seats := make([]int, n)
+	running := 0
+	for i := range seats {
+		running += diff[i] // running = seats on flight i
+		seats[i] = running
+	}
+	return seats
 }
 ```
 
@@ -283,17 +302,17 @@ O(n + q). Converting 1-indexed inclusive input to 0-indexed half-open is the onl
 
 **Online, while you sweep.** Sometimes the updates are *decided during* the left-to-right pass: at position i you decide to add v to the range `[i, i + len)`. A difference array still works, as long as every new update starts at or after the current position. Keep a running sum of what's active, and schedule the end:
 
-```java
-long[] diff = new long[n + 1];
-long active = 0;                                // the total of the updates covering position i
-for (int i = 0; i < n; i++) {
-    active += diff[i];                          // updates that ended before i drop out here
-    long value = base[i] + active;
-    if (needsMore(value)) {                     // decide an update starting here
-        long v = amountNeeded(value);
-        active += v;                            // it covers i immediately…
-        diff[Math.min(n, i + len)] -= v;        // …and stops covering at i + len
-    }
+```go
+diff := make([]int, n+1)
+active := 0 // the total of the updates covering position i
+for i := 0; i < n; i++ {
+	active += diff[i] // updates that ended before i drop out here
+	value := base[i] + active
+	if needsMore(value) { // decide an update starting here
+		v := amountNeeded(value)
+		active += v                 // it covers i immediately…
+		diff[min(n, i+length)] -= v // …and stops covering at i + length
+	}
 }
 ```
 
@@ -348,8 +367,8 @@ The last row is worth remembering. **Hashing finds prefixes *equal* to a target.
 | No `P[0] = 0`, so subarrays starting at index 0 are missed | Size `n + 1`, or seed the map with `{0 → 1}` / `{0 → index 0}` |
 | Inserting the current prefix before querying | Query first (§2) |
 | Storing the latest index when you need the longest subarray | Longest → the first index; shortest → the last |
-| `%` with negatives | `Math.floorMod` |
-| Prefix sums overflow `int` | `long` |
+| `%` with negatives | `(x%k + k) % k` |
+| A missing map key reads as 0 when you need an index | `first, ok := m[key]` |
 | 2D inclusion–exclusion signs | Re-derive from the A/B/C/D picture |
 | Off-by-one when converting 1-indexed inclusive input | Convert once, at the boundary, to 0-indexed half-open |
 
@@ -377,7 +396,7 @@ The last row is worth remembering. **Hashing finds prefixes *equal* to a target.
 5. Continuous Subarray Sum: equal remainders, but the length must be at least 2, so store the *first index* of each remainder, not a count.
 6. Equal XOR: `a == b` ⟺ the XOR of `arr[i..k]` is 0 ⟺ `X[i] == X[k + 1]`. Each such pair contributes `k − i` valid choices of j.
 7. Divisible by P: let `need = total mod p`. You want the shortest subarray with sum ≡ need (mod p): store the *latest* index of each prefix remainder.
-8. Wonderful: a 10-letter parity state. A substring qualifies if its two states are equal **or differ in exactly one flag**, so try all 10 single flips for each prefix. Count with `long`.
+8. Wonderful: a 10-letter parity state. A substring qualifies if its two states are equal **or differ in exactly one flag**, so try all 10 single flips for each prefix.
 9. Stretch, Submatrices: fix the top and bottom rows, compute the column sums between them, and count 1D subarrays with sum = target. O(rows² · cols).
 10. Stretch, Stamping: use 2D prefix sums to test "is this whole stamp-sized rectangle empty?", then a 2D difference array to mark every stamp you place, then check that every empty cell is covered.
 </details>
@@ -389,29 +408,34 @@ Block Sum → P1 (2D) · Binary Subarrays → P2 · Car Pooling → P5 · Nice S
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Matrix Block Sum</summary>
 
 **Idea.** Every answer cell is the sum of a rectangle: rows `r − k … r + k` and columns `c − k … c + k`, cut off at the grid's edges. Build the 2D prefix array once (Worked P1b). Then each rectangle costs one inclusion–exclusion step. Clamp the corners and write them half-open, and the formula stays the same everywhere.
 
-```java
-public int[][] matrixBlockSum(int[][] mat, int k) {
-    int rows = mat.length, cols = mat[0].length;
-    int[][] prefix = new int[rows + 1][cols + 1];      // prefix[r][c] = sum of rows [0, r) × columns [0, c)
-    for (int r = 0; r < rows; r++)
-        for (int c = 0; c < cols; c++)
-            prefix[r + 1][c + 1] = prefix[r][c + 1] + prefix[r + 1][c] - prefix[r][c] + mat[r][c];
-    int[][] answer = new int[rows][cols];
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            // The block around (r, c), clamped to the grid, as half-open [r1, r2) × [c1, c2).
-            int r1 = Math.max(0, r - k), r2 = Math.min(rows, r + k + 1);
-            int c1 = Math.max(0, c - k), c2 = Math.min(cols, c + k + 1);
-            answer[r][c] = prefix[r2][c2] - prefix[r1][c2] - prefix[r2][c1] + prefix[r1][c1];
-        }
-    }
-    return answer;
+```go
+func matrixBlockSum(mat [][]int, k int) [][]int {
+	rows, cols := len(mat), len(mat[0])
+	prefix := make([][]int, rows+1) // prefix[r][c] = sum of rows [0, r) × columns [0, c)
+	prefix[0] = make([]int, cols+1)
+	for r := 0; r < rows; r++ {
+		prefix[r+1] = make([]int, cols+1)
+		for c := 0; c < cols; c++ {
+			prefix[r+1][c+1] = prefix[r][c+1] + prefix[r+1][c] - prefix[r][c] + mat[r][c]
+		}
+	}
+	answer := make([][]int, rows)
+	for r := range answer {
+		answer[r] = make([]int, cols)
+		for c := range answer[r] {
+			// The block around (r, c), clamped to the grid, as half-open [r1, r2) × [c1, c2).
+			r1, r2 := max(0, r-k), min(rows, r+k+1)
+			c1, c2 := max(0, c-k), min(cols, c+k+1)
+			answer[r][c] = prefix[r2][c2] - prefix[r1][c2] - prefix[r2][c1] + prefix[r1][c1]
+		}
+	}
+	return answer
 }
 ```
 
@@ -423,19 +447,21 @@ public int[][] matrixBlockSum(int[][] mat, int k) {
 
 <details><summary>Solution 2 · Binary Subarrays With Sum</summary>
 
-**Idea.** The first row of the §2 table: for each right end, count the earlier prefixes equal to `prefix − goal`. The values are 0 or 1, so every prefix sum is in `[0, n]`, and an `int[n + 1]` replaces the hash map.
+**Idea.** The first row of the §2 table: for each right end, count the earlier prefixes equal to `prefix − goal`. The values are 0 or 1, so every prefix sum is in `[0, n]`, and a slice of size `n + 1` replaces the hash map.
 
-```java
-public int numSubarraysWithSum(int[] nums, int goal) {
-    int[] countOfPrefix = new int[nums.length + 1];    // prefix sums of 0s and 1s lie in [0, n]: an array is enough
-    countOfPrefix[0] = 1;                               // P[0] = 0: the empty prefix
-    int prefix = 0, count = 0;
-    for (int x : nums) {
-        prefix += x;                                                      // prefix == P[r+1]
-        if (prefix - goal >= 0) count += countOfPrefix[prefix - goal];    // query first...
-        countOfPrefix[prefix]++;                                          // ...then insert
-    }
-    return count;
+```go
+func numSubarraysWithSum(nums []int, goal int) int {
+	countOfPrefix := make([]int, len(nums)+1) // prefix sums of 0s and 1s lie in [0, n]: a slice is enough
+	countOfPrefix[0] = 1                      // P[0] = 0: the empty prefix
+	prefix, count := 0, 0
+	for _, x := range nums {
+		prefix += x // prefix == P[r+1]
+		if prefix >= goal {
+			count += countOfPrefix[prefix-goal] // query first...
+		}
+		countOfPrefix[prefix]++ // ...then insert
+	}
+	return count
 }
 ```
 
@@ -449,19 +475,21 @@ public int numSubarraysWithSum(int[] nums, int goal) {
 
 **Idea.** A difference array over locations (Worked P5). A trip adds its passengers at `from` and removes them at `to`. One prefix-sum pass then gives the number of people in the car at each location; if it ever passes `capacity`, the answer is `false`.
 
-```java
-public boolean carPooling(int[][] trips, int capacity) {
-    int[] diff = new int[1001];                  // locations 0..1000
-    for (int[] trip : trips) {
-        diff[trip[1]] += trip[0];                // they get in at `from`...
-        diff[trip[2]] -= trip[0];                // ...and are out again at `to`: half-open [from, to)
-    }
-    int inCar = 0;
-    for (int change : diff) {
-        inCar += change;                         // passengers in the car at this location
-        if (inCar > capacity) return false;
-    }
-    return true;
+```go
+func carPooling(trips [][]int, capacity int) bool {
+	var diff [1001]int // locations 0..1000
+	for _, trip := range trips {
+		diff[trip[1]] += trip[0] // they get in at `from`...
+		diff[trip[2]] -= trip[0] // ...and are out again at `to`: half-open [from, to)
+	}
+	inCar := 0
+	for _, change := range diff {
+		inCar += change // passengers in the car at this location
+		if inCar > capacity {
+			return false
+		}
+	}
+	return true
 }
 ```
 
@@ -475,23 +503,25 @@ public boolean carPooling(int[][] trips, int capacity) {
 
 **Idea.** Transform first (Worked P2): odd → 1, even → 0. A nice subarray then has sum exactly `k`, which is Binary Subarrays again. The prefix is the number of odd values so far, so an array of size `n + 1` holds the counts.
 
-```java
-public int numberOfSubarrays(int[] nums, int k) {
-    int[] countOfPrefix = new int[nums.length + 1];   // prefix = how many odd values so far, in [0, n]
-    countOfPrefix[0] = 1;                              // P[0] = 0
-    int odds = 0, count = 0;
-    for (int x : nums) {
-        odds += x % 2;                                 // odd -> 1, even -> 0 (the values are positive)
-        if (odds >= k) count += countOfPrefix[odds - k];   // query first...
-        countOfPrefix[odds]++;                             // ...then insert
-    }
-    return count;
+```go
+func numberOfSubarrays(nums []int, k int) int {
+	countOfPrefix := make([]int, len(nums)+1) // prefix = how many odd values so far, in [0, n]
+	countOfPrefix[0] = 1                      // P[0] = 0
+	odds, count := 0, 0
+	for _, x := range nums {
+		odds += x % 2 // odd -> 1, even -> 0 (the values are positive)
+		if odds >= k {
+			count += countOfPrefix[odds-k] // query first...
+		}
+		countOfPrefix[odds]++ // ...then insert
+	}
+	return count
 }
 ```
 
 **Complexity:** O(n) time, O(n) space.
 
-**Trap:** `x % 2` is 1 for odd numbers only because the values are positive; for negatives it gives −1, so use `x & 1` or `Math.floorMod` in that case. Test `[2, 4, 6], k = 1` → 0.
+**Trap:** `x % 2` is 1 for odd numbers only because the values are positive; for negatives it gives −1, so use `x & 1` in that case. Test `[2, 4, 6], k = 1` → 0.
 
 </details>
 
@@ -499,23 +529,26 @@ public int numberOfSubarrays(int[] nums, int k) {
 
 **Idea.** Worked P3: a subarray sum is a multiple of `k` exactly when its two prefixes leave the same remainder. Here the length must be at least 2, so store the **first** index of each remainder (as Worked P2 does) and check that the current index is at least 2 past it.
 
-```java
-public boolean checkSubarraySum(int[] nums, int k) {
-    Map<Integer, Integer> firstIndexOf = new HashMap<>();   // remainder -> earliest i with P[i] % k == remainder
-    firstIndexOf.put(0, 0);                                  // P[0] = 0
-    long prefix = 0;                                         // a remainder below k (up to 2^31 - 1) plus 10^9: long
-    for (int i = 0; i < nums.length; i++) {
-        prefix = (prefix + nums[i]) % k;                     // nums[i] >= 0, so % is never negative here
-        Integer first = firstIndexOf.putIfAbsent((int) prefix, i + 1);   // keeps only the FIRST index
-        if (first != null && i + 1 - first >= 2) return true;            // equal remainders, length >= 2
-    }
-    return false;
+```go
+func checkSubarraySum(nums []int, k int) bool {
+	firstIndexOf := map[int]int{0: 0} // remainder -> earliest i with P[i] % k == remainder; P[0] = 0
+	prefix := 0
+	for i, x := range nums {
+		prefix = (prefix + x) % k // nums[i] >= 0, so % is never negative here
+		first, ok := firstIndexOf[prefix]
+		if !ok {
+			firstIndexOf[prefix] = i + 1 // keep only the FIRST index
+		} else if i+1-first >= 2 { // equal remainders, length >= 2
+			return true
+		}
+	}
+	return false
 }
 ```
 
 **Complexity:** O(n) time, O(min(n, k)) space.
 
-**Trap:** `k` can be as large as 2³¹ − 1, so a remainder plus `nums[i]` (up to 10⁹) overflows `int`: keep the running prefix in a `long`. Keep the **first** index, never overwrite it: `[5, 0, 0, 0], k = 3` must be `true`. `[0], k = 1` is `false` (length 1), and `[0, 0], k = 1` is `true`.
+**Trap:** A missing remainder must not be read as "first seen at index 0", so use the two-value read. Keep the **first** index, never overwrite it: `[5, 0, 0, 0], k = 3` must be `true`. `[0], k = 1` is `false` (length 1), and `[0, 0], k = 1` is `true`.
 
 </details>
 
@@ -523,19 +556,23 @@ public boolean checkSubarraySum(int[] nums, int k) {
 
 **Idea.** `a == b` exactly when `a ^ b == 0`, and `a ^ b` is the XOR of the whole range `arr[i..k]`. With prefix XORs (§4), that range is 0 exactly when `prefix[i] == prefix[k + 1]`. The split point `j` doesn't matter then, so each such pair `(i, k)` gives `k − i` triplets.
 
-```java
-public int countTriplets(int[] arr) {
-    int n = arr.length;
-    int[] prefix = new int[n + 1];                     // prefix[i] = XOR of arr[0, i)
-    for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] ^ arr[i];
-    int count = 0;
-    for (int i = 0; i < n; i++) {
-        for (int k = i + 1; k < n; k++) {
-            // a == b  <=>  a ^ b == 0  <=>  XOR of arr[i..k] is 0  <=>  prefix[i] == prefix[k + 1]
-            if (prefix[i] == prefix[k + 1]) count += k - i;   // then every j in (i, k] works
-        }
-    }
-    return count;
+```go
+func countTriplets(arr []int) int {
+	n := len(arr)
+	prefix := make([]int, n+1) // prefix[i] = XOR of arr[:i]
+	for i, x := range arr {
+		prefix[i+1] = prefix[i] ^ x
+	}
+	count := 0
+	for i := 0; i < n; i++ {
+		for k := i + 1; k < n; k++ {
+			// a == b  <=>  a ^ b == 0  <=>  XOR of arr[i..k] is 0  <=>  prefix[i] == prefix[k + 1]
+			if prefix[i] == prefix[k+1] {
+				count += k - i // then every j in (i, k] works
+			}
+		}
+	}
+	return count
 }
 ```
 
@@ -549,29 +586,36 @@ public int countTriplets(int[] arr) {
 
 **Idea.** Let `need = total % p`. Removing a subarray works exactly when its sum leaves the remainder `need`, i.e. when `P[l] ≡ P[r] − need (mod p)`. For each right end, look up the **latest** index whose remainder is `(prefix − need) mod p`, because the latest left end gives the shortest subarray.
 
-```java
-public int minSubarray(int[] nums, int p) {
-    long total = 0;                                          // up to 10^5 × 10^9: long
-    for (int x : nums) total += x;
-    int need = (int) (total % p);                            // the removed part must leave this remainder
-    if (need == 0) return 0;                                 // already divisible: remove nothing
-    Map<Integer, Integer> lastIndexOf = new HashMap<>();     // remainder -> LATEST i with P[i] % p == remainder
-    lastIndexOf.put(0, 0);                                   // P[0] = 0
-    int prefix = 0, best = nums.length;
-    for (int i = 0; i < nums.length; i++) {
-        prefix = (int) (((long) prefix + nums[i]) % p);      // long: prefix + nums[i] can pass 2^31
-        int want = Math.floorMod(prefix - need, p);          // P[l] must leave this remainder
-        Integer l = lastIndexOf.get(want);
-        if (l != null) best = Math.min(best, i + 1 - l);
-        lastIndexOf.put(prefix, i + 1);                      // overwrite: the latest index gives the shortest
-    }
-    return best == nums.length ? -1 : best;                  // removing the whole array is not allowed
+```go
+func minSubarray(nums []int, p int) int {
+	total := 0
+	for _, x := range nums {
+		total += x
+	}
+	need := total % p // the removed part must leave this remainder
+	if need == 0 {    // already divisible: remove nothing
+		return 0
+	}
+	lastIndexOf := map[int]int{0: 0} // remainder -> LATEST i with P[i] % p == remainder; P[0] = 0
+	prefix, best := 0, len(nums)
+	for i, x := range nums {
+		prefix = (prefix + x) % p
+		want := (prefix - need + p) % p // P[l] must leave this remainder
+		if l, ok := lastIndexOf[want]; ok {
+			best = min(best, i+1-l)
+		}
+		lastIndexOf[prefix] = i + 1 // overwrite: the latest index gives the shortest
+	}
+	if best == len(nums) { // removing the whole array is not allowed
+		return -1
+	}
+	return best
 }
 ```
 
 **Complexity:** O(n) time, O(min(n, p)) space.
 
-**Trap:** Three traps. The total is up to 10¹⁴, so use `long`. `prefix − need` can be negative, so use `Math.floorMod`, not `%`. And removing the whole array is not allowed, so an answer of length `n` means −1: `[1, 2, 3], p = 7` → −1. If the total is already divisible, return 0.
+**Trap:** Two traps. `prefix − need` can be negative, so add `p` before taking `%`. And removing the whole array is not allowed, so an answer of length `n` means −1: `[1, 2, 3], p = 7` → −1. If the total is already divisible, return 0.
 
 </details>
 
@@ -579,27 +623,26 @@ public int minSubarray(int[] nums, int p) {
 
 **Idea.** A 10-bit parity state per prefix, as in Worked P4. A substring has at most one odd letter when its two prefix states are **equal** (no odd letter) or differ in **exactly one** bit (one odd letter). So for each prefix, add the count of the equal state and of the 10 states one flip away. Then record the current state.
 
-```java
-public long wonderfulSubstrings(String word) {
-    long[] countOfState = new long[1 << 10];   // parity state of letters a..j -> how many prefixes had it
-    countOfState[0] = 1;                       // the empty prefix: every count is even
-    int state = 0;
-    long count = 0;                            // up to ~n²/2 = 5·10^9 substrings: long
-    for (int i = 0; i < word.length(); i++) {
-        state ^= 1 << (word.charAt(i) - 'a');  // flip this letter's parity flag
-        count += countOfState[state];          // equal states: every letter even
-        for (int b = 0; b < 10; b++) {
-            count += countOfState[state ^ (1 << b)];   // one flag apart: only letter b is odd
-        }
-        countOfState[state]++;                 // only now does this prefix join the past
-    }
-    return count;
+```go
+func wonderfulSubstrings(word string) int64 {
+	var countOfState [1 << 10]int // parity state of letters a..j -> how many prefixes had it
+	countOfState[0] = 1           // the empty prefix: every count is even
+	state, count := 0, 0
+	for i := 0; i < len(word); i++ {
+		state ^= 1 << (word[i] - 'a') // flip this letter's parity flag
+		count += countOfState[state]  // equal states: every letter even
+		for b := 0; b < 10; b++ {
+			count += countOfState[state^(1<<b)] // one flag apart: only letter b is odd
+		}
+		countOfState[state]++ // only now does this prefix join the past
+	}
+	return int64(count)
 }
 ```
 
 **Complexity:** O(10 · n) time, O(2¹⁰) space.
 
-**Trap:** The answer can reach about n²/2 = 5·10⁹, so `count` must be `long`. Seed the empty prefix (`countOfState[0] = 1`), and look up before you insert, or each prefix counts itself. Test `"aba"` → 4 and `"he"` → 2.
+**Trap:** The answer can reach about n²/2 = 5·10⁹, past 32 bits; the signature returns an `int64`. Seed the empty prefix (`countOfState[0] = 1`), and look up before you insert, or each prefix counts itself. Test `"aba"` → 4 and `"he"` → 2.
 
 </details>
 
@@ -607,26 +650,27 @@ public long wonderfulSubstrings(String word) {
 
 **Idea.** Fix the top row and the bottom row. Collapse the rows between them into one array: `colSum[c]` is the sum of column `c` from `top` to `bottom`, updated by adding one row as `bottom` moves down. Every submatrix with those rows is a subarray of `colSum`, so count the subarrays with sum `target` using Worked P2a's prefix map.
 
-```java
-public int numSubmatrixSumTarget(int[][] matrix, int target) {
-    int rows = matrix.length, cols = matrix[0].length;
-    int count = 0;
-    for (int top = 0; top < rows; top++) {
-        int[] colSum = new int[cols];          // colSum[c] = sum of column c over rows [top, bottom]
-        for (int bottom = top; bottom < rows; bottom++) {
-            for (int c = 0; c < cols; c++) colSum[c] += matrix[bottom][c];
-            // Rows top..bottom are fixed: now it's 1D. Count subarrays of colSum with sum == target (Worked P2a).
-            Map<Integer, Integer> countOfPrefix = new HashMap<>();
-            countOfPrefix.put(0, 1);           // P[0] = 0
-            int prefix = 0;
-            for (int c = 0; c < cols; c++) {
-                prefix += colSum[c];
-                count += countOfPrefix.getOrDefault(prefix - target, 0);
-                countOfPrefix.merge(prefix, 1, Integer::sum);
-            }
-        }
-    }
-    return count;
+```go
+func numSubmatrixSumTarget(matrix [][]int, target int) int {
+	rows, cols := len(matrix), len(matrix[0])
+	count := 0
+	for top := 0; top < rows; top++ {
+		colSum := make([]int, cols) // colSum[c] = sum of column c over rows [top, bottom]
+		for bottom := top; bottom < rows; bottom++ {
+			for c := range colSum {
+				colSum[c] += matrix[bottom][c]
+			}
+			// Rows top..bottom are fixed: now it's 1D. Count subarrays of colSum with sum == target (Worked P2a).
+			countOfPrefix := map[int]int{0: 1} // P[0] = 0
+			prefix := 0
+			for _, x := range colSum {
+				prefix += x
+				count += countOfPrefix[prefix-target]
+				countOfPrefix[prefix]++
+			}
+		}
+	}
+	return count
 }
 ```
 
@@ -640,38 +684,49 @@ public int numSubmatrixSumTarget(int[][] matrix, int target) {
 
 **Idea.** Three passes. (1) 2D prefix sums of the occupied cells tell, in O(1), whether a stamp-sized rectangle is completely empty. (2) Stamps may overlap, so place one at **every** position where it fits; record each with a 2D difference array (+1, −1, −1, +1 at its four corners). (3) 2D prefix sums of that difference array give how many stamps cover each cell. Every empty cell needs at least one.
 
-```java
-public boolean possibleToStamp(int[][] grid, int stampHeight, int stampWidth) {
-    int rows = grid.length, cols = grid[0].length;
-    // 1. 2D prefix sums of the occupied cells, to ask "is this rectangle completely empty?" in O(1).
-    int[][] occupied = new int[rows + 1][cols + 1];
-    for (int r = 0; r < rows; r++)
-        for (int c = 0; c < cols; c++)
-            occupied[r + 1][c + 1] = occupied[r][c + 1] + occupied[r + 1][c] - occupied[r][c] + grid[r][c];
-    // 2. Place a stamp at every top-left corner where it covers only empty cells. Stamps may
-    //    overlap, so placing all of them is safe. Mark each in a 2D difference array: 4 corners.
-    int[][] diff = new int[rows + 1][cols + 1];
-    for (int r = 0; r + stampHeight <= rows; r++) {
-        for (int c = 0; c + stampWidth <= cols; c++) {
-            int r2 = r + stampHeight, c2 = c + stampWidth;          // the stamp covers [r, r2) × [c, c2)
-            int inside = occupied[r2][c2] - occupied[r][c2] - occupied[r2][c] + occupied[r][c];
-            if (inside == 0) {
-                diff[r][c]++;
-                diff[r][c2]--;
-                diff[r2][c]--;
-                diff[r2][c2]++;
-            }
-        }
-    }
-    // 3. 2D prefix sums of diff: covered[r + 1][c + 1] = how many stamps cover cell (r, c).
-    int[][] covered = new int[rows + 1][cols + 1];
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            covered[r + 1][c + 1] = covered[r][c + 1] + covered[r + 1][c] - covered[r][c] + diff[r][c];
-            if (grid[r][c] == 0 && covered[r + 1][c + 1] == 0) return false;   // an empty cell no stamp reaches
-        }
-    }
-    return true;
+```go
+func possibleToStamp(grid [][]int, stampHeight int, stampWidth int) bool {
+	rows, cols := len(grid), len(grid[0])
+	newTable := func() [][]int {
+		t := make([][]int, rows+1)
+		for r := range t {
+			t[r] = make([]int, cols+1)
+		}
+		return t
+	}
+	// 1. 2D prefix sums of the occupied cells, to ask "is this rectangle completely empty?" in O(1).
+	occupied := newTable()
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			occupied[r+1][c+1] = occupied[r][c+1] + occupied[r+1][c] - occupied[r][c] + grid[r][c]
+		}
+	}
+	// 2. Place a stamp at every top-left corner where it covers only empty cells. Stamps may
+	//    overlap, so placing all of them is safe. Mark each in a 2D difference array: 4 corners.
+	diff := newTable()
+	for r := 0; r+stampHeight <= rows; r++ {
+		for c := 0; c+stampWidth <= cols; c++ {
+			r2, c2 := r+stampHeight, c+stampWidth // the stamp covers [r, r2) × [c, c2)
+			inside := occupied[r2][c2] - occupied[r][c2] - occupied[r2][c] + occupied[r][c]
+			if inside == 0 {
+				diff[r][c]++
+				diff[r][c2]--
+				diff[r2][c]--
+				diff[r2][c2]++
+			}
+		}
+	}
+	// 3. 2D prefix sums of diff: covered[r + 1][c + 1] = how many stamps cover cell (r, c).
+	covered := newTable()
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			covered[r+1][c+1] = covered[r][c+1] + covered[r+1][c] - covered[r][c] + diff[r][c]
+			if grid[r][c] == 0 && covered[r+1][c+1] == 0 { // an empty cell no stamp reaches
+				return false
+			}
+		}
+	}
+	return true
 }
 ```
 
@@ -702,7 +757,7 @@ Longest: the first, so the left end is as far left as possible. Shortest: the la
 
 <details><summary>4. Why must the remainder be computed with floorMod in Subarray Sums Divisible by K?</summary>
 
-With negative sums, `%` returns negative remainders, so two prefixes in the same residue class (like −1 and 4 mod 5) would be counted as different, and a negative index would crash.
+With negative sums, `%` returns negative remainders, so two prefixes in the same residue class (like −1 and 4 mod 5) would be counted as different, and a negative index would panic.
 </details>
 
 <details><summary>5. You need the shortest subarray with sum ≥ k, and the array contains negatives. Why doesn't prefix + hash map work?</summary>

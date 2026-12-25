@@ -34,19 +34,36 @@ A stack reverses the order things arrived in; a queue preserves it.
 
 A stack needs only an array and a count. The top is at `size − 1`.
 
-```java
-final class IntStack {
-    private int[] data = new int[8];
-    private int size = 0;
-
-    void push(int x) {
-        if (size == data.length) data = java.util.Arrays.copyOf(data, size * 2);   // grow like IntList (Ch 5)
-        data[size++] = x;
-    }
-    int pop()  { if (size == 0) throw new IllegalStateException("empty"); return data[--size]; }
-    int peek() { if (size == 0) throw new IllegalStateException("empty"); return data[size - 1]; }
-    boolean isEmpty() { return size == 0; }
+```go
+type IntStack struct {
+	data []int
+	size int
 }
+
+func (s *IntStack) Push(x int) {
+	if s.size == len(s.data) { // grow like IntList (Ch 5)
+		bigger := make([]int, max(8, 2*s.size))
+		copy(bigger, s.data)
+		s.data = bigger
+	}
+	s.data[s.size] = x
+	s.size++
+}
+
+func (s *IntStack) Pop() int {
+	top := s.Peek()
+	s.size--
+	return top
+}
+
+func (s *IntStack) Peek() int {
+	if s.size == 0 {
+		panic("empty stack")
+	}
+	return s.data[s.size-1]
+}
+
+func (s *IntStack) IsEmpty() bool { return s.size == 0 }
 ```
 
 The array and `size` after each operation (`_` = a slot not in use; its old contents don't matter):
@@ -59,7 +76,7 @@ pop      [4 9 _ _ _ _ _ _]  size 2      returns 2; nothing is erased, size just 
 push 7   [4 9 7 _ _ _ _ _]  size 3      overwrites the old slot
 ```
 
-When you know the maximum size in advance (at most n indices, as in most problems here), skip the class and use a raw `int[] stack` plus `int size`. It's the fastest stack in Java. Otherwise use `ArrayDeque` (Ch 4 §3); never the legacy `Stack` class.
+That's exactly what a Go slice does for you, so in practice you never write this type: `stack = append(stack, x)` pushes, `stack[len(stack)-1]` peeks, and `stack = stack[:len(stack)-1]` pops (Ch 4 §3). Popping or peeking an empty slice panics, so check `len(stack) > 0` first.
 
 ### Worked P0 · [Design Circular Queue](https://leetcode.com/problems/design-circular-queue/)
 
@@ -77,45 +94,63 @@ offer E               [E _ C D]   head 2, size 3        E goes to (2 + 2) % 4 = 
 
 Think of the array as a ring: the slot after index 3 is index 0.
 
-```java
-class MyCircularQueue {
-    private final int[] data;
-    private int head = 0, size = 0;     // the queue is data[head], data[head + 1], ... wrapping at the end
-
-    public MyCircularQueue(int k) { data = new int[k]; }
-
-    public boolean enQueue(int value) {
-        if (size == data.length) return false;
-        data[(head + size) % data.length] = value;     // the slot just past the back
-        size++;
-        return true;
-    }
-
-    public boolean deQueue() {
-        if (size == 0) return false;
-        head = (head + 1) % data.length;
-        size--;
-        return true;
-    }
-
-    public int Front() { return size == 0 ? -1 : data[head]; }
-    public int Rear()  { return size == 0 ? -1 : data[(head + size - 1) % data.length]; }
-    public boolean isEmpty() { return size == 0; }
-    public boolean isFull()  { return size == data.length; }
+```go
+type MyCircularQueue struct {
+	data       []int
+	head, size int // the queue is data[head], data[head + 1], ... wrapping at the end
 }
+
+func Constructor(k int) MyCircularQueue {
+	return MyCircularQueue{data: make([]int, k)}
+}
+
+func (q *MyCircularQueue) EnQueue(value int) bool {
+	if q.IsFull() {
+		return false
+	}
+	q.data[(q.head+q.size)%len(q.data)] = value // the slot just past the back
+	q.size++
+	return true
+}
+
+func (q *MyCircularQueue) DeQueue() bool {
+	if q.IsEmpty() {
+		return false
+	}
+	q.head = (q.head + 1) % len(q.data)
+	q.size--
+	return true
+}
+
+func (q *MyCircularQueue) Front() int {
+	if q.IsEmpty() {
+		return -1
+	}
+	return q.data[q.head]
+}
+
+func (q *MyCircularQueue) Rear() int {
+	if q.IsEmpty() {
+		return -1
+	}
+	return q.data[(q.head+q.size-1)%len(q.data)]
+}
+
+func (q *MyCircularQueue) IsEmpty() bool { return q.size == 0 }
+func (q *MyCircularQueue) IsFull() bool  { return q.size == len(q.data) }
 ```
 
-Storing `size` rather than a separate tail index removes the classic ambiguity, where `head == tail` could mean either empty or full. `ArrayDeque` is exactly this circular buffer, plus growth. Implement Queue using Stacks (practice) shows another way to build FIFO from LIFO, with amortised O(1) operations.
+Storing `size` rather than a separate tail index removes the classic ambiguity, where `head == tail` could mean either empty or full. Library deques (Java's `ArrayDeque`, for example) are exactly this circular buffer, plus growth. Implement Queue using Stacks (practice) shows another way to build FIFO from LIFO, with amortised O(1) operations.
 
 **Common misconceptions:**
 
 | Belief | Reality |
 | :--- | :--- |
-| "Java's `Stack` class is the stack to use" | It's a legacy synchronised class. Use `ArrayDeque` (`push`/`pop`/`peek`) or a raw array |
-| "`ArrayDeque` iterates bottom to top when used as a stack" | `push` adds at the **front**, so iteration goes from the top down |
-| "`queue.remove(x)` is cheap" | Removing from the middle of a queue or deque is O(n); only the ends are O(1) |
-| "A queue needs a linked list" | A circular array (above) is faster and simpler; `ArrayDeque` is one |
-| "`ArrayDeque` can hold `null`" | It throws on `null`; `poll` returning `null` means "empty" |
+| "Go has a stack type in the library" | It doesn't, and you don't need one: a slice is the stack |
+| "`x := stack[len(stack)-1]` pops" | It only peeks. You must also shorten the slice: `stack = stack[:len(stack)-1]` |
+| "Removing any element of a queue is cheap" | Removing from the middle of a queue or deque is O(n); only the ends are O(1) |
+| "A queue needs a linked list" | A circular array (above) is faster and simpler; so is a slice with `q = q[1:]` (Ch 4 §3) |
+| "Popping an empty slice gives 0" | It panics; check `len(stack) > 0` first |
 
 ---
 
@@ -129,18 +164,22 @@ A stack answers "**what is the most recent thing that's still unfinished?**" Tha
 
 Each closing bracket must match the **most recent unmatched** opening one, which is exactly the top of a stack.
 
-```java
-public boolean isValid(String s) {
-    Deque<Character> open = new ArrayDeque<>();
-    for (char c : s.toCharArray()) {
-        if (c == '(' || c == '[' || c == '{') open.push(c);
-        else {
-            if (open.isEmpty()) return false;              // a closer with nothing to close
-            char top = open.pop();
-            if ((c == ')' && top != '(') || (c == ']' && top != '[') || (c == '}' && top != '{')) return false;
-        }
-    }
-    return open.isEmpty();                                 // nothing left unclosed
+```go
+func isValid(s string) bool {
+	opener := map[byte]byte{')': '(', ']': '[', '}': '{'}
+	open := []byte{}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '(' || c == '[' || c == '{' {
+			open = append(open, c)
+			continue
+		}
+		if len(open) == 0 || open[len(open)-1] != opener[c] { // nothing to close, or the wrong kind
+			return false
+		}
+		open = open[:len(open)-1]
+	}
+	return len(open) == 0 // nothing left unclosed
 }
 ```
 
@@ -150,29 +189,39 @@ public boolean isValid(String s) {
 
 **The structure:** the expression is a **sum of terms**, where each term is a product or quotient chain (`3 + 2*2` = `3 + (2·2)`). Multiplication and division act on the **most recent term**, and addition and subtraction start a new one. So keep a stack of terms. On `+` or `−`, push `±num`. On `*` or `/`, replace the top term. At the end, add the stack up.
 
-```java
-public int calculate(String s) {
-    Deque<Integer> terms = new ArrayDeque<>();     // the expression's value = the sum of these terms
-    int num = 0;
-    char op = '+';                                 // the operator that came BEFORE the number being read
-    for (int i = 0; i < s.length(); i++) {
-        char c = s.charAt(i);
-        if (Character.isDigit(c)) num = num * 10 + (c - '0');
-        boolean numberEnds = (!Character.isDigit(c) && c != ' ') || i == s.length() - 1;
-        if (numberEnds) {
-            switch (op) {
-                case '+': terms.push(num); break;
-                case '-': terms.push(-num); break;
-                case '*': terms.push(terms.pop() * num); break;
-                default:  terms.push(terms.pop() / num); break;   // Java truncates toward zero, as required
-            }
-            op = c;
-            num = 0;
-        }
-    }
-    int result = 0;
-    for (int t : terms) result += t;
-    return result;
+```go
+func calculate(s string) int {
+	terms := []int{} // the expression's value = the sum of these terms
+	num := 0
+	op := byte('+') // the operator that came BEFORE the number being read
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isDigit := c >= '0' && c <= '9'
+		if isDigit {
+			num = num*10 + int(c-'0')
+		}
+		numberEnds := (!isDigit && c != ' ') || i == len(s)-1
+		if !numberEnds {
+			continue
+		}
+		top := len(terms) - 1
+		switch op {
+		case '+':
+			terms = append(terms, num)
+		case '-':
+			terms = append(terms, -num)
+		case '*':
+			terms[top] *= num
+		default:
+			terms[top] /= num // Go truncates toward zero, as required
+		}
+		op, num = c, 0
+	}
+	result := 0
+	for _, t := range terms {
+		result += t
+	}
+	return result
 }
 ```
 
@@ -219,19 +268,25 @@ Notice that the values on the stack always read non-increasing from bottom to to
 
 The only change from the plain next-greater scan: elements near the end must be able to "see" the beginning. **Scan twice**, using `i % n`, and push each index only during the first lap.
 
-```java
-public int[] nextGreaterElements(int[] nums) {
-    int n = nums.length;
-    int[] answer = new int[n];
-    Arrays.fill(answer, -1);
-    int[] stack = new int[n];          // indices still waiting; their values are non-increasing
-    int size = 0;
-    for (int i = 0; i < 2 * n; i++) {
-        int x = nums[i % n];
-        while (size > 0 && nums[stack[size - 1]] < x) answer[stack[--size]] = x;
-        if (i < n) stack[size++] = i;   // the second lap only resolves; it doesn't add waiters
-    }
-    return answer;
+```go
+func nextGreaterElements(nums []int) []int {
+	n := len(nums)
+	answer := make([]int, n)
+	for i := range answer {
+		answer[i] = -1
+	}
+	stack := []int{} // indices still waiting; their values are non-increasing
+	for i := 0; i < 2*n; i++ {
+		x := nums[i%n]
+		for len(stack) > 0 && nums[stack[len(stack)-1]] < x {
+			answer[stack[len(stack)-1]] = x
+			stack = stack[:len(stack)-1]
+		}
+		if i < n { // the second lap only resolves; it doesn't add waiters
+			stack = append(stack, i)
+		}
+	}
+	return answer
 }
 ```
 
@@ -251,21 +306,27 @@ Always **store indices** on the stack, not values. The index gives you the value
 
 Both boundaries come from §2's table, and a single stack pass gives both at once. When bar `i` pops bar `j` (because `heights[i] < heights[j]`), `i` is `j`'s next smaller bar. After the pop, the new top is `j`'s previous smaller bar.
 
-```java
-public int largestRectangleArea(int[] heights) {
-    int n = heights.length, best = 0;
-    int[] stack = new int[n + 1];      // indices whose heights increase from bottom to top
-    int size = 0;
-    for (int i = 0; i <= n; i++) {
-        int h = (i == n) ? 0 : heights[i];              // a virtual height-0 bar at the end flushes the stack
-        while (size > 0 && heights[stack[size - 1]] >= h) {
-            int height = heights[stack[--size]];        // this bar is the shortest in its rectangle
-            int left = (size == 0) ? -1 : stack[size - 1];   // nearest shorter bar on the left (or -1)
-            best = Math.max(best, height * (i - left - 1)); // i is the first bar on the right that isn't taller
-        }
-        stack[size++] = i;
-    }
-    return best;                                        // ≤ 10^4 · 10^5: fits in int
+```go
+func largestRectangleArea(heights []int) int {
+	n, best := len(heights), 0
+	stack := []int{} // indices whose heights increase from bottom to top
+	for i := 0; i <= n; i++ {
+		h := 0 // a virtual height-0 bar at the end flushes the stack
+		if i < n {
+			h = heights[i]
+		}
+		for len(stack) > 0 && heights[stack[len(stack)-1]] >= h {
+			height := heights[stack[len(stack)-1]] // this bar is the shortest in its rectangle
+			stack = stack[:len(stack)-1]
+			left := -1 // nearest shorter bar on the left (or -1)
+			if len(stack) > 0 {
+				left = stack[len(stack)-1]
+			}
+			best = max(best, height*(i-left-1)) // i is the first bar on the right that isn't taller
+		}
+		stack = append(stack, i)
+	}
+	return best
 }
 ```
 
@@ -307,29 +368,39 @@ Element `i` is the minimum of exactly those subarrays that contain `i` and stay 
 
 **The duplicate trap.** With `[2, 2]`, the subarray `[2, 2]` has two minimum positions. If both boundaries are "strictly smaller", *both* elements claim it and it's counted twice. **Break ties asymmetrically:** `left` = previous element **< arr[i]**, `right` = next element **≤ arr[i]**. Then element `i` claims exactly the subarrays in which it is the **rightmost** minimum. Every subarray has exactly one rightmost minimum, so every subarray is counted exactly once. ✓
 
-```java
-public int sumSubarrayMins(int[] arr) {
-    final long MOD = 1_000_000_007L;
-    int n = arr.length;
-    int[] left = new int[n], right = new int[n], stack = new int[n];
-    int size = 0;
-    for (int i = 0; i < n; i++) {                   // left[i]: previous index with value < arr[i], else -1
-        while (size > 0 && arr[stack[size - 1]] >= arr[i]) size--;
-        left[i] = (size == 0) ? -1 : stack[size - 1];
-        stack[size++] = i;
-    }
-    size = 0;
-    for (int i = n - 1; i >= 0; i--) {              // right[i]: next index with value <= arr[i], else n
-        while (size > 0 && arr[stack[size - 1]] > arr[i]) size--;
-        right[i] = (size == 0) ? n : stack[size - 1];
-        stack[size++] = i;
-    }
-    long total = 0;
-    for (int i = 0; i < n; i++) {
-        long subarrays = (long) (i - left[i]) * (right[i] - i);    // those where arr[i] is the rightmost minimum
-        total = (total + subarrays % MOD * arr[i]) % MOD;
-    }
-    return (int) total;
+```go
+func sumSubarrayMins(arr []int) int {
+	const mod = 1_000_000_007
+	n := len(arr)
+	left, right := make([]int, n), make([]int, n)
+	stack := []int{}
+	for i := 0; i < n; i++ { // left[i]: previous index with value < arr[i], else -1
+		for len(stack) > 0 && arr[stack[len(stack)-1]] >= arr[i] {
+			stack = stack[:len(stack)-1]
+		}
+		left[i] = -1
+		if len(stack) > 0 {
+			left[i] = stack[len(stack)-1]
+		}
+		stack = append(stack, i)
+	}
+	stack = stack[:0]
+	for i := n - 1; i >= 0; i-- { // right[i]: next index with value <= arr[i], else n
+		for len(stack) > 0 && arr[stack[len(stack)-1]] > arr[i] {
+			stack = stack[:len(stack)-1]
+		}
+		right[i] = n
+		if len(stack) > 0 {
+			right[i] = stack[len(stack)-1]
+		}
+		stack = append(stack, i)
+	}
+	total := 0
+	for i, x := range arr {
+		subarrays := (i - left[i]) * (right[i] - i) // those where arr[i] is the rightmost minimum
+		total = (total + subarrays%mod*x) % mod
+	}
+	return total
 }
 ```
 
@@ -347,19 +418,23 @@ Rescanning each window is O(nk). The window's maximum isn't O(1) to maintain wit
 
 The difference from §2: elements also leave from the **front** when they fall out of the window. Removal at both ends needs a **deque**.
 
-```java
-public int[] maxSlidingWindow(int[] nums, int k) {
-    int n = nums.length;
-    int[] result = new int[n - k + 1];
-    int[] deque = new int[n];          // indices, front to back, with strictly decreasing values
-    int head = 0, tail = 0;            // the deque is deque[head, tail); each index enters once, so no wrapping
-    for (int i = 0; i < n; i++) {
-        while (tail > head && nums[deque[tail - 1]] <= nums[i]) tail--;   // dominated by nums[i]: discard
-        deque[tail++] = i;
-        if (deque[head] <= i - k) head++;                                  // the front has left the window
-        if (i >= k - 1) result[i - k + 1] = nums[deque[head]];            // the front is the maximum
-    }
-    return result;
+```go
+func maxSlidingWindow(nums []int, k int) []int {
+	result := []int{}
+	deque := []int{} // indices, front to back, with strictly decreasing values
+	for i, x := range nums {
+		for len(deque) > 0 && nums[deque[len(deque)-1]] <= x { // dominated by nums[i]: discard
+			deque = deque[:len(deque)-1]
+		}
+		deque = append(deque, i)
+		if deque[0] <= i-k { // the front has left the window
+			deque = deque[1:]
+		}
+		if i >= k-1 { // the front is the maximum
+			result = append(result, nums[deque[0]])
+		}
+	}
+	return result
 }
 ```
 
@@ -379,21 +454,22 @@ public int[] maxSlidingWindow(int[] nums, int k) {
 
 **Removing k digits** means applying that rule k times (the greedy stays optimal at each step), and a stack does all k applications in one left-to-right pass. When a smaller digit arrives, pop the larger digits before it while removals remain.
 
-```java
-public String removeKdigits(String num, int k) {
-    StringBuilder kept = new StringBuilder();        // used as a stack of kept digits
-    for (int i = 0; i < num.length(); i++) {
-        char d = num.charAt(i);
-        while (k > 0 && kept.length() > 0 && kept.charAt(kept.length() - 1) > d) {
-            kept.deleteCharAt(kept.length() - 1);    // a larger digit just before a smaller one: remove it
-            k--;
-        }
-        kept.append(d);
-    }
-    kept.setLength(kept.length() - k);               // leftover removals: kept is non-decreasing, so cut the tail
-    int start = 0;
-    while (start < kept.length() - 1 && kept.charAt(start) == '0') start++;   // strip leading zeros, keep one digit
-    return kept.length() == 0 ? "0" : kept.substring(start);
+```go
+func removeKdigits(num string, k int) string {
+	kept := []byte{} // used as a stack of kept digits
+	for i := 0; i < len(num); i++ {
+		for k > 0 && len(kept) > 0 && kept[len(kept)-1] > num[i] {
+			kept = kept[:len(kept)-1] // a larger digit just before a smaller one: remove it
+			k--
+		}
+		kept = append(kept, num[i])
+	}
+	kept = kept[:len(kept)-k]                     // leftover removals: kept is non-decreasing, so cut the tail
+	result := strings.TrimLeft(string(kept), "0") // strip leading zeros
+	if result == "" {
+		return "0"
+	}
+	return result
 }
 ```
 
@@ -450,8 +526,8 @@ The same stack-greedy shape solves Remove Duplicate Letters (practice). The extr
 | Forgetting the elements left on the stack at the end | A sentinel (the height-0 bar), or a final flush loop |
 | The deque front isn't expired | `if (deque[head] <= i − k) head++` before reading the front |
 | Popping an empty stack | Check `size > 0` (or `!isEmpty()`) inside every `while` |
-| Area or contribution overflow | `long` products; reduce modulo where required |
-| `Stack` / `LinkedList` | `int[]` + size, or `ArrayDeque` |
+| Area or contribution overflow | 64-bit products (Go's `int` is); reduce modulo where required |
+| Peeking or popping an empty stack | Test `len(stack) > 0` first in every loop condition |
 
 ---
 
@@ -478,7 +554,7 @@ The same stack-greedy shape solves Remove Duplicate Letters (practice). The extr
 4. Asteroids: a stack of survivors. A left-moving asteroid fights the right-moving tops until one side is destroyed.
 5. Stock Span: the previous *greater* price (§2), with the stack kept across calls. Store (price, span) pairs.
 6. Decode String: on `[`, push the current string and the repeat count; on `]`, pop and repeat.
-7. Subarray Ranges: Σ max − Σ min, each by contribution (§4). Use `long`.
+7. Subarray Ranges: Σ max − Σ min, each by contribution (§4).
 8. 132: scan from the right, keeping a decreasing stack. Values popped become candidates for the "2"; you need some earlier element smaller than the best such candidate.
 9. Duplicate Letters: like Remove K Digits, but pop a letter only if it appears later, and skip letters that are already in the stack.
 10. Maximal Rectangle: build a histogram for each row (the run of 1s above each cell) and run P3 on it.
@@ -494,39 +570,44 @@ Queue via Stacks → P0 (amortised transfer) · Min Stack → auxiliary stack of
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Implement Queue using Stacks</summary>
 
 **Idea.** Two stacks: `in` takes every push, and `out` serves pops and peeks. Pouring `in` into `out` reverses the order, so the oldest element ends up on top of `out`. Pour **only when `out` is empty**: then each element is moved at most once in its life, which makes every operation amortised O(1).
 
-```java
-class MyQueue {
-    private final Deque<Integer> in = new ArrayDeque<>();    // new elements are pushed here
-    private final Deque<Integer> out = new ArrayDeque<>();   // the queue's front is on top here
+```go
+type MyQueue struct {
+	in  []int // new elements are pushed here
+	out []int // the queue's front is on top here
+}
 
-    public MyQueue() {}
+func Constructor() MyQueue { return MyQueue{} }
 
-    public void push(int x) { in.push(x); }
+func (q *MyQueue) Push(x int) { q.in = append(q.in, x) }
 
-    public int pop() {
-        refillOut();
-        return out.pop();
-    }
+func (q *MyQueue) Pop() int {
+	front := q.Peek()
+	q.out = q.out[:len(q.out)-1]
+	return front
+}
 
-    public int peek() {
-        refillOut();
-        return out.peek();
-    }
+func (q *MyQueue) Peek() int {
+	q.refillOut()
+	return q.out[len(q.out)-1]
+}
 
-    public boolean empty() { return in.isEmpty() && out.isEmpty(); }
+func (q *MyQueue) Empty() bool { return len(q.in) == 0 && len(q.out) == 0 }
 
-    // Only when out is empty: pour all of in into it, which reverses the order (the oldest ends on top).
-    private void refillOut() {
-        if (out.isEmpty()) {
-            while (!in.isEmpty()) out.push(in.pop());
-        }
-    }
+// Only when out is empty: pour all of in into it, which reverses the order (the oldest ends on top).
+func (q *MyQueue) refillOut() {
+	if len(q.out) > 0 {
+		return
+	}
+	for len(q.in) > 0 {
+		q.out = append(q.out, q.in[len(q.in)-1])
+		q.in = q.in[:len(q.in)-1]
+	}
 }
 ```
 
@@ -540,32 +621,36 @@ class MyQueue {
 
 **Idea.** Next to the stack of values, keep a second stack of the same height: entry `d` holds the minimum of the bottom `d + 1` values. A push adds `min(val, current minimum)`, and a pop removes one entry from both. The minimum at each depth never changes while that depth exists, so `getMin` is just a peek.
 
-```java
-class MinStack {
-    private final Deque<Integer> values = new ArrayDeque<>();
-    private final Deque<Integer> mins = new ArrayDeque<>();   // same depth as values; top = minimum of everything below
-
-    public MinStack() {}
-
-    public void push(int val) {
-        values.push(val);
-        mins.push(mins.isEmpty() ? val : Math.min(val, mins.peek()));   // the minimum at this depth
-    }
-
-    public void pop() {
-        values.pop();
-        mins.pop();                     // the minimum goes back to what it was one level down
-    }
-
-    public int top() { return values.peek(); }
-
-    public int getMin() { return mins.peek(); }
+```go
+type MinStack struct {
+	values []int
+	mins   []int // same depth as values; top = minimum of everything below
 }
+
+func Constructor() MinStack { return MinStack{} }
+
+func (s *MinStack) Push(val int) {
+	smallest := val
+	if len(s.mins) > 0 {
+		smallest = min(val, s.GetMin())
+	}
+	s.values = append(s.values, val)
+	s.mins = append(s.mins, smallest) // the minimum at this depth
+}
+
+func (s *MinStack) Pop() {
+	s.values = s.values[:len(s.values)-1]
+	s.mins = s.mins[:len(s.mins)-1] // the minimum goes back to what it was one level down
+}
+
+func (s *MinStack) Top() int { return s.values[len(s.values)-1] }
+
+func (s *MinStack) GetMin() int { return s.mins[len(s.mins)-1] }
 ```
 
 **Complexity:** O(1) for every operation, O(n) extra space.
 
-**Trap:** A common space-saving variant pushes onto `mins` only when `val < min`. It breaks with duplicates: push 0, 0, then pop once, and the minimum is lost. Pushing at every depth (as here) avoids that. Test with `Integer.MIN_VALUE` and repeated minimums.
+**Trap:** A common space-saving variant pushes onto `mins` only when `val < min`. It breaks with duplicates: push 0, 0, then pop once, and the minimum is lost. Pushing at every depth (as here) avoids that. Test with very negative values and repeated minimums.
 
 </details>
 
@@ -573,32 +658,36 @@ class MinStack {
 
 **Idea.** P1's stack, at its simplest. A number is pushed. An operator pops its two operands, applies itself, and pushes the result. The top of the stack is the **second** operand, so pop `b` first, then `a`, and compute `a op b`.
 
-```java
-public int evalRPN(String[] tokens) {
-    int[] stack = new int[tokens.length];
-    int size = 0;
-    for (String t : tokens) {
-        switch (t) {
-            case "+", "-", "*", "/" -> {
-                int b = stack[--size];           // the top is the SECOND operand
-                int a = stack[--size];
-                stack[size++] = switch (t) {
-                    case "+" -> a + b;
-                    case "-" -> a - b;
-                    case "*" -> a * b;
-                    default -> a / b;            // Java truncates toward zero, as required
-                };
-            }
-            default -> stack[size++] = Integer.parseInt(t);   // a number, possibly negative like "-11"
-        }
-    }
-    return stack[0];
+```go
+func evalRPN(tokens []string) int {
+	stack := []int{}
+	for _, t := range tokens {
+		if t != "+" && t != "-" && t != "*" && t != "/" {
+			v, _ := strconv.Atoi(t) // a number, possibly negative like "-11"
+			stack = append(stack, v)
+			continue
+		}
+		n := len(stack)
+		a, b := stack[n-2], stack[n-1] // the top is the SECOND operand
+		stack = stack[:n-1]            // two operands out, one result in (over a's slot)
+		switch t {
+		case "+":
+			stack[n-2] = a + b
+		case "-":
+			stack[n-2] = a - b
+		case "*":
+			stack[n-2] = a * b
+		default:
+			stack[n-2] = a / b // Go truncates toward zero, as required
+		}
+	}
+	return stack[0]
 }
 ```
 
 **Complexity:** O(n) time, O(n) space.
 
-**Trap:** The operand order: `"3","5","-"` is `3 − 5 = −2`, not `2`. And `"-11"` is a number, not an operator, so don't test `t.charAt(0) == '-'`. Comparing the whole string (the `switch`) handles it. Division truncates toward zero in Java, which is what the problem wants.
+**Trap:** The operand order: `"3","5","-"` is `3 − 5 = −2`, not `2`. And `"-11"` is a number, not an operator, so don't test `t[0] == '-'`. Comparing the whole string handles it. Division truncates toward zero in Go, which is what the problem wants.
 
 </details>
 
@@ -606,25 +695,26 @@ public int evalRPN(String[] tokens) {
 
 **Idea.** A stack of survivors, scanned left to right. Only a right-mover followed by a left-mover can meet, so a new left-mover fights the right-moving tops of the stack one by one: it destroys smaller ones, dies against larger ones, and both die on a tie. Whatever survives is pushed.
 
-```java
-public int[] asteroidCollision(int[] asteroids) {
-    int[] stack = new int[asteroids.length];   // the survivors so far, left to right
-    int size = 0;
-    for (int a : asteroids) {
-        boolean alive = true;
-        // Only a right-mover (top > 0) followed by a left-mover (a < 0) can meet.
-        while (alive && a < 0 && size > 0 && stack[size - 1] > 0) {
-            int top = stack[size - 1];
-            if (top < -a) {
-                size--;                        // top explodes; a keeps flying left
-            } else {
-                if (top == -a) size--;         // same size: both explode
-                alive = false;                 // a explodes
-            }
-        }
-        if (alive) stack[size++] = a;
-    }
-    return Arrays.copyOf(stack, size);
+```go
+func asteroidCollision(asteroids []int) []int {
+	stack := []int{} // the survivors so far, left to right
+	for _, a := range asteroids {
+		alive := true
+		// Only a right-mover (top > 0) followed by a left-mover (a < 0) can meet.
+		for alive && a < 0 && len(stack) > 0 && stack[len(stack)-1] > 0 {
+			top := stack[len(stack)-1]
+			if top <= -a { // top explodes
+				stack = stack[:len(stack)-1]
+			}
+			if top >= -a { // a explodes (equal sizes: both do)
+				alive = false
+			}
+		}
+		if alive {
+			stack = append(stack, a)
+		}
+	}
+	return stack
 }
 ```
 
@@ -638,20 +728,23 @@ public int[] asteroidCollision(int[] asteroids) {
 
 **Idea.** The span ends at the previous **greater** price (§2's "previous greater" row), so pop every day whose price is `≤` today's. Store `{price, span}` pairs: a popped day brings along its own span, because those days were all `≤` its price and so `≤` today's too. The stack lives across calls.
 
-```java
-class StockSpanner {
-    private final Deque<int[]> stack = new ArrayDeque<>();   // {price, span}; prices strictly fall from bottom to top
+```go
+type day struct{ price, span int }
 
-    public StockSpanner() {}
+type StockSpanner struct {
+	stack []day // prices strictly fall from bottom to top
+}
 
-    public int next(int price) {
-        int span = 1;                                     // today itself
-        while (!stack.isEmpty() && stack.peek()[0] <= price) {
-            span += stack.pop()[1];                       // that day, and every day it covered, is <= price too
-        }
-        stack.push(new int[] {price, span});              // the top is now the previous greater day's neighbour
-        return span;
-    }
+func Constructor() StockSpanner { return StockSpanner{} }
+
+func (s *StockSpanner) Next(price int) int {
+	span := 1 // today itself
+	for len(s.stack) > 0 && s.stack[len(s.stack)-1].price <= price {
+		span += s.stack[len(s.stack)-1].span // that day, and every day it covered, is <= price too
+		s.stack = s.stack[:len(s.stack)-1]
+	}
+	s.stack = append(s.stack, day{price, span}) // the entry below it is the previous greater day
+	return span
 }
 ```
 
@@ -665,29 +758,31 @@ class StockSpanner {
 
 **Idea.** P1's "most recent unfinished thing" is the innermost open `[`. On `[`, save the text built so far and the repeat count on two stacks, and start a fresh level. On `]`, the level is finished: pop the outer text and append the inner text repeated `count` times.
 
-```java
-public String decodeString(String s) {
-    Deque<Integer> counts = new ArrayDeque<>();        // the repeat count of each open '['
-    Deque<StringBuilder> outer = new ArrayDeque<>();   // the text built before each open '['
-    StringBuilder cur = new StringBuilder();           // the text of the innermost open level
-    int k = 0;
-    for (char c : s.toCharArray()) {
-        if (Character.isDigit(c)) {
-            k = k * 10 + (c - '0');                    // counts can have several digits: "10[a]"
-        } else if (c == '[') {
-            counts.push(k);                            // save this level, start a fresh one
-            outer.push(cur);
-            cur = new StringBuilder();
-            k = 0;
-        } else if (c == ']') {
-            String inner = cur.toString();             // the level just closed
-            cur = outer.pop();
-            cur.append(inner.repeat(counts.pop()));
-        } else {
-            cur.append(c);
-        }
-    }
-    return cur.toString();
+```go
+func decodeString(s string) string {
+	type level struct {
+		before []byte // the text built before this '['
+		count  int    // the repeat count of this '['
+	}
+	open := []level{}
+	cur := []byte{} // the text of the innermost open level
+	k := 0
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c >= '0' && c <= '9':
+			k = k*10 + int(c-'0') // counts can have several digits: "10[a]"
+		case c == '[':
+			open = append(open, level{cur, k}) // save this level, start a fresh one
+			cur, k = []byte{}, 0
+		case c == ']':
+			top := open[len(open)-1]
+			open = open[:len(open)-1]
+			cur = append(top.before, bytes.Repeat(cur, top.count)...) // cur was the level just closed
+		default:
+			cur = append(cur, c)
+		}
+	}
+	return string(cur)
 }
 ```
 
@@ -701,39 +796,53 @@ public String decodeString(String s) {
 
 **Idea.** The sum of `max − min` over all subarrays is (Σ of maxima) − (Σ of minima), and each sum is P4's contribution counting. To get the maxima without writing a mirrored copy, negate the array: the maximum of a subarray is minus the minimum of the negated subarray.
 
-```java
-public long subArrayRanges(int[] nums) {
-    int[] negated = new int[nums.length];
-    for (int i = 0; i < nums.length; i++) negated[i] = -nums[i];
-    long sumOfMaxes = -sumOfMins(negated);          // max(subarray) = -min(negated subarray)
-    return sumOfMaxes - sumOfMins(nums);
+```go
+func subArrayRanges(nums []int) int64 {
+	negated := make([]int, len(nums))
+	for i, x := range nums {
+		negated[i] = -x
+	}
+	sumOfMaxes := -sumOfMins(negated) // max(subarray) = -min(negated subarray)
+	return int64(sumOfMaxes - sumOfMins(nums))
 }
 
 // P4 without the modulo: each element times the number of subarrays where it is the rightmost minimum.
-private long sumOfMins(int[] arr) {
-    int n = arr.length;
-    int[] left = new int[n], right = new int[n], stack = new int[n];
-    int size = 0;
-    for (int i = 0; i < n; i++) {                   // left[i]: previous index with value < arr[i], else -1
-        while (size > 0 && arr[stack[size - 1]] >= arr[i]) size--;
-        left[i] = (size == 0) ? -1 : stack[size - 1];
-        stack[size++] = i;
-    }
-    size = 0;
-    for (int i = n - 1; i >= 0; i--) {              // right[i]: next index with value <= arr[i], else n
-        while (size > 0 && arr[stack[size - 1]] > arr[i]) size--;
-        right[i] = (size == 0) ? n : stack[size - 1];
-        stack[size++] = i;
-    }
-    long total = 0;
-    for (int i = 0; i < n; i++) total += (long) (i - left[i]) * (right[i] - i) * arr[i];
-    return total;
+func sumOfMins(arr []int) int {
+	n := len(arr)
+	left, right := make([]int, n), make([]int, n)
+	stack := []int{}
+	for i := 0; i < n; i++ { // left[i]: previous index with value < arr[i], else -1
+		for len(stack) > 0 && arr[stack[len(stack)-1]] >= arr[i] {
+			stack = stack[:len(stack)-1]
+		}
+		left[i] = -1
+		if len(stack) > 0 {
+			left[i] = stack[len(stack)-1]
+		}
+		stack = append(stack, i)
+	}
+	stack = stack[:0]
+	for i := n - 1; i >= 0; i-- { // right[i]: next index with value <= arr[i], else n
+		for len(stack) > 0 && arr[stack[len(stack)-1]] > arr[i] {
+			stack = stack[:len(stack)-1]
+		}
+		right[i] = n
+		if len(stack) > 0 {
+			right[i] = stack[len(stack)-1]
+		}
+		stack = append(stack, i)
+	}
+	total := 0
+	for i, x := range arr {
+		total += (i - left[i]) * (right[i] - i) * x
+	}
+	return total
 }
 ```
 
 **Complexity:** O(n) time, O(n) space.
 
-**Trap:** The total can reach about 5·10⁵ subarrays × 2·10⁹ ≈ 10¹⁵, so the product and the sums must be `long`. Cast **before** multiplying. The asymmetric `<` / `≤` from P4 is still needed: with `[1, 3, 3]` the answer is 4, and strict comparisons on both sides count the tied 3s twice.
+**Trap:** The total can reach about 5·10⁵ subarrays × 2·10⁹ ≈ 10¹⁵, past 32 bits, which is why the signature returns an `int64`. The asymmetric `<` / `≤` from P4 is still needed: with `[1, 3, 3]` the answer is 4, and strict comparisons on both sides count the tied 3s twice.
 
 </details>
 
@@ -741,19 +850,21 @@ private long sumOfMins(int[] arr) {
 
 **Idea.** Scan from the right with a stack of values. When `nums[i]` pops smaller values, `nums[i]` is a "3" for each of them, so they are candidates for the "2"; keep the largest such candidate in `two`. Any later (further left) element below `two` is the "1". The values popped last are the largest ones popped, so `two` only grows.
 
-```java
-public boolean find132pattern(int[] nums) {
-    int[] stack = new int[nums.length];   // values to the right of i; non-increasing from bottom to top
-    int size = 0;
-    int two = Integer.MIN_VALUE;          // the best "2" so far: a value with a bigger "3" to its left
-    for (int i = nums.length - 1; i >= 0; i--) {
-        if (nums[i] < two) return true;   // nums[i] is the "1"
-        while (size > 0 && stack[size - 1] < nums[i]) {
-            two = stack[--size];          // nums[i] is a "3" for every value it pops
-        }
-        stack[size++] = nums[i];
-    }
-    return false;
+```go
+func find132pattern(nums []int) bool {
+	stack := []int{}   // values to the right of i; non-increasing from bottom to top
+	two := math.MinInt // the best "2" so far: a value with a bigger "3" to its left
+	for i := len(nums) - 1; i >= 0; i-- {
+		if nums[i] < two { // nums[i] is the "1"
+			return true
+		}
+		for len(stack) > 0 && stack[len(stack)-1] < nums[i] {
+			two = stack[len(stack)-1] // nums[i] is a "3" for every value it pops
+			stack = stack[:len(stack)-1]
+		}
+		stack = append(stack, nums[i])
+	}
+	return false
 }
 ```
 
@@ -767,25 +878,31 @@ public boolean find132pattern(int[] nums) {
 
 **Idea.** P6's greedy stack, with two extra rules. A letter already in the stack is skipped: it already sits at an earlier, better place. And a larger letter on top is popped only if it **appears again later** (its last index is after `i`); otherwise popping it would lose it for good.
 
-```java
-public String removeDuplicateLetters(String s) {
-    int[] last = new int[26];                        // the last index of each letter
-    for (int i = 0; i < s.length(); i++) last[s.charAt(i) - 'a'] = i;
-    boolean[] inStack = new boolean[26];
-    StringBuilder stack = new StringBuilder();       // the answer being built, used as a stack
-    for (int i = 0; i < s.length(); i++) {
-        char c = s.charAt(i);
-        if (inStack[c - 'a']) continue;              // already kept, at a better (earlier) place
-        while (stack.length() > 0) {
-            char top = stack.charAt(stack.length() - 1);
-            if (top < c || last[top - 'a'] < i) break;   // keep top: it's smaller, or it never comes back
-            stack.deleteCharAt(stack.length() - 1);      // a larger letter that appears again later: drop it
-            inStack[top - 'a'] = false;
-        }
-        stack.append(c);
-        inStack[c - 'a'] = true;
-    }
-    return stack.toString();
+```go
+func removeDuplicateLetters(s string) string {
+	var last [26]int // the last index of each letter
+	for i := 0; i < len(s); i++ {
+		last[s[i]-'a'] = i
+	}
+	var inStack [26]bool
+	stack := []byte{} // the answer being built, used as a stack
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if inStack[c-'a'] { // already kept, at a better (earlier) place
+			continue
+		}
+		for len(stack) > 0 {
+			top := stack[len(stack)-1]
+			if top < c || last[top-'a'] < i { // keep top: it's smaller, or it never comes back
+				break
+			}
+			stack = stack[:len(stack)-1] // a larger letter that appears again later: drop it
+			inStack[top-'a'] = false
+		}
+		stack = append(stack, c)
+		inStack[c-'a'] = true
+	}
+	return string(stack)
 }
 ```
 
@@ -799,32 +916,44 @@ public String removeDuplicateLetters(String s) {
 
 **Idea.** Treat each row as the floor of a histogram. `heights[c]` is the number of consecutive `'1'`s ending at that row in column `c`: one more than the row above if the cell is `'1'`, else 0. The best rectangle whose bottom edge is on this row is P3 on `heights`, so run P3 once per row.
 
-```java
-public int maximalRectangle(char[][] matrix) {
-    int cols = matrix[0].length, best = 0;
-    int[] heights = new int[cols];         // heights[c] = the run of '1's ending at this row in column c
-    for (char[] row : matrix) {
-        for (int c = 0; c < cols; c++) heights[c] = (row[c] == '1') ? heights[c] + 1 : 0;   // a '0' resets it
-        best = Math.max(best, largestRectangleArea(heights));
-    }
-    return best;
+```go
+func maximalRectangle(matrix [][]byte) int {
+	heights := make([]int, len(matrix[0])) // heights[c] = the run of '1's ending at this row in column c
+	best := 0
+	for _, row := range matrix {
+		for c, cell := range row {
+			if cell == '1' {
+				heights[c]++
+			} else { // a '0' resets it
+				heights[c] = 0
+			}
+		}
+		best = max(best, largestRectangleArea(heights))
+	}
+	return best
 }
 
 // P3, unchanged.
-private int largestRectangleArea(int[] heights) {
-    int n = heights.length, best = 0;
-    int[] stack = new int[n + 1];          // indices whose heights increase from bottom to top
-    int size = 0;
-    for (int i = 0; i <= n; i++) {
-        int h = (i == n) ? 0 : heights[i];              // a virtual height-0 bar at the end flushes the stack
-        while (size > 0 && heights[stack[size - 1]] >= h) {
-            int height = heights[stack[--size]];        // this bar is the shortest in its rectangle
-            int left = (size == 0) ? -1 : stack[size - 1];
-            best = Math.max(best, height * (i - left - 1));
-        }
-        stack[size++] = i;
-    }
-    return best;
+func largestRectangleArea(heights []int) int {
+	n, best := len(heights), 0
+	stack := []int{} // indices whose heights increase from bottom to top
+	for i := 0; i <= n; i++ {
+		h := 0 // a virtual height-0 bar at the end flushes the stack
+		if i < n {
+			h = heights[i]
+		}
+		for len(stack) > 0 && heights[stack[len(stack)-1]] >= h {
+			height := heights[stack[len(stack)-1]] // this bar is the shortest in its rectangle
+			stack = stack[:len(stack)-1]
+			left := -1
+			if len(stack) > 0 {
+				left = stack[len(stack)-1]
+			}
+			best = max(best, height*(i-left-1))
+		}
+		stack = append(stack, i)
+	}
+	return best
 }
 ```
 
@@ -838,30 +967,35 @@ private int largestRectangleArea(int[] heights) {
 
 **Idea.** A subarray sum is `prefix[i] − prefix[j]`, so for each end `i` you want the latest start `j` with `prefix[j] ≤ prefix[i] − k`. Keep a deque of start indices with increasing prefix values. From the **front**, pop every start that already works with `i`: a later end would only make it longer. From the **back**, pop starts whose prefix is `≥ prefix[i]`: `i` is a later start with a smaller-or-equal prefix, so it is always at least as good.
 
-```java
-public int shortestSubarray(int[] nums, int k) {
-    int n = nums.length;
-    long[] prefix = new long[n + 1];                 // prefix[i] = nums[0] + ... + nums[i - 1]
-    for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] + nums[i];
-    int[] deque = new int[n + 1];                    // indices into prefix, with increasing prefix values
-    int head = 0, tail = 0, best = Integer.MAX_VALUE;
-    for (int i = 0; i <= n; i++) {
-        while (tail > head && prefix[i] - prefix[deque[head]] >= k) {
-            best = Math.min(best, i - deque[head]);  // the shortest good subarray starting at the front;
-            head++;                                  // a later i would only be longer, so the front is done
-        }
-        while (tail > head && prefix[deque[tail - 1]] >= prefix[i]) {
-            tail--;                                  // dominated: i starts later with a smaller-or-equal prefix
-        }
-        deque[tail++] = i;
-    }
-    return best == Integer.MAX_VALUE ? -1 : best;
+```go
+func shortestSubarray(nums []int, k int) int {
+	n := len(nums)
+	prefix := make([]int, n+1) // prefix[i] = nums[0] + ... + nums[i-1]
+	for i, x := range nums {
+		prefix[i+1] = prefix[i] + x
+	}
+	deque := []int{} // indices into prefix, with increasing prefix values
+	best := math.MaxInt
+	for i, p := range prefix {
+		for len(deque) > 0 && p-prefix[deque[0]] >= k {
+			best = min(best, i-deque[0]) // the shortest good subarray starting at the front;
+			deque = deque[1:]            // a later i would only be longer, so the front is done
+		}
+		for len(deque) > 0 && prefix[deque[len(deque)-1]] >= p {
+			deque = deque[:len(deque)-1] // dominated: i starts later with a smaller-or-equal prefix
+		}
+		deque = append(deque, i)
+	}
+	if best == math.MaxInt {
+		return -1
+	}
+	return best
 }
 ```
 
 **Complexity:** O(n) time (each index enters and leaves the deque once), O(n) space.
 
-**Trap:** With negative numbers the Ch 11 sliding window fails, which is why the deque is needed. Prefix sums can reach 10⁵ × 10⁵ = 10¹⁰, so `prefix` is `long`. Test `[2, -1, 2]` with `k = 3` → 3 and `[1, 2]` with `k = 4` → −1.
+**Trap:** With negative numbers the Ch 11 sliding window fails, which is why the deque is needed. Test `[2, -1, 2]` with `k = 3` → 3 and `[1, 2]` with `k = 4` → −1.
 
 </details>
 
@@ -869,24 +1003,30 @@ public int shortestSubarray(int[] nums, int k) {
 
 **Idea.** With only `+` and `−`, every number is just added with a sign, and that sign is the product of the signs of all the brackets around it. Keep a stack of the sign in effect at each open bracket. A `+` or `−` sets the next number's sign from the top of that stack; `(` pushes the current sign, and `)` pops it.
 
-```java
-public int calculate(String s) {
-    Deque<Integer> signs = new ArrayDeque<>();   // the sign in effect at each open bracket level
-    signs.push(1);                               // outside every bracket: +
-    int result = 0, num = 0, sign = 1;           // sign = the sign the number being read will get
-    for (char c : s.toCharArray()) {
-        if (Character.isDigit(c)) {
-            num = num * 10 + (c - '0');
-            continue;
-        }
-        result += sign * num;                    // any number before c has ended
-        num = 0;
-        if (c == '+') sign = signs.peek();
-        else if (c == '-') sign = -signs.peek(); // a minus flips whatever sign this level already has
-        else if (c == '(') signs.push(sign);     // everything inside gets the sign that came before '('
-        else if (c == ')') signs.pop();
-    }
-    return result + sign * num;                  // the last number
+```go
+func calculate(s string) int {
+	signs := []int{1}            // the sign in effect at each open bracket level; outside every bracket: +
+	result, num, sign := 0, 0, 1 // sign = the sign the number being read will get
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= '0' && c <= '9' {
+			num = num*10 + int(c-'0')
+			continue
+		}
+		result += sign * num // any number before c has ended
+		num = 0
+		switch c {
+		case '+':
+			sign = signs[len(signs)-1]
+		case '-':
+			sign = -signs[len(signs)-1] // a minus flips whatever sign this level already has
+		case '(':
+			signs = append(signs, sign) // everything inside gets the sign that came before '('
+		case ')':
+			signs = signs[:len(signs)-1]
+		}
+	}
+	return result + sign*num // the last number
 }
 ```
 
@@ -900,24 +1040,23 @@ public int calculate(String s) {
 
 **Idea.** A stack of indices with a **base** at the bottom: the index just before the current valid run (−1 at the start). `(` pushes its index. `)` pops; if the stack is now empty, this `)` is unmatched and becomes the new base; otherwise the valid run ends at `i` and starts just after the new top, so its length is `i − top`.
 
-```java
-public int longestValidParentheses(String s) {
-    int[] stack = new int[s.length() + 1];   // indices of unmatched '(' above a base
-    int size = 0, best = 0;
-    stack[size++] = -1;                      // base: the index just before the current valid run
-    for (int i = 0; i < s.length(); i++) {
-        if (s.charAt(i) == '(') {
-            stack[size++] = i;
-        } else {
-            size--;                          // match the most recent '(' (or remove the base)
-            if (size == 0) {
-                stack[size++] = i;           // an unmatched ')': it becomes the new base
-            } else {
-                best = Math.max(best, i - stack[size - 1]);   // valid from just after the new top to i
-            }
-        }
-    }
-    return best;
+```go
+func longestValidParentheses(s string) int {
+	stack := []int{-1} // a base (the index just before the current valid run), then unmatched '(' above it
+	best := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == '(' {
+			stack = append(stack, i)
+			continue
+		}
+		stack = stack[:len(stack)-1] // match the most recent '(' (or remove the base)
+		if len(stack) == 0 {
+			stack = append(stack, i) // an unmatched ')': it becomes the new base
+		} else {
+			best = max(best, i-stack[len(stack)-1]) // valid from just after the new top to i
+		}
+	}
+	return best
 }
 ```
 

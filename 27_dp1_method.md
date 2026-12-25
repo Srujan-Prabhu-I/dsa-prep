@@ -60,26 +60,33 @@ You don't have to invent a table out of thin air. Start from the brute-force rec
 
 **State:** `ways(i)` = the number of ways to climb exactly i stairs. **Last decision:** the final move was 1 step (from i − 1) or 2 steps (from i − 2). These options are disjoint, so they can be added: `ways(i) = ways(i − 1) + ways(i − 2)`, with `ways(0) = ways(1) = 1`.
 
-```java
+```go
 // Step 1: brute recursion. O(φⁿ): it's the Fibonacci tree from Ch 6.
-int ways(int i) { return i <= 1 ? 1 : ways(i - 1) + ways(i - 2); }
+func ways(i int) int {
+	if i <= 1 {
+		return 1
+	}
+	return ways(i-1) + ways(i-2)
+}
 
 // Step 3: memoised. Each i is computed once: O(n). (0 means "not computed": every real answer is ≥ 1.)
-int ways(int i, int[] memo) {
-    if (i <= 1) return 1;
-    if (memo[i] != 0) return memo[i];
-    return memo[i] = ways(i - 1, memo) + ways(i - 2, memo);
+func waysMemo(i int, memo []int) int {
+	if i <= 1 {
+		return 1
+	}
+	if memo[i] == 0 {
+		memo[i] = waysMemo(i-1, memo) + waysMemo(i-2, memo)
+	}
+	return memo[i]
 }
 
 // Steps 4–5: tabulated in increasing i, then rolled down to the two states each step needs.
-public int climbStairs(int n) {
-    int twoBack = 1, oneBack = 1;                // ways(i - 2) and ways(i - 1), starting at i = 2
-    for (int i = 2; i <= n; i++) {
-        int current = oneBack + twoBack;
-        twoBack = oneBack;
-        oneBack = current;
-    }
-    return oneBack;
+func climbStairs(n int) int {
+	twoBack, oneBack := 1, 1 // ways(i - 2) and ways(i - 1), starting at i = 2
+	for i := 2; i <= n; i++ {
+		twoBack, oneBack = oneBack, oneBack+twoBack
+	}
+	return oneBack
 }
 ```
 
@@ -91,23 +98,26 @@ public int climbStairs(int n) {
 
 **Bridge step 1, the brute force**, which tries both choices for the last house. O(2ⁿ):
 
-```java
-int best(int[] nums, int i) {
-    if (i <= 0) return 0;
-    return Math.max(best(nums, i - 1), best(nums, i - 2) + nums[i - 1]);
+```go
+func best(nums []int, i int) int {
+	if i <= 0 {
+		return 0
+	}
+	return max(best(nums, i-1), best(nums, i-2)+nums[i-1])
 }
 ```
 
 **Step 2:** `best(i − 2)` is reached from `best(i)` directly *and* through `best(i − 1)`, the same overlap as Fibonacci. **Steps 3–4:** memoise it, or tabulate directly in increasing i:
 
-```java
-public int rob(int[] nums) {
-    int n = nums.length;
-    int[] best = new int[n + 1];                 // best[i] = most money from the first i houses
-    best[0] = 0;
-    best[1] = nums[0];
-    for (int i = 2; i <= n; i++) best[i] = Math.max(best[i - 1], best[i - 2] + nums[i - 1]);
-    return best[n];
+```go
+func rob(nums []int) int {
+	n := len(nums)
+	best := make([]int, n+1) // best[i] = most money from the first i houses
+	best[1] = nums[0]
+	for i := 2; i <= n; i++ {
+		best[i] = max(best[i-1], best[i-2]+nums[i-1])
+	}
+	return best[n]
 }
 ```
 
@@ -115,16 +125,15 @@ public int rob(int[] nums) {
 
 **Step 6, reconstruction:** to report *which* houses were robbed, keep the full table and walk backwards, asking at each i **which option produced `best[i]`**:
 
-```java
-List<Integer> robbed = new ArrayList<>();
-for (int i = n; i >= 1; ) {
-    boolean robLast = (i == 1) || best[i] == best[i - 2] + nums[i - 1];   // did robbing house i-1 achieve best[i]?
-    if (robLast) {
-        robbed.add(i - 1);
-        i -= 2;
-    } else {
-        i -= 1;
-    }
+```go
+robbed := []int{}
+for i := n; i >= 1; {
+	if i == 1 || best[i] == best[i-2]+nums[i-1] { // did robbing house i-1 achieve best[i]?
+		robbed = append(robbed, i-1)
+		i -= 2
+	} else {
+		i--
+	}
 }
 ```
 
@@ -142,19 +151,20 @@ When a problem cuts a sequence into pieces, the **last decision is the last piec
 
 **State:** `ways[i]` = the number of decodings of the **first i characters**. **Last piece:** either one digit (`s[i−1]`, valid if it's not `'0'`) or two digits (`s[i−2..i−1]`, valid if it's 10–26). A last piece of length 1 and one of length 2 are different decodings, so the options **don't overlap**, and adding them counts correctly.
 
-```java
-public int numDecodings(String s) {
-    int n = s.length();
-    int[] ways = new int[n + 1];
-    ways[0] = 1;                                   // the empty prefix: exactly one way (decode nothing)
-    for (int i = 1; i <= n; i++) {
-        if (s.charAt(i - 1) != '0') ways[i] += ways[i - 1];                     // last piece: one digit 1–9
-        if (i >= 2) {
-            int two = (s.charAt(i - 2) - '0') * 10 + (s.charAt(i - 1) - '0');
-            if (two >= 10 && two <= 26) ways[i] += ways[i - 2];                  // last piece: 10–26
-        }
-    }
-    return ways[n];
+```go
+func numDecodings(s string) int {
+	n := len(s)
+	ways := make([]int, n+1)
+	ways[0] = 1 // the empty prefix: exactly one way (decode nothing)
+	for i := 1; i <= n; i++ {
+		if s[i-1] != '0' { // last piece: one digit 1–9
+			ways[i] += ways[i-1]
+		}
+		if i >= 2 && s[i-2:i] >= "10" && s[i-2:i] <= "26" { // last piece: 10–26 (same length, so text order works)
+			ways[i] += ways[i-2]
+		}
+	}
+	return ways[n]
 }
 ```
 
@@ -166,20 +176,23 @@ public int numDecodings(String s) {
 
 **State:** `can[i]` = the first i characters can be split. **Last piece:** some word `s[j..i)`, with `can[j]` true. Only words up to the longest dictionary word's length are worth trying.
 
-```java
-public boolean wordBreak(String s, List<String> wordDict) {
-    Set<String> words = new HashSet<>(wordDict);
-    int maxLen = 0;
-    for (String w : wordDict) maxLen = Math.max(maxLen, w.length());
-    int n = s.length();
-    boolean[] can = new boolean[n + 1];
-    can[0] = true;                                   // the empty prefix splits trivially
-    for (int i = 1; i <= n; i++) {
-        for (int j = Math.max(0, i - maxLen); j < i && !can[i]; j++) {   // the last word is s[j, i)
-            can[i] = can[j] && words.contains(s.substring(j, i));
-        }
-    }
-    return can[n];
+```go
+func wordBreak(s string, wordDict []string) bool {
+	words := map[string]bool{}
+	maxLen := 0
+	for _, w := range wordDict {
+		words[w] = true
+		maxLen = max(maxLen, len(w))
+	}
+	n := len(s)
+	can := make([]bool, n+1)
+	can[0] = true // the empty prefix splits trivially
+	for i := 1; i <= n; i++ {
+		for j := max(0, i-maxLen); j < i && !can[i]; j++ { // the last word is s[j:i]
+			can[i] = can[j] && words[s[j:i]]
+		}
+	}
+	return can[n]
 }
 ```
 
@@ -197,17 +210,16 @@ The first try mirrors Kadane (Appendix C practice): `maxEnding[i] = max(nums[i],
 
 **Fix the state, not the transition: keep both the largest and the smallest product ending at each index.**
 
-```java
-public int maxProduct(int[] nums) {
-    int maxEnding = nums[0], minEnding = nums[0], best = nums[0];   // extremes of products ending at i
-    for (int i = 1; i < nums.length; i++) {
-        int x = nums[i];
-        int a = maxEnding * x, b = minEnding * x;                     // a negative x swaps their roles
-        maxEnding = Math.max(x, Math.max(a, b));                      // or start a new subarray at x
-        minEnding = Math.min(x, Math.min(a, b));
-        best = Math.max(best, maxEnding);
-    }
-    return best;
+```go
+func maxProduct(nums []int) int {
+	maxEnding, minEnding, best := nums[0], nums[0], nums[0] // extremes of products ending at i
+	for _, x := range nums[1:] {
+		a, b := maxEnding*x, minEnding*x // a negative x swaps their roles
+		maxEnding = max(x, a, b)         // or start a new subarray at x
+		minEnding = min(x, a, b)
+		best = max(best, maxEnding)
+	}
+	return best
 }
 ```
 
@@ -223,19 +235,17 @@ public int maxProduct(int[] nums) {
 
 It doesn't look like House Robber, until you **change what you iterate over** (Appendix C, move 7). Iterate over **values** instead of positions. Taking value v means taking *every* copy of it (once you take one, nothing stops you taking the rest), which earns `v · count(v)`, and it forbids v − 1 and v + 1, its neighbours on the number line. That's House Robber on the array `points[v] = v · count(v)`:
 
-```java
-public int deleteAndEarn(int[] nums) {
-    int maxValue = 0;
-    for (int x : nums) maxValue = Math.max(maxValue, x);
-    int[] points = new int[maxValue + 1];          // points[v] = what taking every copy of v earns
-    for (int x : nums) points[x] += x;
-    int twoBack = 0, oneBack = 0;                  // House Robber over v = 0, 1, …, maxValue
-    for (int v = 0; v <= maxValue; v++) {
-        int current = Math.max(oneBack, twoBack + points[v]);
-        twoBack = oneBack;
-        oneBack = current;
-    }
-    return oneBack;
+```go
+func deleteAndEarn(nums []int) int {
+	points := make([]int, slices.Max(nums)+1) // points[v] = what taking every copy of v earns
+	for _, x := range nums {
+		points[x] += x
+	}
+	twoBack, oneBack := 0, 0 // House Robber over v = 0, 1, …, the largest value
+	for _, p := range points {
+		twoBack, oneBack = oneBack, max(oneBack, twoBack+p)
+	}
+	return oneBack
 }
 ```
 
@@ -249,9 +259,9 @@ O(n + maxValue). **Before inventing a new DP, ask whether the problem is a known
 | :--- | :--- | :--- |
 | Writing it | Easiest: it's the brute force plus a cache | You must choose the evaluation order |
 | States visited | Only the reachable ones (good when most states are unused) | All of them |
-| Recursion depth | Can overflow on 10⁴–10⁵ states (Ch 3 §16) | None |
+| Recursion depth | Fine in Go, can overflow on 10⁴–10⁵ states in Java or Python (Ch 3 §16) | None |
 | Space rolling | Not possible | Easy, once the dependencies are clear |
-| Speed in Java | Slower (calls, and boxing if you use a `HashMap` cache) | Faster (array loops) |
+| Speed | Slower (calls, and hashing if you use a `map` cache) | Faster (array loops) |
 
 **A practical path:** derive the recurrence, write it top-down to check it on the examples, then convert it to bottom-up for speed and space. Interviewers accept either. Say which one you're writing, and why.
 
@@ -290,9 +300,9 @@ O(n + maxValue). **Before inventing a new DP, ask whether the problem is a known
 | Mixing "the first i" with "ending at index i" | Pick one per problem and comment it |
 | Off-by-one between dp indices and array indices | For prefix states use size n + 1, with `dp[i]` about `a[0..i−1]` |
 | A wrong empty base case in counting | `ways[0] = 1` (one way to do nothing) unless the problem forbids empty |
-| Memoising with 0 as "unset" when 0 is a real answer | Use −1, `Integer`/`Long` with `null`, or a separate `boolean[]` |
+| Memoising with 0 as "unset" when 0 is a real answer | Fill with −1, use a map with `v, ok :=`, or keep a separate `[]bool` |
 | Rolling the array, then trying to reconstruct | Keep the full table, or store the choices |
-| Missing the modulus, or overflow, in counting | Reduce after every addition; use `long` |
+| Missing the modulus, or overflow, in counting | Reduce after every addition |
 
 ---
 
@@ -315,7 +325,7 @@ For **every** problem, write the six steps of §1 before coding.
 
 1. Robber II: the houses form a circle, so the first and last can't both be robbed. Run House Robber twice: without the last house, and without the first.
 2. Good Strings: `ways[len]` = strings of exactly that length; the last append was `zero` zeros or `one` ones. Sum over the allowed lengths, mod 10⁹ + 7.
-3. Brainpower: go *backwards*. `best[i]` = max(skip question i: `best[i + 1]`; solve it: `points + best[i + brainpower + 1]`). Use `long`.
+3. Brainpower: go *backwards*. `best[i]` = max(skip question i: `best[i + 1]`; solve it: `points + best[i + brainpower + 1]`).
 4. Tickets: `cost[d]` = the cheapest cover for days ≤ d; on a travel day, the last ticket bought was a 1-, 7- or 30-day pass.
 5. Perfect Squares: `dp[n]` = the fewest squares summing to n; the last square used is some k² ≤ n.
 6. Partition for Max Sum: the last segment ends at i and has length 1…k; its value is length × its maximum.
@@ -333,29 +343,29 @@ Robber II → two runs of DP1 · Good Strings → DP1 counting · Brainpower →
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · House Robber II</summary>
 
 **Idea.** On a circle, the first and last houses are neighbours, so at least one of them is left alone. That splits the problem into two straight-line House Robber problems (DP1b): houses `0..n−2` (the last one skipped) and houses `1..n−1` (the first one skipped). Every valid plan fits in one of the two, so the larger answer is the optimum.
 
-```java
-public int rob(int[] nums) {
-    int n = nums.length;
-    if (n == 1) return nums[0];                      // one house: it has no neighbour
-    return Math.max(robLine(nums, 0, n - 2),         // skip the last house
-                    robLine(nums, 1, n - 1));        // skip the first house
+```go
+func rob(nums []int) int {
+	n := len(nums)
+	if n == 1 { // one house: it has no neighbour
+		return nums[0]
+	}
+	return max(robLine(nums[:n-1]), // skip the last house
+		robLine(nums[1:])) // skip the first house
 }
 
-// House Robber (DP1b) on nums[from..to], rolled down to two variables.
-private int robLine(int[] nums, int from, int to) {
-    int twoBack = 0, oneBack = 0;                    // best before the previous house, best before this one
-    for (int i = from; i <= to; i++) {
-        int current = Math.max(oneBack, twoBack + nums[i]);   // skip house i, or rob it
-        twoBack = oneBack;
-        oneBack = current;
-    }
-    return oneBack;
+// House Robber (DP1b), rolled down to two variables.
+func robLine(nums []int) int {
+	twoBack, oneBack := 0, 0 // best before the previous house, best before this one
+	for _, x := range nums { // skip this house, or rob it
+		twoBack, oneBack = oneBack, max(oneBack, twoBack+x)
+	}
+	return oneBack
 }
 ```
 
@@ -369,24 +379,31 @@ private int robLine(int[] nums, int from, int to) {
 
 **Idea.** **State:** `ways[len]` = the number of strings of exactly length `len`. **Last decision:** the last append was either `zero` zeros or `one` ones. The two options end in different characters, so they never overlap and can be added. **Base:** `ways[0] = 1`, the empty string. **Answer:** the sum of `ways[len]` for `low ≤ len ≤ high`.
 
-```java
-public int countGoodStrings(int low, int high, int zero, int one) {
-    final int MOD = 1_000_000_007;
-    int[] ways = new int[high + 1];                  // ways[len] = strings of exactly this length
-    ways[0] = 1;                                     // the empty string
-    int total = 0;
-    for (int len = 1; len <= high; len++) {
-        if (len >= zero) ways[len] = (ways[len] + ways[len - zero]) % MOD;   // last append: `zero` 0s
-        if (len >= one) ways[len] = (ways[len] + ways[len - one]) % MOD;     // last append: `one` 1s
-        if (len >= low) total = (total + ways[len]) % MOD;
-    }
-    return total;
+```go
+func countGoodStrings(low int, high int, zero int, one int) int {
+	const mod = 1_000_000_007
+	ways := make([]int, high+1) // ways[n] = strings of exactly length n
+	ways[0] = 1                 // the empty string
+	total := 0
+	for n := 1; n <= high; n++ {
+		if n >= zero { // last append: `zero` 0s
+			ways[n] += ways[n-zero]
+		}
+		if n >= one { // last append: `one` 1s
+			ways[n] += ways[n-one]
+		}
+		ways[n] %= mod
+		if n >= low {
+			total = (total + ways[n]) % mod
+		}
+	}
+	return total
 }
 ```
 
 **Complexity:** O(high) time and space.
 
-**Trap:** Reduce after **every** addition. Two values below 10⁹ + 7 add up to at most about 2·10⁹, which still fits in `int`, but a third addition wouldn't. Test `zero == one` (e.g. 1 and 1 gives 2^len strings) to see that the options really are disjoint.
+**Trap:** Reduce at every length, not only at the end: the counts grow exponentially, so they pass even 64 bits after a few dozen steps. Test `zero == one` (e.g. 1 and 1 gives 2^len strings) to see that the options really are disjoint.
 
 </details>
 
@@ -394,23 +411,22 @@ public int countGoodStrings(int low, int high, int zero, int one) {
 
 **Idea.** Solving question `i` affects which questions come **after** it, so define the state by the suffix and run backwards. **State:** `best[i]` = the most points from questions `i..n−1`. **Transition:** skip it (`best[i + 1]`), or solve it and jump past the blocked ones (`points + best[i + brainpower + 1]`). **Base:** `best[n] = 0`, and any jump past the end also lands on `n`. **Answer:** `best[0]`.
 
-```java
-public long mostPoints(int[][] questions) {
-    int n = questions.length;
-    long[] best = new long[n + 1];                   // best[i] = most points from questions i..n-1; best[n] = 0
-    for (int i = n - 1; i >= 0; i--) {
-        int points = questions[i][0], brainpower = questions[i][1];
-        int next = Math.min(n, i + brainpower + 1);  // the first question allowed after solving i
-        best[i] = Math.max(best[i + 1],              // skip question i
-                           points + best[next]);     // solve it, then jump
-    }
-    return best[0];
+```go
+func mostPoints(questions [][]int) int64 {
+	n := len(questions)
+	best := make([]int, n+1) // best[i] = most points from questions i..n-1; best[n] = 0
+	for i := n - 1; i >= 0; i-- {
+		points, brainpower := questions[i][0], questions[i][1]
+		next := min(n, i+brainpower+1)              // the first question allowed after solving i
+		best[i] = max(best[i+1], points+best[next]) // skip question i, or solve it and jump
+	}
+	return int64(best[0])
 }
 ```
 
 **Complexity:** O(n) time and space.
 
-**Trap:** Up to 10⁵ questions of 10⁵ points each is 10¹⁰, so `best` must be `long`. Clamp the jump with `Math.min(n, …)` or it reads past the array. Test a single question and `[[1,1],[2,2],[3,3],[4,4],[5,5]]` → 7.
+**Trap:** Clamp the jump with `min(n, …)` or it reads past the slice. (Up to 10⁵ questions of 10⁵ points each is 10¹⁰, which is why the signature returns an `int64`.) Test a single question and `[[1,1],[2,2],[3,3],[4,4],[5,5]]` → 7.
 
 </details>
 
@@ -418,22 +434,24 @@ public long mostPoints(int[][] questions) {
 
 **Idea.** **State:** `cost[d]` = the cheapest way to cover every travel day up to day `d`. **Transition:** on a non-travel day nothing new is needed, so `cost[d] = cost[d − 1]`. On a travel day, the last pass bought covers day `d`: a 1-day pass (`cost[d − 1] + costs[0]`), a 7-day pass bought on day `d − 6` (`cost[d − 7] + costs[1]`), or a 30-day pass (`cost[d − 30] + costs[2]`). Indices below 0 are clamped to 0. **Answer:** `cost[lastDay]`.
 
-```java
-public int mincostTickets(int[] days, int[] costs) {
-    int lastDay = days[days.length - 1];
-    boolean[] travel = new boolean[lastDay + 1];
-    for (int d : days) travel[d] = true;
-    int[] cost = new int[lastDay + 1];               // cost[d] = cheapest cover for all travel days <= d
-    for (int d = 1; d <= lastDay; d++) {
-        if (!travel[d]) {
-            cost[d] = cost[d - 1];                   // no travel today: nothing new to buy
-            continue;
-        }
-        cost[d] = Math.min(cost[d - 1] + costs[0],                   // the last pass: 1 day
-                  Math.min(cost[Math.max(0, d - 7)] + costs[1],      // 7 days, covering d-6..d
-                           cost[Math.max(0, d - 30)] + costs[2]));   // 30 days, covering d-29..d
-    }
-    return cost[lastDay];
+```go
+func mincostTickets(days []int, costs []int) int {
+	lastDay := days[len(days)-1]
+	travel := make([]bool, lastDay+1)
+	for _, d := range days {
+		travel[d] = true
+	}
+	cost := make([]int, lastDay+1) // cost[d] = cheapest cover for all travel days <= d
+	for d := 1; d <= lastDay; d++ {
+		if !travel[d] { // no travel today: nothing new to buy
+			cost[d] = cost[d-1]
+			continue
+		}
+		cost[d] = min(cost[d-1]+costs[0], // the last pass: 1 day
+			cost[max(0, d-7)]+costs[1],  // 7 days, covering d-6..d
+			cost[max(0, d-30)]+costs[2]) // 30 days, covering d-29..d
+	}
+	return cost[lastDay]
 }
 ```
 
@@ -447,16 +465,16 @@ public int mincostTickets(int[] days, int[] costs) {
 
 **Idea.** **State:** `fewest[m]` = the fewest perfect squares that sum to `m`. **Last decision:** the last square used is some `k²` ≤ `m`, which leaves `m − k²` to make as cheaply as possible: `fewest[m] = 1 + min over k of fewest[m − k²]`. **Base:** `fewest[0] = 0`. **Order:** increasing `m`, since every option uses a smaller amount. **Answer:** `fewest[n]`.
 
-```java
-public int numSquares(int n) {
-    int[] fewest = new int[n + 1];                   // fewest[m] = fewest perfect squares summing to m
-    for (int m = 1; m <= n; m++) {
-        fewest[m] = m;                               // m ones always works: an upper bound
-        for (int k = 1; k * k <= m; k++) {
-            fewest[m] = Math.min(fewest[m], fewest[m - k * k] + 1);   // the last square is k*k
-        }
-    }
-    return fewest[n];
+```go
+func numSquares(n int) int {
+	fewest := make([]int, n+1) // fewest[m] = fewest perfect squares summing to m
+	for m := 1; m <= n; m++ {
+		fewest[m] = m // m ones always works: an upper bound
+		for k := 1; k*k <= m; k++ {
+			fewest[m] = min(fewest[m], fewest[m-k*k]+1) // the last square is k*k
+		}
+	}
+	return fewest[n]
 }
 ```
 
@@ -470,18 +488,18 @@ public int numSquares(int n) {
 
 **Idea.** A segmentation, so the last decision is the **last segment** (DP2). **State:** `best[i]` = the largest sum for the first `i` elements. **Transition:** the last segment is `arr[i − len .. i − 1]` for `len` = 1…k, worth `len × its maximum`, plus `best[i − len]`. Growing the segment leftwards one element at a time keeps its maximum up to date in O(1). **Base:** `best[0] = 0`. **Answer:** `best[n]`.
 
-```java
-public int maxSumAfterPartitioning(int[] arr, int k) {
-    int n = arr.length;
-    int[] best = new int[n + 1];                     // best[i] = largest sum for the first i elements
-    for (int i = 1; i <= n; i++) {
-        int segMax = 0;
-        for (int len = 1; len <= k && len <= i; len++) {    // the last segment is arr[i-len..i-1]
-            segMax = Math.max(segMax, arr[i - len]);         // it grows leftwards: update its max
-            best[i] = Math.max(best[i], best[i - len] + segMax * len);
-        }
-    }
-    return best[n];
+```go
+func maxSumAfterPartitioning(arr []int, k int) int {
+	n := len(arr)
+	best := make([]int, n+1) // best[i] = largest sum for the first i elements
+	for i := 1; i <= n; i++ {
+		segMax := 0
+		for size := 1; size <= min(k, i); size++ { // the last segment is arr[i-size:i]
+			segMax = max(segMax, arr[i-size]) // it grows leftwards: update its max
+			best[i] = max(best[i], best[i-size]+segMax*size)
+		}
+	}
+	return best[n]
 }
 ```
 
@@ -495,20 +513,22 @@ public int maxSumAfterPartitioning(int[] arr, int k) {
 
 **Idea.** A circular subarray either doesn't wrap, which is ordinary Kadane (the best sum ending at each index), or it wraps around the end. A wrapping subarray is everything **except** a middle block, so the best one is `total − (the smallest subarray sum)`. Run Kadane for the maximum and the minimum in the same pass (keeping both extremes, as in DP3). If every number is negative, the "wrap" would remove the whole array and leave an empty subarray, so return the Kadane maximum.
 
-```java
-public int maxSubarraySumCircular(int[] nums) {
-    int total = 0;
-    int maxEnding = 0, bestMax = Integer.MIN_VALUE;  // Kadane for the largest sum
-    int minEnding = 0, bestMin = Integer.MAX_VALUE;  // Kadane for the smallest sum
-    for (int x : nums) {
-        total += x;
-        maxEnding = Math.max(x, maxEnding + x);      // extend, or start again at x
-        bestMax = Math.max(bestMax, maxEnding);
-        minEnding = Math.min(x, minEnding + x);
-        bestMin = Math.min(bestMin, minEnding);
-    }
-    if (bestMax < 0) return bestMax;                 // all negative: the wrap case would be empty
-    return Math.max(bestMax, total - bestMin);       // no wrap, or everything except the smallest middle
+```go
+func maxSubarraySumCircular(nums []int) int {
+	total := 0
+	maxEnding, bestMax := 0, math.MinInt // Kadane for the largest sum
+	minEnding, bestMin := 0, math.MaxInt // Kadane for the smallest sum
+	for _, x := range nums {
+		total += x
+		maxEnding = max(x, maxEnding+x) // extend, or start again at x
+		bestMax = max(bestMax, maxEnding)
+		minEnding = min(x, minEnding+x)
+		bestMin = min(bestMin, minEnding)
+	}
+	if bestMax < 0 { // all negative: the wrap case would be empty
+		return bestMax
+	}
+	return max(bestMax, total-bestMin) // no wrap, or everything except the smallest middle
 }
 ```
 
@@ -520,20 +540,25 @@ public int maxSubarraySumCircular(int[] nums) {
 
 <details><summary>Solution 8 · Extra Characters in a String</summary>
 
-**Idea.** A segmentation like Word Break (DP2), with a cost. **State:** `fewest[i]` = the fewest extra characters in the first `i` characters. **Last decision:** either character `i − 1` is extra (`fewest[i − 1] + 1`), or some dictionary word `s[j, i)` ends at `i` (`fewest[j]`). **Base:** `fewest[0] = 0`. **Answer:** `fewest[n]`. A `HashSet` of the words makes each check one lookup.
+**Idea.** A segmentation like Word Break (DP2), with a cost. **State:** `fewest[i]` = the fewest extra characters in the first `i` characters. **Last decision:** either character `i − 1` is extra (`fewest[i − 1] + 1`), or some dictionary word `s[j, i)` ends at `i` (`fewest[j]`). **Base:** `fewest[0] = 0`. **Answer:** `fewest[n]`. A set of the words makes each check one lookup.
 
-```java
-public int minExtraChar(String s, String[] dictionary) {
-    Set<String> words = new HashSet<>(Arrays.asList(dictionary));
-    int n = s.length();
-    int[] fewest = new int[n + 1];                   // fewest[i] = fewest extra characters in the first i
-    for (int i = 1; i <= n; i++) {
-        fewest[i] = fewest[i - 1] + 1;               // character i-1 is extra
-        for (int j = 0; j < i; j++) {                // or a dictionary word s[j, i) ends here
-            if (words.contains(s.substring(j, i))) fewest[i] = Math.min(fewest[i], fewest[j]);
-        }
-    }
-    return fewest[n];
+```go
+func minExtraChar(s string, dictionary []string) int {
+	words := map[string]bool{}
+	for _, w := range dictionary {
+		words[w] = true
+	}
+	n := len(s)
+	fewest := make([]int, n+1) // fewest[i] = fewest extra characters in the first i
+	for i := 1; i <= n; i++ {
+		fewest[i] = fewest[i-1] + 1 // character i-1 is extra
+		for j := range i {          // or a dictionary word s[j:i] ends here
+			if words[s[j:i]] {
+				fewest[i] = min(fewest[i], fewest[j])
+			}
+		}
+	}
+	return fewest[n]
 }
 ```
 
@@ -547,27 +572,29 @@ public int minExtraChar(String s, String[] dictionary) {
 
 **Idea.** The books stay in order, so this is a segmentation: the last decision is the **last shelf**. **State:** `best[i]` = the least total height for the first `i` books. **Transition:** the last shelf holds books `j..i−1`, as long as their widths fit; it costs their tallest height, plus `best[j]`. Walking `j` leftwards from `i − 1` updates the width and the height in O(1) and can stop as soon as the shelf is too wide. **Base:** `best[0] = 0`. **Answer:** `best[n]`.
 
-```java
-public int minHeightShelves(int[][] books, int shelfWidth) {
-    int n = books.length;
-    int[] best = new int[n + 1];                     // best[i] = least total height for the first i books
-    for (int i = 1; i <= n; i++) {
-        best[i] = Integer.MAX_VALUE;
-        int width = 0, height = 0;
-        for (int j = i - 1; j >= 0; j--) {           // the last shelf holds books j..i-1
-            width += books[j][0];
-            if (width > shelfWidth) break;           // too wide: more books only make it wider
-            height = Math.max(height, books[j][1]);  // the shelf is as tall as its tallest book
-            best[i] = Math.min(best[i], best[j] + height);
-        }
-    }
-    return best[n];
+```go
+func minHeightShelves(books [][]int, shelfWidth int) int {
+	n := len(books)
+	best := make([]int, n+1) // best[i] = least total height for the first i books
+	for i := 1; i <= n; i++ {
+		best[i] = math.MaxInt
+		width, height := 0, 0
+		for j := i - 1; j >= 0; j-- { // the last shelf holds books j..i-1
+			width += books[j][0]
+			if width > shelfWidth { // too wide: more books only make it wider
+				break
+			}
+			height = max(height, books[j][1]) // the shelf is as tall as its tallest book
+			best[i] = min(best[i], best[j]+height)
+		}
+	}
+	return best[n]
 }
 ```
 
 **Complexity:** O(n²) time in the worst case, O(n) space.
 
-**Trap:** Greedy "fill each shelf as full as possible" fails: putting a short book on a shelf with a tall one can be cheaper than finishing the current shelf. Every book is at most `shelfWidth` wide, so `j = i − 1` always fits and `best[i]` never stays at `MAX_VALUE`. Test a single book.
+**Trap:** Greedy "fill each shelf as full as possible" fails: putting a short book on a shelf with a tall one can be cheaper than finishing the current shelf. Every book is at most `shelfWidth` wide, so `j = i − 1` always fits and `best[i]` never stays at `math.MaxInt`. Test a single book.
 
 </details>
 
@@ -575,28 +602,37 @@ public int minHeightShelves(int[][] books, int shelfWidth) {
 
 **Idea.** Word Break, but you must list every split, not just say whether one exists. Memoise, per start index, the list of all sentences that split `s[start..]`. A sentence is a first word `s[start, end)` from the dictionary followed by any sentence for `s[end..]`. **Base:** at the end of the string there is exactly one split, the empty sentence. The memo means each suffix is solved once, however many paths reach it.
 
-```java
-public List<String> wordBreak(String s, List<String> wordDict) {
-    return sentencesFrom(s, 0, new HashSet<>(wordDict), new HashMap<>());
-}
+```go
+func wordBreak(s string, wordDict []string) []string {
+	words := map[string]bool{}
+	for _, w := range wordDict {
+		words[w] = true
+	}
+	memo := map[int][]string{}
 
-// Every way to split s[start..] into words, each joined into a sentence. Memoised per start index.
-private List<String> sentencesFrom(String s, int start, Set<String> words, Map<Integer, List<String>> memo) {
-    if (memo.containsKey(start)) return memo.get(start);
-    List<String> result = new ArrayList<>();
-    if (start == s.length()) {
-        result.add("");                                   // one way to split nothing: the empty sentence
-    } else {
-        for (int end = start + 1; end <= s.length(); end++) {
-            String word = s.substring(start, end);        // the first word is s[start, end)
-            if (!words.contains(word)) continue;
-            for (String rest : sentencesFrom(s, end, words, memo)) {
-                result.add(rest.isEmpty() ? word : word + " " + rest);
-            }
-        }
-    }
-    memo.put(start, result);
-    return result;
+	// Every way to split s[start:] into words, each joined into a sentence. Memoised per start index.
+	var sentencesFrom func(start int) []string
+	sentencesFrom = func(start int) []string {
+		if start == len(s) { // one way to split nothing: the empty sentence
+			return []string{""}
+		}
+		if result, ok := memo[start]; ok {
+			return result
+		}
+		result := []string{}
+		for end := start + 1; end <= len(s); end++ {
+			word := s[start:end] // the first word
+			if !words[word] {
+				continue
+			}
+			for _, rest := range sentencesFrom(end) {
+				result = append(result, strings.TrimSpace(word+" "+rest)) // no space after the last word
+			}
+		}
+		memo[start] = result
+		return result
+	}
+	return sentencesFrom(0)
 }
 ```
 
@@ -610,30 +646,37 @@ private List<String> sentencesFrom(String s, int start, Set<String> words, Map<I
 
 **Idea.** A segmentation with a fixed number of pieces, so the state needs the day count too. **State:** `best[day][i]` = the least total difficulty for the first `i` jobs done in exactly `day` days. **Transition:** the last day does jobs `j..i−1` and costs their maximum, plus `best[day − 1][j]`. Every day needs at least one job, so `i ≥ day` and `j ≥ day − 1`. **Base:** `best[0][0] = 0`. **Answer:** `best[d][n]`, or −1 when there are fewer jobs than days.
 
-```java
-public int minDifficulty(int[] jobDifficulty, int d) {
-    int n = jobDifficulty.length;
-    if (n < d) return -1;                                // every day needs at least one job
-    final int INF = Integer.MAX_VALUE / 2;
-    int[][] best = new int[d + 1][n + 1];                // best[day][i] = least difficulty, first i jobs in `day` days
-    for (int[] row : best) Arrays.fill(row, INF);
-    best[0][0] = 0;
-    for (int day = 1; day <= d; day++) {
-        for (int i = day; i <= n; i++) {                 // at least one job per day so far
-            int dayMax = 0;
-            for (int j = i - 1; j >= day - 1; j--) {     // the last day does jobs j..i-1
-                dayMax = Math.max(dayMax, jobDifficulty[j]);
-                best[day][i] = Math.min(best[day][i], best[day - 1][j] + dayMax);
-            }
-        }
-    }
-    return best[d][n];
+```go
+func minDifficulty(jobDifficulty []int, d int) int {
+	n := len(jobDifficulty)
+	if n < d { // every day needs at least one job
+		return -1
+	}
+	const inf = math.MaxInt / 2
+	best := make([][]int, d+1) // best[day][i] = least difficulty, first i jobs in `day` days
+	for day := range best {
+		best[day] = make([]int, n+1)
+		for i := range best[day] {
+			best[day][i] = inf
+		}
+	}
+	best[0][0] = 0
+	for day := 1; day <= d; day++ {
+		for i := day; i <= n; i++ { // at least one job per day so far
+			dayMax := 0
+			for j := i - 1; j >= day-1; j-- { // the last day does jobs j..i-1
+				dayMax = max(dayMax, jobDifficulty[j])
+				best[day][i] = min(best[day][i], best[day-1][j]+dayMax)
+			}
+		}
+	}
+	return best[d][n]
 }
 ```
 
 **Complexity:** O(d·n²) time, O(d·n) space (n ≤ 300, d ≤ 10).
 
-**Trap:** Check `n < d` first: the problem wants −1, not `INF`. Use `INF = MAX_VALUE / 2` so that `INF + dayMax` can't overflow. Test `[9, 9, 9]` with `d = 4` → −1 and `[1, 1, 1]` with `d = 3` → 3.
+**Trap:** Check `n < d` first: the problem wants −1, not `inf`. Use `inf = math.MaxInt / 2` so that `inf + dayMax` can't overflow. Test `[9, 9, 9]` with `d = 4` → −1 and `[1, 1, 1]` with `d = 3` → 3.
 
 </details>
 

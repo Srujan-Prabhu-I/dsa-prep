@@ -9,13 +9,12 @@ Linked lists show up in interviews far more often than in real code, for one rea
 
 ## 0. From zero: what a linked list is
 
-A **linked list** stores elements in separate **nodes**, scattered anywhere in memory. Each node holds a value and a **reference to the next node**; the last node's reference is `null`. You hold on to the list through its first node, the **head**.
+A **linked list** stores elements in separate **nodes**, scattered anywhere in memory. Each node holds a value and a **pointer to the next node**; the last node's pointer is `nil`. You hold on to the list through its first node, the **head**.
 
-```java
-public class ListNode {          // LeetCode's definition
-    int val;
-    ListNode next;
-    ListNode(int val) { this.val = val; }
+```go
+type ListNode struct { // LeetCode's definition
+	Val  int
+	Next *ListNode
 }
 ```
 
@@ -23,31 +22,37 @@ public class ListNode {          // LeetCode's definition
 head
  │
  ▼
-[3 | •]──▶[8 | •]──▶[5 | null]
+[3 | •]──▶[8 | •]──▶[5 | nil]
 ```
 
-Walking the list: `for (ListNode cur = head; cur != null; cur = cur.next) { … }`.
+Walking the list: `for cur := head; cur != nil; cur = cur.Next { … }`.
 
 **For testing** (including the stress harness, Ch 5 §6), convert between arrays and lists:
 
-```java
-static ListNode build(int... values) {                 // [3, 8, 5] -> 3 -> 8 -> 5
-    ListNode dummy = new ListNode(0), tail = dummy;
-    for (int v : values) { tail.next = new ListNode(v); tail = tail.next; }
-    return dummy.next;
+```go
+func build(values ...int) *ListNode { // 3, 8, 5 -> the list 3 -> 8 -> 5
+	dummy := &ListNode{}
+	tail := dummy
+	for _, v := range values {
+		tail.Next = &ListNode{Val: v}
+		tail = tail.Next
+	}
+	return dummy.Next
 }
 
-static List<Integer> toList(ListNode head) {           // 3 -> 8 -> 5 -> [3, 8, 5], easy to compare with equals
-    List<Integer> out = new ArrayList<>();
-    for (ListNode cur = head; cur != null; cur = cur.next) out.add(cur.val);
-    return out;
+func toSlice(head *ListNode) []int { // 3 -> 8 -> 5 -> [3 8 5], easy to compare with slices.Equal
+	out := []int{}
+	for cur := head; cur != nil; cur = cur.Next {
+		out = append(out, cur.Val)
+	}
+	return out
 }
 ```
 
 **Where the nodes really are.** Unlike an array, the nodes are separate objects at unrelated addresses. Only the `next` references put them in order:
 
 ```text
-address 5200: [3 | next = 7400]     address 7400: [8 | next = 1100]     address 1100: [5 | next = null]
+address 5200: [3 | next = 7400]     address 7400: [8 | next = 1100]     address 1100: [5 | next = nil]
 ```
 
 So there's no formula for "the address of element i": reaching it means following i references.
@@ -55,17 +60,17 @@ So there's no formula for "the address of element i": reaching it means followin
 **Inserting after a node you hold** (insert 6 after the node `p` holding 8) changes two references, **in this order**:
 
 ```text
-before:     [3]──▶[8]──▶[5]──▶null
+before:     [3]──▶[8]──▶[5]──▶nil
                    p
 
 step 1:     node.next = p.next               [6]──▶[5]        the new node points at 8's old successor
-step 2:     p.next = node             [3]──▶[8]──▶[6]──▶[5]──▶null
+step 2:     p.next = node             [3]──▶[8]──▶[6]──▶[5]──▶nil
 ```
 
 Do step 2 first, and `p.next` no longer leads to `[5]`: the rest of the list is lost. **Deleting the node after `p`** is one assignment, `p.next = p.next.next`, which makes the list skip it:
 
 ```text
-before:  [3]──▶[8]──▶[6]──▶[5]──▶null          after:  [3]──▶[8]─────────▶[5]──▶null
+before:  [3]──▶[8]──▶[6]──▶[5]──▶nil           after:  [3]──▶[8]─────────▶[5]──▶nil
                 p     victim                                 p     [6] is unreachable: garbage-collected
 ```
 
@@ -78,14 +83,14 @@ Both are O(1), but notice they need the node **before** the position. In a singl
 | Read element i | O(1) | **O(i)** | No addresses to compute; you must walk |
 | Insert or delete **at a node you already hold** | O(n) (shifting) | **O(1)** | Change one or two references |
 | Insert or delete at the front | O(n) | O(1) | — |
-| Memory per element | 4 bytes (`int[]`) | ~16–24 bytes | Each node is an object with a header and a reference |
+| Memory per element | 8 bytes (`[]int`) | 16 bytes | Each node also stores an 8-byte pointer, and is allocated separately |
 | Scanning speed | fast | slower | Nodes are scattered, so the CPU cache helps less (Ch 5 §0.1) |
 
 So a linked list wins only when you hold references to nodes and insert or delete *at* them. LRU caches (Ch 16) are the classic case. A **doubly linked list** adds a `prev` reference to each node, so a node can be removed knowing only the node itself, without walking to its predecessor:
 
 ```text
-null◀──[3]⇄[8]⇄[5]──▶null          remove [8]:   node.prev.next = node.next;   node.next.prev = node.prev;
-                                     result:      null◀──[3]⇄[5]──▶null
+ nil◀──[3]⇄[8]⇄[5]──▶nil           remove [8]:   node.prev.next = node.next;   node.next.prev = node.prev;
+                                     result:       nil◀──[3]⇄[5]──▶nil
 ```
 
 **Common misconceptions:**
@@ -93,7 +98,7 @@ null◀──[3]⇄[8]⇄[5]──▶null          remove [8]:   node.prev.next 
 | Belief | Reality |
 | :--- | :--- |
 | "Linked-list insertion is O(1)" | Only at a node you already hold. Finding position i first costs O(i) |
-| "`java.util.LinkedList` is a good default list" | Almost never: it's slower than `ArrayList` for nearly everything. Use it (or better, `ArrayDeque`) only for end operations |
+| "`container/list` is a good default list" | Almost never: a slice is faster for nearly everything. Its one real use is moving or removing nodes you already hold, as in an LRU cache (Ch 16) |
 | "`cur = cur.next` changes the list" | It only moves your local reference. The list changes only when you assign to some node's `.next` |
 | "Removing a node deletes it" | It becomes unreachable, and the garbage collector frees it; any reference you kept still works |
 | "`a == b` for nodes compares values" | It compares identity: the same node object. Compare `a.val == b.val` for values |
@@ -105,48 +110,57 @@ null◀──[3]⇄[8]⇄[5]──▶null          remove [8]:   node.prev.next 
 The single most useful habit: put a **dummy node** *before* the first real node. Then every real node, including the first, has a predecessor, and "insert at the front" and "delete the head" stop being special cases:
 
 ```text
-dummy──▶[3]──▶[8]──▶[5]──▶null        insert at index 0 = insert after dummy; delete index 0 = skip dummy.next
+dummy──▶[3]──▶[8]──▶[5]──▶nil         insert at index 0 = insert after dummy; delete index 0 = skip dummy.next
 ```
 
-```java
-class MyLinkedList {
-    private static final class Node {
-        int val;
-        Node next;
-        Node(int val, Node next) { this.val = val; this.next = next; }
-    }
+```go
+type node struct {
+	val  int
+	next *node
+}
 
-    private final Node dummy = new Node(0, null);   // never removed; dummy.next is the real first node
-    private int size = 0;
+type MyLinkedList struct {
+	dummy *node // never removed; dummy.next is the real first node
+	size  int
+}
 
-    // The node just before position `index` (index in [0, size]). For index 0, the dummy.
-    private Node before(int index) {
-        Node node = dummy;
-        for (int i = 0; i < index; i++) node = node.next;
-        return node;
-    }
+func Constructor() MyLinkedList { return MyLinkedList{dummy: &node{}} }
 
-    public int get(int index) {
-        if (index < 0 || index >= size) return -1;
-        return before(index).next.val;
-    }
+// The node just before position `index` (index in [0, size]). For index 0, the dummy.
+func (l *MyLinkedList) before(index int) *node {
+	cur := l.dummy
+	for range index {
+		cur = cur.next
+	}
+	return cur
+}
 
-    public void addAtHead(int val) { addAtIndex(0, val); }
-    public void addAtTail(int val) { addAtIndex(size, val); }
+func (l *MyLinkedList) Get(index int) int {
+	if index < 0 || index >= l.size {
+		return -1
+	}
+	return l.before(index).next.val
+}
 
-    public void addAtIndex(int index, int val) {
-        if (index < 0 || index > size) return;
-        Node prev = before(index);
-        prev.next = new Node(val, prev.next);       // the new node points at the old successor, then prev points at it
-        size++;
-    }
+func (l *MyLinkedList) AddAtHead(val int) { l.AddAtIndex(0, val) }
+func (l *MyLinkedList) AddAtTail(val int) { l.AddAtIndex(l.size, val) }
 
-    public void deleteAtIndex(int index) {
-        if (index < 0 || index >= size) return;
-        Node prev = before(index);
-        prev.next = prev.next.next;                  // bypass the node; Java's garbage collector frees it
-        size--;
-    }
+func (l *MyLinkedList) AddAtIndex(index int, val int) {
+	if index < 0 || index > l.size {
+		return
+	}
+	prev := l.before(index)
+	prev.next = &node{val, prev.next} // the new node points at the old successor, then prev points at it
+	l.size++
+}
+
+func (l *MyLinkedList) DeleteAtIndex(index int) {
+	if index < 0 || index >= l.size {
+		return
+	}
+	prev := l.before(index)
+	prev.next = prev.next.next // bypass the node; Go's garbage collector frees it
+	l.size--
 }
 ```
 
@@ -160,7 +174,7 @@ Everything goes through one helper, `before(index)`, and the dummy makes `before
 2. **Save before you overwrite.** If you're about to change `cur.next`, and you still need the old `cur.next`, save it in a local variable first.
 3. **Use a dummy head** whenever the head might change (insertions, deletions, merges, partitions), and return `dummy.next`.
 
-Then **test the four cases** every linked-list function must survive: the empty list (`null`), one node, two nodes, and the case that touches the head or the tail.
+Then **test the four cases** every linked-list function must survive: the empty list (`nil`), one node, two nodes, and the case that touches the head or the tail.
 
 ---
 
@@ -172,16 +186,17 @@ Then **test the four cases** every linked-list function must survive: the empty 
 
 > **Invariant:** `prev` is the head of the already-reversed part, and `cur` is the head of the part not yet reversed.
 
-```java
-public ListNode reverseList(ListNode head) {
-    ListNode prev = null, cur = head;
-    while (cur != null) {
-        ListNode next = cur.next;     // save it (habit 2): we're about to overwrite cur.next
-        cur.next = prev;              // turn this arrow around
-        prev = cur;                   // the reversed part now starts at cur
-        cur = next;
-    }
-    return prev;                      // cur == null: everything is reversed
+```go
+func reverseList(head *ListNode) *ListNode {
+	var prev *ListNode // nil: the reversed part is empty
+	cur := head
+	for cur != nil {
+		next := cur.Next // save it (habit 2): we're about to overwrite cur.Next
+		cur.Next = prev  // turn this arrow around
+		prev = cur       // the reversed part now starts at cur
+		cur = next
+	}
+	return prev // cur == nil: everything is reversed
 }
 ```
 
@@ -189,25 +204,27 @@ On `1 → 2 → 3`, at the top of each iteration:
 
 ```text
          reversed part        not yet reversed
-start    prev = null          cur = [1]──▶[2]──▶[3]──▶null
-iter 1   null◀──[1]           cur = [2]──▶[3]──▶null          (save next = 2, point 1 back, advance)
-iter 2   null◀──[1]◀──[2]     cur = [3]──▶null
-iter 3   null◀──[1]◀──[2]◀──[3]   cur = null: return prev = [3]
+start    prev = nil           cur = [1]──▶[2]──▶[3]──▶nil
+iter 1    nil◀──[1]           cur = [2]──▶[3]──▶nil           (save next = 2, point 1 back, advance)
+iter 2    nil◀──[1]◀──[2]     cur = [3]──▶nil
+iter 3    nil◀──[1]◀──[2]◀──[3]   cur = nil: return prev = [3]
 ```
 
 **Recursively, with the contract from Ch 6:** "`reverseList(head)` reverses the list starting at `head` and returns the new head".
 
-```java
-public ListNode reverseList(ListNode head) {
-    if (head == null || head.next == null) return head;   // 0 or 1 nodes: already reversed
-    ListNode newHead = reverseList(head.next);             // trust it: the rest is reversed, ending at head.next
-    head.next.next = head;                                 // that last node now points back at head
-    head.next = null;                                      // head becomes the new tail
-    return newHead;
+```go
+func reverseList(head *ListNode) *ListNode {
+	if head == nil || head.Next == nil { // 0 or 1 nodes: already reversed
+		return head
+	}
+	newHead := reverseList(head.Next) // trust it: the rest is reversed, ending at head.Next
+	head.Next.Next = head             // that last node now points back at head
+	head.Next = nil                   // head becomes the new tail
+	return newHead
 }
 ```
 
-The recursive version uses O(n) stack. On a 10⁵-node list it can overflow the Java stack (Ch 3 §16), so prefer the iterative one unless the list is short.
+The recursive version uses O(n) stack. Go's stack grows to fit (Ch 3 §16), but in Java or Python a 10⁵-node list can overflow it, so prefer the iterative one: it needs O(1) extra space in every language.
 
 ### Worked P1b · [Reverse Nodes in k-Group](https://leetcode.com/problems/reverse-nodes-in-k-group/)
 
@@ -218,28 +235,30 @@ It's the same three-pointer reversal, applied to one group at a time, plus the b
 2. Reverse the group, starting with `prev = groupNext` (the node after the group). The group's first node, which becomes its *last* after reversal, then points onward automatically.
 3. Connect the node before the group to the group's new first node, and move on.
 
-```java
-public ListNode reverseKGroup(ListNode head, int k) {
-    ListNode dummy = new ListNode(0);
-    dummy.next = head;
-    ListNode groupPrev = dummy;                  // the node just before the next group
-    while (true) {
-        ListNode kth = groupPrev;
-        for (int i = 0; i < k && kth != null; i++) kth = kth.next;
-        if (kth == null) break;                  // fewer than k nodes left: leave them
-        ListNode groupNext = kth.next;
-        ListNode prev = groupNext, cur = groupPrev.next;
-        while (cur != groupNext) {               // reverse exactly this group
-            ListNode next = cur.next;
-            cur.next = prev;
-            prev = cur;
-            cur = next;
-        }
-        ListNode oldFirst = groupPrev.next;      // was the group's first node; now its last
-        groupPrev.next = kth;                    // kth is now the group's first node
-        groupPrev = oldFirst;
-    }
-    return dummy.next;
+```go
+func reverseKGroup(head *ListNode, k int) *ListNode {
+	dummy := &ListNode{Next: head}
+	groupPrev := dummy // the node just before the next group
+	for {
+		kth := groupPrev
+		for i := 0; i < k && kth != nil; i++ {
+			kth = kth.Next
+		}
+		if kth == nil { // fewer than k nodes left: leave them
+			return dummy.Next
+		}
+		groupNext := kth.Next
+		prev, cur := groupNext, groupPrev.Next
+		for cur != groupNext { // reverse exactly this group
+			next := cur.Next
+			cur.Next = prev
+			prev = cur
+			cur = next
+		}
+		oldFirst := groupPrev.Next // was the group's first node; now its last
+		groupPrev.Next = kth       // kth is now the group's first node
+		groupPrev = oldFirst
+	}
 }
 ```
 
@@ -251,16 +270,16 @@ Each node is visited a constant number of times: O(n) time, O(1) space. Draw a 5
 
 Two pointers walk the same list at different speeds: `slow` one step at a time, `fast` two steps.
 
-* **The middle:** when `fast` reaches the end, `slow` is halfway. Loop while `fast != null && fast.next != null`. For an even length this stops `slow` at the *second* middle node; start `fast` at `head.next` to get the first one.
+* **The middle:** when `fast` reaches the end, `slow` is halfway. Loop while `fast != nil && fast.Next != nil`. For an even length this stops `slow` at the *second* middle node; start `fast` at `head.Next` to get the first one.
 * **The k-th node from the end:** move `fast` k steps ahead first, then move both at the same speed. When `fast` reaches the end, `slow` is k from the end (Remove Nth Node From End, practice).
 
 ### Worked P2 · [Linked List Cycle II](https://leetcode.com/problems/linked-list-cycle-ii/) ★
 
-> **Attempt first (25 minutes).** A list may have a cycle: some node's `next` points back to an earlier node. Return the node where the cycle begins, or `null`, using **O(1) extra space**.
+> **Attempt first (25 minutes).** A list may have a cycle: some node's `Next` points back to an earlier node. Return the node where the cycle begins, or `nil`, using **O(1) extra space**.
 
-A `HashSet` of visited nodes finds the entry immediately, but uses O(n) space. **Floyd's algorithm** uses two pointers.
+A set of visited nodes (`map[*ListNode]bool`) finds the entry immediately, but uses O(n) space. **Floyd's algorithm** uses two pointers.
 
-**Step 1: detect.** If there's no cycle, `fast` reaches `null`. If there is one, both pointers eventually enter it. From then on, `fast` gains exactly one node on `slow` every step, so the distance between them (measured around the cycle) shrinks by one each step. It hits zero within one lap: **they meet.**
+**Step 1: detect.** If there's no cycle, `fast` reaches `nil`. If there is one, both pointers eventually enter it. From then on, `fast` gains exactly one node on `slow` every step, so the distance between them (measured around the cycle) shrinks by one each step. It hits zero within one lap: **they meet.**
 
 **Step 2: find the entry.** Let
 * `a` = the distance from the head to the cycle's entry,
@@ -271,34 +290,38 @@ When they meet, `slow` has walked `a + b`, and `fast` has walked twice as far, `
 
 So put one pointer back at the head and leave the other at the meeting point, then move both one step at a time. After `a` steps, both are at the entry, so **they meet there**.
 
-```java
-public ListNode detectCycle(ListNode head) {
-    ListNode slow = head, fast = head;
-    while (fast != null && fast.next != null) {
-        slow = slow.next;
-        fast = fast.next.next;
-        if (slow == fast) {                       // they've met inside the cycle
-            ListNode p = head;
-            while (p != slow) {                   // both walk `a` steps and meet at the entry
-                p = p.next;
-                slow = slow.next;
-            }
-            return p;
-        }
-    }
-    return null;                                  // fast fell off the end: there's no cycle
+```go
+func detectCycle(head *ListNode) *ListNode {
+	slow, fast := head, head
+	for fast != nil && fast.Next != nil {
+		slow = slow.Next
+		fast = fast.Next.Next
+		if slow == fast { // they've met inside the cycle
+			p := head
+			for p != slow { // both walk `a` steps and meet at the entry
+				p = p.Next
+				slow = slow.Next
+			}
+			return p
+		}
+	}
+	return nil // fast fell off the end: there's no cycle
 }
 ```
 
 **The same idea on an array.** Ch 10 found the duplicate in an array of n + 1 values in `[1, n]` in O(n log n). Treat each index `i` as a node pointing to index `nums[i]`. Index 0 is the head, since no value points to it. The duplicate value has two indices pointing at it, so it's where the path *enters* a cycle. Floyd finds it in **O(n) time and O(1) space**:
 
-```java
-public int findDuplicate(int[] nums) {
-    int slow = nums[0], fast = nums[nums[0]];
-    while (slow != fast) { slow = nums[slow]; fast = nums[nums[fast]]; }
-    int p = 0;
-    while (p != slow) { p = nums[p]; slow = nums[slow]; }
-    return p;
+```go
+func findDuplicate(nums []int) int {
+	slow, fast := nums[0], nums[nums[0]]
+	for slow != fast {
+		slow, fast = nums[slow], nums[nums[fast]]
+	}
+	p := 0
+	for p != slow {
+		p, slow = nums[p], nums[slow]
+	}
+	return p
 }
 ```
 
@@ -314,16 +337,26 @@ Structures where every node has exactly one outgoing arrow are called *functiona
 
 This is the merge step of merge sort (Ch 9 §1), on nodes instead of an array. Keep a `tail` pointer to the last node of the merged list. Its dummy start means the first append isn't a special case.
 
-```java
-public ListNode mergeTwoLists(ListNode a, ListNode b) {
-    ListNode dummy = new ListNode(0), tail = dummy;    // tail = last node of the merged list so far
-    while (a != null && b != null) {
-        if (b.val < a.val) { tail.next = b; b = b.next; }
-        else               { tail.next = a; a = a.next; }   // ties take a: stable
-        tail = tail.next;
-    }
-    tail.next = (a != null) ? a : b;                   // attach whatever remains, in one step
-    return dummy.next;
+```go
+func mergeTwoLists(a *ListNode, b *ListNode) *ListNode {
+	dummy := &ListNode{}
+	tail := dummy // tail = last node of the merged list so far
+	for a != nil && b != nil {
+		if b.Val < a.Val {
+			tail.Next = b
+			b = b.Next
+		} else { // ties take a: stable
+			tail.Next = a
+			a = a.Next
+		}
+		tail = tail.Next
+	}
+	if a != nil { // attach whatever remains, in one step
+		tail.Next = a
+	} else {
+		tail.Next = b
+	}
+	return dummy.Next
 }
 ```
 
@@ -335,33 +368,35 @@ O(n + m) time and O(1) extra space: no new nodes are created. With this and "fin
 
 ### Worked P4 · [Copy List with Random Pointer](https://leetcode.com/problems/copy-list-with-random-pointer/)
 
-> Each node has `next` and also `random`, which points to any node in the list or to `null`. Make a deep copy.
+> Each node has `Next` and also `Random`, which points to any node in the list or to `nil`. Make a deep copy.
 
 **The obstacle:** when you create the copy of node A, the copy of `A.random` might not exist yet.
 * **With a map** (old node → its copy): first create every copy, then set each copy's `next` and `random` by looking them up. That's O(n) time and O(n) extra space, and perfectly fine in an interview.
 * **Follow-up, O(1) extra space:** *weave* each copy directly after its original, `A → A′ → B → B′ → …`. Now "the copy of X" is simply `X.next`, so the map isn't needed:
 
-```java
-public Node copyRandomList(Node head) {
-    // 1. Weave: insert each node's copy right after it.
-    for (Node cur = head; cur != null; cur = cur.next.next) {
-        Node copy = new Node(cur.val);
-        copy.next = cur.next;
-        cur.next = copy;
-    }
-    // 2. The copy of cur.random is cur.random.next.
-    for (Node cur = head; cur != null; cur = cur.next.next) {
-        cur.next.random = (cur.random == null) ? null : cur.random.next;
-    }
-    // 3. Unweave the copies into their own list, restoring the original.
-    Node dummy = new Node(0), copyTail = dummy;
-    for (Node cur = head; cur != null; cur = cur.next) {
-        Node copy = cur.next;
-        cur.next = copy.next;          // restore the original link
-        copyTail.next = copy;
-        copyTail = copy;
-    }
-    return dummy.next;
+```go
+// LeetCode provides Node (Val, Next, Random)
+func copyRandomList(head *Node) *Node {
+	// 1. Weave: insert each node's copy right after it.
+	for cur := head; cur != nil; cur = cur.Next.Next {
+		cur.Next = &Node{Val: cur.Val, Next: cur.Next}
+	}
+	// 2. The copy of cur.Random is cur.Random.Next.
+	for cur := head; cur != nil; cur = cur.Next.Next {
+		if cur.Random != nil {
+			cur.Next.Random = cur.Random.Next
+		}
+	}
+	// 3. Unweave the copies into their own list, restoring the original.
+	dummy := &Node{}
+	copyTail := dummy
+	for cur := head; cur != nil; cur = cur.Next {
+		copied := cur.Next
+		cur.Next = copied.Next // restore the original link
+		copyTail.Next = copied
+		copyTail = copied
+	}
+	return dummy.Next
 }
 ```
 
@@ -373,10 +408,10 @@ public Node copyRandomList(Node head) {
 
 | Situation | Problem | Instead |
 | :--- | :--- | :--- |
-| Index access, binary search | O(i) to reach position i | An array / `ArrayList` |
+| Index access, binary search | O(i) to reach position i | An array / slice |
 | Scanning speed matters | Scattered nodes defeat the CPU cache | An array |
-| A recursive algorithm on a long list | O(n) stack, so `StackOverflowError` near 10⁵ nodes | Iterative pointer loops |
-| `java.util.LinkedList` as a general list | `get(i)` is O(i), and every element costs a node | `ArrayList`, or `ArrayDeque` for queues |
+| A recursive algorithm on a long list | O(n) stack; Java and Python crash near 10⁵ nodes, Go only uses more memory | Iterative pointer loops |
+| `container/list` as a general list | Reaching position i is O(i), and every element costs a node | A slice, also for queues |
 
 ---
 
@@ -411,9 +446,9 @@ public Node copyRandomList(Node head) {
 | :--- | :--- |
 | Losing the rest of the list by overwriting `next` too early | Save `next` first (habit 2) |
 | Special-casing the head, and getting it wrong | A dummy node (habit 3) |
-| `fast.next.next` throwing `NullPointerException` | Loop while `fast != null && fast.next != null` |
+| `fast.Next.Next` panicking with "nil pointer dereference" | Loop while `fast != nil && fast.Next != nil` |
 | Returning `head` after the head has changed | Return `dummy.next` (or the new head) |
-| Leaving a cycle in the result (forgetting `tail.next = null`) | Draw the after-state; check where the last node points |
+| Leaving a cycle in the result (forgetting `tail.Next = nil`) | Draw the after-state; check where the last node points |
 | Comparing nodes with `.val` when identity is meant (cycle detection) | Compare references with `==` |
 | Recursion on long lists | Iterate |
 
@@ -434,9 +469,9 @@ public Node copyRandomList(Node head) {
 
 <details><summary>Nudges</summary>
 
-1. Remove Nth: a dummy, plus a `fast` pointer that starts n + 1 nodes ahead of `slow`. When `fast` hits `null`, `slow` is just before the node to remove.
-2. Intersection: walk A then B with one pointer, and B then A with another. Both travel the same total distance, so they meet at the intersection, or both reach `null` together.
-3. Partition: two dummies, for the "less than x" list and the "the rest" list. Join them, and end the second with `null`.
+1. Remove Nth: a dummy, plus a `fast` pointer that starts n + 1 nodes ahead of `slow`. When `fast` hits `nil`, `slow` is just before the node to remove.
+2. Intersection: walk A then B with one pointer, and B then A with another. Both travel the same total distance, so they meet at the intersection, or both reach `nil` together.
+3. Partition: two dummies, for the "less than x" list and the "the rest" list. Join them, and end the second with `nil`.
 4. Rotate: find the length L and the tail. k %= L. Make the list circular, then cut it L − k nodes from the start.
 5. Add Two Numbers: walk both lists with a carry, building the result after a dummy.
 6. Palindrome: find the middle (§3), reverse the second half (§2), compare the halves, and (politely) reverse it back.
@@ -453,25 +488,26 @@ Remove Nth → P2 gap pointers + dummy · Intersection → the equal-total-dista
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Remove Nth Node From End of List</summary>
 
 **Idea.** Two pointers with a fixed gap. Start both at a dummy and move `fast` n + 1 steps ahead. Then move both together until `fast` falls off the end. Now `slow` is exactly one node **before** the n-th from the end, which is the node you need to unlink it.
 
-```java
+```go
 // LeetCode provides ListNode
-public ListNode removeNthFromEnd(ListNode head, int n) {
-    ListNode dummy = new ListNode(0);              // the head itself may be the one removed
-    dummy.next = head;
-    ListNode fast = dummy, slow = dummy;
-    for (int i = 0; i <= n; i++) fast = fast.next; // n + 1 steps ahead of slow
-    while (fast != null) {                         // keep the gap until fast falls off the end
-        fast = fast.next;
-        slow = slow.next;
-    }
-    slow.next = slow.next.next;                    // slow is just before the node to remove
-    return dummy.next;
+func removeNthFromEnd(head *ListNode, n int) *ListNode {
+	dummy := &ListNode{Next: head} // the head itself may be the one removed
+	fast, slow := dummy, dummy
+	for i := 0; i <= n; i++ { // n + 1 steps ahead of slow
+		fast = fast.Next
+	}
+	for fast != nil { // keep the gap until fast falls off the end
+		fast = fast.Next
+		slow = slow.Next
+	}
+	slow.Next = slow.Next.Next // slow is just before the node to remove
+	return dummy.Next
 }
 ```
 
@@ -483,23 +519,31 @@ public ListNode removeNthFromEnd(ListNode head, int n) {
 
 <details><summary>Solution 2 · Intersection of Two Linked Lists</summary>
 
-**Idea.** Pointer `a` walks list A and then list B; pointer `b` walks B and then A. Both walk `lenA + lenB` nodes in total, so they line up at the end. If the lists share a tail, they reach its first node at the same step. If not, both reach `null` together, and the loop stops there too.
+**Idea.** Pointer `a` walks list A and then list B; pointer `b` walks B and then A. Both walk `lenA + lenB` nodes in total, so they line up at the end. If the lists share a tail, they reach its first node at the same step. If not, both reach `nil` together, and the loop stops there too.
 
-```java
+```go
 // LeetCode provides ListNode
-public ListNode getIntersectionNode(ListNode headA, ListNode headB) {
-    ListNode a = headA, b = headB;
-    while (a != b) {                            // compares nodes (identity), not values
-        a = (a == null) ? headB : a.next;       // walk A, then B
-        b = (b == null) ? headA : b.next;       // walk B, then A
-    }
-    return a;                                   // the shared node, or null if there is none
+func getIntersectionNode(headA, headB *ListNode) *ListNode {
+	a, b := headA, headB
+	for a != b { // compares nodes (identity), not values
+		if a == nil { // walk A, then B
+			a = headB
+		} else {
+			a = a.Next
+		}
+		if b == nil { // walk B, then A
+			b = headA
+		} else {
+			b = b.Next
+		}
+	}
+	return a // the shared node, or nil if there is none
 }
 ```
 
 **Complexity:** O(lenA + lenB) time, O(1) space.
 
-**Trap:** Compare nodes with `==`, not values: the first example has equal values (`1`) before the real meeting node `8`. Switch lists only when the pointer is `null`, not when `next` is `null`, or two lists with no intersection loop forever.
+**Trap:** Compare the pointers with `==`, not the values: the first example has equal values (`1`) before the real meeting node `8`. Switch lists only when the pointer is `nil`, not when `Next` is `nil`, or two lists with no intersection loop forever.
 
 </details>
 
@@ -507,24 +551,29 @@ public ListNode getIntersectionNode(ListNode headA, ListNode headB) {
 
 **Idea.** P3's dummy-and-tail, twice. Walk the list once and append each node to the "less than x" list or to "the rest", keeping the original order inside each. Then attach the rest after the less list.
 
-```java
+```go
 // LeetCode provides ListNode
-public ListNode partition(ListNode head, int x) {
-    ListNode lessDummy = new ListNode(0), restDummy = new ListNode(0);
-    ListNode less = lessDummy, rest = restDummy;          // the tails of the two lists
-    for (ListNode cur = head; cur != null; cur = cur.next) {
-        if (cur.val < x) { less.next = cur; less = cur; }
-        else             { rest.next = cur; rest = cur; }
-    }
-    rest.next = null;                  // the last "rest" node may still point at an old successor
-    less.next = restDummy.next;        // join: the "less" list, then the rest
-    return lessDummy.next;
+func partition(head *ListNode, x int) *ListNode {
+	lessDummy, restDummy := &ListNode{}, &ListNode{}
+	less, rest := lessDummy, restDummy // the tails of the two lists
+	for cur := head; cur != nil; cur = cur.Next {
+		if cur.Val < x {
+			less.Next = cur
+			less = cur
+		} else {
+			rest.Next = cur
+			rest = cur
+		}
+	}
+	rest.Next = nil            // the last "rest" node may still point at an old successor
+	less.Next = restDummy.Next // join: the "less" list, then the rest
+	return lessDummy.Next
 }
 ```
 
 **Complexity:** O(n) time, O(1) extra space (the nodes are relinked, not copied).
 
-**Trap:** `rest.next = null` is required. The last node of the rest list may still point at a node of the less list, which creates a cycle. Test `[1, 4, 3, 2, 5, 2]` with x = 3 → `[1, 2, 2, 4, 3, 5]`.
+**Trap:** `rest.Next = nil` is required. The last node of the rest list may still point at a node of the less list, which creates a cycle. Test `[1, 4, 3, 2, 5, 2]` with x = 3 → `[1, 2, 2, 4, 3, 5]`.
 
 </details>
 
@@ -532,24 +581,30 @@ public ListNode partition(ListNode head, int x) {
 
 **Idea.** Rotating right by k moves the last k nodes to the front. Find the length L and the tail, reduce k modulo L, and join the tail to the head to make a ring. The new tail is node number L − k from the start; cut the ring after it, and the node after it is the new head.
 
-```java
+```go
 // LeetCode provides ListNode
-public ListNode rotateRight(ListNode head, int k) {
-    if (head == null) return null;
-    int length = 1;
-    ListNode tail = head;
-    while (tail.next != null) {                    // find the length and the last node
-        tail = tail.next;
-        length++;
-    }
-    k %= length;                                   // k can be up to 2·10^9
-    if (k == 0) return head;                       // nothing moves
-    tail.next = head;                              // close the list into a ring
-    ListNode newTail = head;
-    for (int i = 1; i < length - k; i++) newTail = newTail.next;   // node number length - k
-    ListNode newHead = newTail.next;
-    newTail.next = null;                           // cut the ring there
-    return newHead;
+func rotateRight(head *ListNode, k int) *ListNode {
+	if head == nil {
+		return nil
+	}
+	length := 1
+	tail := head
+	for tail.Next != nil { // find the length and the last node
+		tail = tail.Next
+		length++
+	}
+	k %= length // k can be up to 2·10^9
+	if k == 0 { // nothing moves
+		return head
+	}
+	tail.Next = head // close the list into a ring
+	newTail := head
+	for i := 1; i < length-k; i++ { // node number length - k
+		newTail = newTail.Next
+	}
+	newHead := newTail.Next
+	newTail.Next = nil // cut the ring there
+	return newHead
 }
 ```
 
@@ -563,26 +618,33 @@ public ListNode rotateRight(ListNode head, int k) {
 
 **Idea.** The digits are stored lowest first, so this is primary-school addition walking forwards. Add the two digits and the carry, append `sum % 10` after a dummy, and carry `sum / 10`. Keep going while either list has digits **or** a carry is left.
 
-```java
+```go
 // LeetCode provides ListNode
-public ListNode addTwoNumbers(ListNode l1, ListNode l2) {
-    ListNode dummy = new ListNode(0), tail = dummy;
-    int carry = 0;
-    while (l1 != null || l2 != null || carry > 0) {    // carry > 0: 5 + 5 needs one more node
-        int sum = carry;
-        if (l1 != null) { sum += l1.val; l1 = l1.next; }
-        if (l2 != null) { sum += l2.val; l2 = l2.next; }
-        tail.next = new ListNode(sum % 10);            // this digit
-        tail = tail.next;
-        carry = sum / 10;                              // goes to the next digit
-    }
-    return dummy.next;
+func addTwoNumbers(l1 *ListNode, l2 *ListNode) *ListNode {
+	dummy := &ListNode{}
+	tail := dummy
+	carry := 0
+	for l1 != nil || l2 != nil || carry > 0 { // carry > 0: 5 + 5 needs one more node
+		sum := carry
+		if l1 != nil {
+			sum += l1.Val
+			l1 = l1.Next
+		}
+		if l2 != nil {
+			sum += l2.Val
+			l2 = l2.Next
+		}
+		tail.Next = &ListNode{Val: sum % 10} // this digit
+		tail = tail.Next
+		carry = sum / 10 // goes to the next digit
+	}
+	return dummy.Next
 }
 ```
 
 **Complexity:** O(max(m, n)) time.
 
-**Trap:** The final carry: `5 + 5` is `[0, 1]`, not `[0]`. Don't convert the lists to `long`: a list can have 100 digits.
+**Trap:** The final carry: `5 + 5` is `[0, 1]`, not `[0]`. Don't convert the lists to `int`: a list can have 100 digits.
 
 </details>
 
@@ -590,42 +652,42 @@ public ListNode addTwoNumbers(ListNode l1, ListNode l2) {
 
 **Idea.** Find the middle with fast/slow pointers (§3), reverse the second half (§2), and compare it node by node with the first half. Then reverse the second half again so the caller gets the list back unchanged.
 
-```java
+```go
 // LeetCode provides ListNode
-public boolean isPalindrome(ListNode head) {
-    ListNode slow = head, fast = head;
-    while (fast != null && fast.next != null) {    // slow stops at the middle (the second one if even)
-        slow = slow.next;
-        fast = fast.next.next;
-    }
-    ListNode secondHalf = reverse(slow);
-    boolean same = true;
-    for (ListNode p = head, q = secondHalf; q != null; p = p.next, q = q.next) {
-        if (p.val != q.val) {
-            same = false;
-            break;
-        }
-    }
-    reverse(secondHalf);                           // put the list back the way we found it
-    return same;
+func isPalindrome(head *ListNode) bool {
+	slow, fast := head, head
+	for fast != nil && fast.Next != nil { // slow stops at the middle (the second one if even)
+		slow = slow.Next
+		fast = fast.Next.Next
+	}
+	secondHalf := reverse(slow)
+	same := true
+	for p, q := head, secondHalf; q != nil; p, q = p.Next, q.Next {
+		if p.Val != q.Val {
+			same = false
+			break
+		}
+	}
+	reverse(secondHalf) // put the list back the way we found it
+	return same
 }
 
 // P1a, iterative.
-private ListNode reverse(ListNode head) {
-    ListNode prev = null, cur = head;
-    while (cur != null) {
-        ListNode next = cur.next;
-        cur.next = prev;
-        prev = cur;
-        cur = next;
-    }
-    return prev;
+func reverse(head *ListNode) *ListNode {
+	var prev *ListNode
+	for cur := head; cur != nil; {
+		next := cur.Next
+		cur.Next = prev
+		prev = cur
+		cur = next
+	}
+	return prev
 }
 ```
 
 **Complexity:** O(n) time, O(1) extra space.
 
-**Trap:** Loop while `q != null` (the reversed half): for odd lengths the middle node ends both halves, and for even lengths the second half is never longer than the first, so `p` never runs out first. Test `[1, 2, 1]`, `[1, 2, 2, 1]` and a single node.
+**Trap:** Loop while `q != nil` (the reversed half): for odd lengths the middle node ends both halves, and for even lengths the second half is never longer than the first, so `p` never runs out first. Test `[1, 2, 1]`, `[1, 2, 2, 1]` and a single node.
 
 </details>
 
@@ -633,45 +695,44 @@ private ListNode reverse(ListNode head) {
 
 **Idea.** The answer is L0, Ln, L1, Ln−1, …: the first half in order, woven with the second half **backwards**. So: find the middle (§3), cut there and reverse the second half (§2), then merge the two halves by alternating, as in P3.
 
-```java
+```go
 // LeetCode provides ListNode
-public void reorderList(ListNode head) {
-    // 1. Middle: slow stops at the last node of the first half (fast starts one ahead).
-    ListNode slow = head, fast = head.next;
-    while (fast != null && fast.next != null) {
-        slow = slow.next;
-        fast = fast.next.next;
-    }
-    // 2. Cut after slow, and reverse the second half.
-    ListNode second = reverse(slow.next);
-    slow.next = null;
-    // 3. Weave: one node from the first half, one from the second, and so on.
-    ListNode first = head;
-    while (second != null) {                       // the second half is never longer than the first
-        ListNode firstNext = first.next, secondNext = second.next;   // save both before relinking
-        first.next = second;
-        second.next = firstNext;
-        first = firstNext;
-        second = secondNext;
-    }
+func reorderList(head *ListNode) {
+	// 1. Middle: slow stops at the last node of the first half (fast starts one ahead).
+	slow, fast := head, head.Next
+	for fast != nil && fast.Next != nil {
+		slow = slow.Next
+		fast = fast.Next.Next
+	}
+	// 2. Cut after slow, and reverse the second half.
+	second := reverse(slow.Next)
+	slow.Next = nil
+	// 3. Weave: one node from the first half, one from the second, and so on.
+	first := head
+	for second != nil { // the second half is never longer than the first
+		firstNext, secondNext := first.Next, second.Next // save both before relinking
+		first.Next = second
+		second.Next = firstNext
+		first, second = firstNext, secondNext
+	}
 }
 
 // P1a, iterative.
-private ListNode reverse(ListNode head) {
-    ListNode prev = null, cur = head;
-    while (cur != null) {
-        ListNode next = cur.next;
-        cur.next = prev;
-        prev = cur;
-        cur = next;
-    }
-    return prev;
+func reverse(head *ListNode) *ListNode {
+	var prev *ListNode
+	for cur := head; cur != nil; {
+		next := cur.Next
+		cur.Next = prev
+		prev = cur
+		cur = next
+	}
+	return prev
 }
 ```
 
 **Complexity:** O(n) time, O(1) extra space.
 
-**Trap:** Cut the first half with `slow.next = null`, or the last node keeps pointing into the second half and the result has a cycle. Save both `next` references before relinking (habit 2). Test lengths 1, 2, 4 and 5.
+**Trap:** Cut the first half with `slow.Next = nil`, or the last node keeps pointing into the second half and the result has a cycle. Save both `Next` pointers before relinking (habit 2). Test lengths 1, 2, 4 and 5.
 
 </details>
 
@@ -679,37 +740,49 @@ private ListNode reverse(ListNode head) {
 
 **Idea.** Merge sort on the list itself. Split at the middle with fast/slow, sort each half with the same function (trust the contract, Ch 6), and merge the two sorted halves with P3. Splitting relinks nodes, so nothing is copied.
 
-```java
+```go
 // LeetCode provides ListNode
-public ListNode sortList(ListNode head) {
-    if (head == null || head.next == null) return head;    // 0 or 1 nodes: already sorted
-    // Split: slow stops at the end of the first half (fast starts one ahead).
-    ListNode slow = head, fast = head.next;
-    while (fast != null && fast.next != null) {
-        slow = slow.next;
-        fast = fast.next.next;
-    }
-    ListNode second = slow.next;
-    slow.next = null;                                       // cut, so the halves are separate lists
-    return mergeTwoLists(sortList(head), sortList(second)); // trust the contract on each half
+func sortList(head *ListNode) *ListNode {
+	if head == nil || head.Next == nil { // 0 or 1 nodes: already sorted
+		return head
+	}
+	// Split: slow stops at the end of the first half (fast starts one ahead).
+	slow, fast := head, head.Next
+	for fast != nil && fast.Next != nil {
+		slow = slow.Next
+		fast = fast.Next.Next
+	}
+	second := slow.Next
+	slow.Next = nil                                        // cut, so the halves are separate lists
+	return mergeTwoLists(sortList(head), sortList(second)) // trust the contract on each half
 }
 
 // P3, unchanged.
-private ListNode mergeTwoLists(ListNode a, ListNode b) {
-    ListNode dummy = new ListNode(0), tail = dummy;
-    while (a != null && b != null) {
-        if (b.val < a.val) { tail.next = b; b = b.next; }
-        else               { tail.next = a; a = a.next; }   // ties take a: stable
-        tail = tail.next;
-    }
-    tail.next = (a != null) ? a : b;
-    return dummy.next;
+func mergeTwoLists(a *ListNode, b *ListNode) *ListNode {
+	dummy := &ListNode{}
+	tail := dummy
+	for a != nil && b != nil {
+		if b.Val < a.Val {
+			tail.Next = b
+			b = b.Next
+		} else { // ties take a: stable
+			tail.Next = a
+			a = a.Next
+		}
+		tail = tail.Next
+	}
+	if a != nil {
+		tail.Next = a
+	} else {
+		tail.Next = b
+	}
+	return dummy.Next
 }
 ```
 
 **Complexity:** O(n log n) time, O(log n) recursion stack.
 
-**Trap:** Start `fast` at `head.next`. If it starts at `head`, a two-node list splits into 2 + 0 nodes and the recursion never ends. Cut with `slow.next = null` before recursing. Test the empty list and two nodes.
+**Trap:** Start `fast` at `head.Next`. If it starts at `head`, a two-node list splits into 2 + 0 nodes and the recursion never ends. Cut with `slow.Next = nil` before recursing. Test the empty list and two nodes.
 
 </details>
 
@@ -717,24 +790,26 @@ private ListNode mergeTwoLists(ListNode a, ListNode b) {
 
 **Idea.** Walk to the node just before position `left` (a dummy makes this work for `left = 1`). Reverse exactly `right − left + 1` nodes with P1a. Afterwards `prev` is the segment's new first node and `cur` is the node after it, so two assignments reconnect both ends.
 
-```java
+```go
 // LeetCode provides ListNode
-public ListNode reverseBetween(ListNode head, int left, int right) {
-    ListNode dummy = new ListNode(0);              // left may be 1: the head changes
-    dummy.next = head;
-    ListNode before = dummy;                       // the node just before position left
-    for (int i = 1; i < left; i++) before = before.next;
-    ListNode prev = null, cur = before.next;
-    for (int i = 0; i <= right - left; i++) {      // reverse right - left + 1 nodes (P1a)
-        ListNode next = cur.next;
-        cur.next = prev;
-        prev = cur;
-        cur = next;
-    }
-    // Now prev = the segment's new first node, cur = the node after the segment.
-    before.next.next = cur;                        // the old first node is now last: link it to the rest
-    before.next = prev;                            // and link the node before the segment to the new first
-    return dummy.next;
+func reverseBetween(head *ListNode, left int, right int) *ListNode {
+	dummy := &ListNode{Next: head} // left may be 1: the head changes
+	before := dummy                // the node just before position left
+	for i := 1; i < left; i++ {
+		before = before.Next
+	}
+	var prev *ListNode
+	cur := before.Next
+	for i := left; i <= right; i++ { // reverse right - left + 1 nodes (P1a)
+		next := cur.Next
+		cur.Next = prev
+		prev = cur
+		cur = next
+	}
+	// Now prev = the segment's new first node, cur = the node after the segment.
+	before.Next.Next = cur // the old first node is now last: link it to the rest
+	before.Next = prev     // and link the node before the segment to the new first
+	return dummy.Next
 }
 ```
 
@@ -746,31 +821,34 @@ public ListNode reverseBetween(ListNode head, int left, int right) {
 
 <details><summary>Solution Stretch 2 · Flatten a Multilevel Doubly Linked List</summary>
 
-**Idea.** Walk the list. When a node has a child, save its `next` on a stack and splice the child list in right after it. When a child list ends (`next == null`) and something is saved, pop it and link it on. The stack makes the deepest level reconnect first, which is the depth-first order the problem wants.
+**Idea.** Walk the list. When a node has a child, save its `Next` on a stack and splice the child list in right after it. When a child list ends (`Next == nil`) and something is saved, pop it and link it on. The stack makes the deepest level reconnect first, which is the depth-first order the problem wants.
 
-```java
-// LeetCode provides Node (val, prev, next, child)
-public Node flatten(Node head) {
-    Deque<Node> pending = new ArrayDeque<>();      // where to continue after each child list ends
-    for (Node cur = head; cur != null; cur = cur.next) {
-        if (cur.child != null) {
-            if (cur.next != null) pending.push(cur.next);   // come back here later
-            cur.next = cur.child;                  // splice the child list in after cur
-            cur.child.prev = cur;
-            cur.child = null;                      // the result must have no child links
-        } else if (cur.next == null && !pending.isEmpty()) {
-            Node resume = pending.pop();           // end of a child list: reconnect the saved part
-            cur.next = resume;
-            resume.prev = cur;
-        }
-    }
-    return head;
+```go
+// LeetCode provides Node (Val, Prev, Next, Child)
+func flatten(root *Node) *Node {
+	pending := []*Node{} // where to continue after each child list ends
+	for cur := root; cur != nil; cur = cur.Next {
+		if cur.Child != nil {
+			if cur.Next != nil {
+				pending = append(pending, cur.Next) // come back here later
+			}
+			cur.Next = cur.Child // splice the child list in after cur
+			cur.Child.Prev = cur
+			cur.Child = nil // the result must have no child links
+		} else if cur.Next == nil && len(pending) > 0 {
+			resume := pending[len(pending)-1] // end of a child list: reconnect the saved part
+			pending = pending[:len(pending)-1]
+			cur.Next = resume
+			resume.Prev = cur
+		}
+	}
+	return root
 }
 ```
 
 **Complexity:** O(n) time, O(depth) space for the stack.
 
-**Trap:** Three links per splice: `cur.next`, `child.prev` and `cur.child = null`. Forgetting the last one is a wrong answer, because the result may not keep any child links. A node with a child but no `next` saves nothing. Test the sample `[1,2,3,4,5,6,null,null,null,7,8,9,10,null,null,11,12]` → `[1,2,3,7,8,11,12,9,10,4,5,6]`.
+**Trap:** Three links per splice: `cur.Next`, `Child.Prev` and `cur.Child = nil`. Forgetting the last one is a wrong answer, because the result may not keep any child links. A node with a child but no `Next` saves nothing. Test the sample `[1,2,3,4,5,6,null,null,null,7,8,9,10,null,null,11,12]` → `[1,2,3,7,8,11,12,9,10,4,5,6]`.
 
 </details>
 
@@ -795,7 +873,7 @@ When they meet, `slow` has walked `a + b` and `fast` `2(a + b)`. The difference 
 
 <details><summary>4. Why might recursive list reversal crash where the iterative one doesn't?</summary>
 
-It makes one nested call per node, so it needs O(n) stack depth. Java's default stack overflows somewhere around 10⁴–10⁵ frames.
+It makes one nested call per node, so it needs O(n) stack depth. Java's default stack overflows somewhere around 10⁴–10⁵ frames, and Python stops at 1000. Go's stack grows up to 1 GB, so there it only costs extra memory.
 </details>
 
 <details><summary>5. In the weaving clone, what does `cur.random.next` refer to after step 1?</summary>

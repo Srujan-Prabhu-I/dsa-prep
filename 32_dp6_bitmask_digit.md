@@ -24,20 +24,20 @@ Two DP families whose states look unusual at first, but follow the same method a
 > `best[mask]` = the minimum cost of pairing `nums1[0 .. |mask|)` with exactly the `nums2` indices in mask.
 > **Last decision:** `nums1[|mask| − 1]` was paired with some j in mask: `best[mask] = min over j in mask of best[mask without j] + (nums1[|mask|−1] XOR nums2[j])`.
 
-```java
-public int minimumXORSum(int[] nums1, int[] nums2) {
-    int n = nums1.length;
-    int[] best = new int[1 << n];
-    Arrays.fill(best, Integer.MAX_VALUE);
-    best[0] = 0;
-    for (int mask = 1; mask < (1 << n); mask++) {          // a smaller mask is always a smaller number: valid order
-        int i = Integer.bitCount(mask) - 1;                // nums1[i] is the last one placed
-        for (int j = 0; j < n; j++) {
-            if ((mask >> j & 1) == 0) continue;            // its partner j must be in mask
-            best[mask] = Math.min(best[mask], best[mask ^ (1 << j)] + (nums1[i] ^ nums2[j]));
-        }
-    }
-    return best[(1 << n) - 1];
+```go
+func minimumXORSum(nums1 []int, nums2 []int) int {
+	n := len(nums1)
+	best := make([]int, 1<<n)
+	for mask := 1; mask < 1<<n; mask++ { // a smaller mask is always a smaller number: valid order
+		best[mask] = math.MaxInt
+		i := bits.OnesCount(uint(mask)) - 1 // nums1[i] is the last one placed
+		for j := range n {
+			if mask>>j&1 == 1 { // its partner j must be in mask
+				best[mask] = min(best[mask], best[mask^1<<j]+(nums1[i]^nums2[j]))
+			}
+		}
+	}
+	return best[1<<n-1]
 }
 ```
 
@@ -57,46 +57,68 @@ When the cost of the next step depends on the **previous** item (the distance fr
 
 > `best[mask][last]` = the maximum total overlap of an ordering of the words in mask that ends with `last`. Reconstruct with `prev[mask][last]`.
 
-```java
-public String shortestSuperstring(String[] words) {
-    int n = words.length;
-    int[][] overlap = new int[n][n];                // the longest suffix of words[i] that's a prefix of words[j]
-    for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++) {
-            if (i == j) continue;
-            for (int len = Math.min(words[i].length(), words[j].length()); len > 0; len--) {
-                if (words[i].endsWith(words[j].substring(0, len))) { overlap[i][j] = len; break; }
-            }
-        }
-    int full = (1 << n) - 1;
-    int[][] best = new int[1 << n][n], prev = new int[1 << n][n];
-    for (int[] row : best) Arrays.fill(row, -1);                 // -1 = unreachable
-    for (int i = 0; i < n; i++) best[1 << i][i] = 0;
-    for (int mask = 1; mask <= full; mask++) {
-        for (int last = 0; last < n; last++) {
-            if (best[mask][last] < 0) continue;
-            for (int next = 0; next < n; next++) {
-                if ((mask >> next & 1) == 1) continue;
-                int nm = mask | (1 << next), value = best[mask][last] + overlap[last][next];
-                if (value > best[nm][next]) {
-                    best[nm][next] = value;
-                    prev[nm][next] = last;
-                }
-            }
-        }
-    }
-    int last = 0;
-    for (int i = 1; i < n; i++) if (best[full][i] > best[full][last]) last = i;
-    int[] order = new int[n];                                    // walk the prev pointers backwards
-    for (int mask = full, k = n - 1; k >= 0; k--) {
-        order[k] = last;
-        int p = prev[mask][last];
-        mask ^= 1 << last;
-        last = p;
-    }
-    StringBuilder sb = new StringBuilder(words[order[0]]);
-    for (int k = 1; k < n; k++) sb.append(words[order[k]].substring(overlap[order[k - 1]][order[k]]));
-    return sb.toString();
+```go
+func shortestSuperstring(words []string) string {
+	n := len(words)
+	overlap := make([][]int, n) // the longest suffix of words[i] that's a prefix of words[j]
+	for i := range n {
+		overlap[i] = make([]int, n)
+		for j := range n {
+			if i == j {
+				continue
+			}
+			for size := min(len(words[i]), len(words[j])); size > 0; size-- {
+				if strings.HasSuffix(words[i], words[j][:size]) {
+					overlap[i][j] = size
+					break
+				}
+			}
+		}
+	}
+	full := 1<<n - 1
+	best, prev := make([][]int, 1<<n), make([][]int, 1<<n)
+	for mask := range best {
+		best[mask], prev[mask] = make([]int, n), make([]int, n)
+		for last := range n {
+			best[mask][last] = -1 // unreachable
+		}
+	}
+	for i := range n {
+		best[1<<i][i] = 0
+	}
+	for mask := 1; mask <= full; mask++ {
+		for last := range n {
+			if best[mask][last] < 0 {
+				continue
+			}
+			for next := range n {
+				if mask>>next&1 == 1 {
+					continue
+				}
+				nm, value := mask|1<<next, best[mask][last]+overlap[last][next]
+				if value > best[nm][next] {
+					best[nm][next] = value
+					prev[nm][next] = last
+				}
+			}
+		}
+	}
+	last := 0
+	for i := range n {
+		if best[full][i] > best[full][last] {
+			last = i
+		}
+	}
+	order := make([]int, n) // walk the prev pointers backwards
+	for mask, k := full, n-1; k >= 0; k-- {
+		order[k] = last
+		mask, last = mask^1<<last, prev[mask][last]
+	}
+	result := words[order[0]]
+	for k := 1; k < n; k++ {
+		result += words[order[k]][overlap[order[k-1]][order[k]]:]
+	}
+	return result
 }
 ```
 
@@ -112,23 +134,33 @@ Ch 6 solved this (stretch) with pruned backtracking, which is exponential in the
 
 > `fill[mask]` = how full the current bucket is after placing the numbers in mask (−1 if no valid placement uses exactly that set).
 
-```java
-public boolean canPartitionKSubsets(int[] nums, int k) {
-    int total = 0;
-    for (int x : nums) total += x;
-    if (total % k != 0) return false;
-    int target = total / k, n = nums.length;
-    int[] fill = new int[1 << n];
-    Arrays.fill(fill, -1);
-    fill[0] = 0;
-    for (int mask = 0; mask < (1 << n); mask++) {
-        if (fill[mask] < 0) continue;                            // unreachable
-        for (int i = 0; i < n; i++) {
-            if ((mask >> i & 1) == 1 || fill[mask] + nums[i] > target) continue;   // already used, or overflows the bucket
-            fill[mask | (1 << i)] = (fill[mask] + nums[i]) % target;               // a full bucket resets to 0
-        }
-    }
-    return fill[(1 << n) - 1] == 0;
+```go
+func canPartitionKSubsets(nums []int, k int) bool {
+	total := 0
+	for _, x := range nums {
+		total += x
+	}
+	if total%k != 0 {
+		return false
+	}
+	target, n := total/k, len(nums)
+	fill := make([]int, 1<<n)
+	for mask := range fill {
+		fill[mask] = -1 // unreachable
+	}
+	fill[0] = 0
+	for mask, used := range fill {
+		if used < 0 {
+			continue
+		}
+		for i, x := range nums {
+			if mask>>i&1 == 1 || used+x > target { // already used, or overflows the bucket
+				continue
+			}
+			fill[mask|1<<i] = (used + x) % target // a full bucket resets to 0
+		}
+	}
+	return fill[1<<n-1] == 0
 }
 ```
 
@@ -159,20 +191,23 @@ The simplest digit counting needs no DP at all. **Count per position**, which is
 * every complete cycle of the higher part contributes **p** ones at this position: `high · p`;
 * in the final, incomplete cycle: if cur > 1, the whole block of p ones appears; if cur == 1, only `low + 1` of them (the block is cut short at n).
 
-```java
-public int countDigitOne(int n) {
-    long count = 0;
-    for (long p = 1; p <= n; p *= 10) {          // the position worth p
-        long high = n / (p * 10), cur = (n / p) % 10, low = n % p;
-        count += high * p;                       // complete cycles of the higher digits
-        if (cur > 1) count += p;                 // the current cycle passes this position's whole block of ones
-        else if (cur == 1) count += low + 1;     // the block is cut short at n
-    }
-    return (int) count;
+```go
+func countDigitOne(n int) int {
+	count := 0
+	for p := 1; p <= n; p *= 10 { // the position worth p
+		high, cur, low := n/(p*10), n/p%10, n%p
+		count += high * p // complete cycles of the higher digits
+		if cur > 1 {      // the current cycle passes this position's whole block of ones
+			count += p
+		} else if cur == 1 { // the block is cut short at n
+			count += low + 1
+		}
+	}
+	return count
 }
 ```
 
-O(number of digits). `p` is a `long`, so `p * 10` can't overflow near the top of the `int` range.
+O(number of digits).
 
 ### Worked D2 · [Numbers At Most N Given Digit Set](https://leetcode.com/problems/numbers-at-most-n-given-digit-set/)
 
@@ -182,28 +217,30 @@ This is the `tight` flag worked by hand. With k allowed digits:
 * **shorter numbers** (fewer digits than n) are all smaller than n: kˡ of each length l;
 * **same length:** walk along n's digits while staying tight. At each position, every allowed digit *smaller* than n's digit gives k^(remaining positions) numbers, all of them free afterwards. If n's digit itself is allowed, stay tight and continue; if not, stop. If you stay tight all the way to the end, n itself counts.
 
-```java
-public int atMostNGivenDigitSet(String[] digitSet, int n) {
-    String s = String.valueOf(n);
-    int len = s.length(), k = digitSet.length;
-    long count = 0, power = 1;
-    for (int l = 1; l < len; l++) {              // every shorter positive number
-        power *= k;
-        count += power;
-    }
-    for (int i = 0; i < len; i++) {              // same length: walk n's digits while tight
-        int nd = s.charAt(i) - '0';
-        long rest = 1;
-        for (int j = i + 1; j < len; j++) rest *= k;     // free choices for the positions after i
-        boolean canStayTight = false;
-        for (String d : digitSet) {
-            int dv = d.charAt(0) - '0';
-            if (dv < nd) count += rest;          // smaller here: no longer tight, everything after is free
-            else if (dv == nd) canStayTight = true;
-        }
-        if (!canStayTight) return (int) count;
-    }
-    return (int) (count + 1);                    // tight to the end: n itself can be written
+```go
+func atMostNGivenDigitSet(digitSet []string, n int) int {
+	s := strconv.Itoa(n)
+	k := len(digitSet)
+	count, power := 0, 1
+	for range len(s) - 1 { // every shorter positive number
+		power *= k
+		count += power
+	} // now power = k^(len(s) - 1): the free choices for the positions after the first
+	for i := range s { // same length: walk n's digits while tight
+		canStayTight := false
+		for _, d := range digitSet {
+			if d[0] < s[i] { // smaller here: no longer tight, everything after is free
+				count += power
+			} else if d[0] == s[i] {
+				canStayTight = true
+			}
+		}
+		if !canStayTight {
+			return count
+		}
+		power /= k
+	}
+	return count + 1 // tight to the end: n itself can be written
 }
 ```
 
@@ -213,34 +250,43 @@ public int atMostNGivenDigitSet(String[] digitSet, int n) {
 
 Now the property needs real state, **the set of digits used so far**, so write the general memoised digit DP:
 
-```java
-private char[] digits;
-private int[][] memo;                            // memo[pos][mask], used only when free (not tight) and started
+```go
+func countSpecialNumbers(n int) int {
+	digits := strconv.Itoa(n)
+	memo := make([][1 << 10]int, len(digits)) // memo[pos][mask], used only when free and started; 0 = not computed yet
 
-public int countSpecialNumbers(int n) {
-    digits = String.valueOf(n).toCharArray();
-    memo = new int[digits.length][1 << 10];
-    for (int[] row : memo) Arrays.fill(row, -1);
-    return count(0, 0, true, false);
-}
-
-// The number of ways to fill positions pos.. given: the digits used so far (mask), whether the prefix
-// equals n's prefix (tight), and whether a non-zero digit has been placed yet (started).
-private int count(int pos, int mask, boolean tight, boolean started) {
-    if (pos == digits.length) return started ? 1 : 0;       // all leading zeros = the number 0, which doesn't count
-    if (!tight && started && memo[pos][mask] != -1) return memo[pos][mask];
-    int limit = tight ? digits[pos] - '0' : 9;
-    int ways = 0;
-    for (int d = 0; d <= limit; d++) {
-        boolean nextTight = tight && d == limit;
-        if (!started && d == 0) {
-            ways += count(pos + 1, mask, nextTight, false);   // still a leading zero: no digit used
-        } else if ((mask >> d & 1) == 0) {
-            ways += count(pos + 1, mask | (1 << d), nextTight, true);
-        }
-    }
-    if (!tight && started) memo[pos][mask] = ways;
-    return ways;
+	// The number of ways to fill positions pos.. given: the digits used so far (mask), whether the prefix
+	// equals n's prefix (tight), and whether a non-zero digit has been placed yet (started).
+	var count func(pos, mask int, tight, started bool) int
+	count = func(pos, mask int, tight, started bool) int {
+		if pos == len(digits) {
+			if started {
+				return 1
+			}
+			return 0 // all leading zeros = the number 0, which doesn't count
+		}
+		if !tight && started && memo[pos][mask] != 0 {
+			return memo[pos][mask]
+		}
+		limit := 9
+		if tight {
+			limit = int(digits[pos] - '0')
+		}
+		ways := 0
+		for d := 0; d <= limit; d++ {
+			nextTight := tight && d == limit
+			if !started && d == 0 {
+				ways += count(pos+1, mask, nextTight, false) // still a leading zero: no digit used
+			} else if mask>>d&1 == 0 {
+				ways += count(pos+1, mask|1<<d, nextTight, true)
+			}
+		}
+		if !tight && started {
+			memo[pos][mask] = ways
+		}
+		return ways
+	}
+	return count(0, 0, true, false)
 }
 ```
 
@@ -253,7 +299,7 @@ private int count(int pos, int mask, boolean tight, boolean started) {
 | Situation | Problem | Instead |
 | :--- | :--- | :--- |
 | n ≈ 25+ for 2ⁿ · n | 8·10⁸+ | Meet in the middle (Ch 37), or exploit structure |
-| `dp[mask][last]` at n = 20 | 2²⁰ · 20 · 20 ≈ 4·10⁸ | Usually OK in C++, tight in Java: use `int[]` arrays and a cache-friendly loop order |
+| `dp[mask][last]` at n = 20 | 2²⁰ · 20 · 20 ≈ 4·10⁸ | Usually OK in Go: use one flat slice (`mask * n + last`) and a cache-friendly loop order |
 | Digit DP that forgets the `started` flag | Leading zeros counted as digits (e.g. "distinct digits" rejects 7 as 007) | Track `started` |
 | Memoising tight states together with free ones | Wrong counts | Memoise only when not tight (or include `tight` in the key) |
 | f(L − 1) when L = 0 | Calling with −1 | Handle L = 0 separately, or count from 1 |
@@ -274,10 +320,10 @@ private int count(int pos, int mask, boolean tight, boolean started) {
 
 | Trap | Fix |
 | :--- | :--- |
-| `1 << n` in loops when n = 31+ | It won't arise for n ≤ 20; use `1L << n` beyond 30 |
+| `1 << n` in loops when n = 31+ | It won't arise for n ≤ 20. Go's 64-bit `int` is fine up to n = 62; in Java or C++ a plain `1 << 31` overflows |
 | Iterating masks in an order that reads unfinished states | Increasing numeric order, when transitions only *add* bits |
-| `Integer.MAX_VALUE` + cost overflowing | Skip unreachable states, or use INF = 10⁹ |
-| `Math.pow` for exact counts | Multiply in a loop with `long` |
+| `math.MaxInt` + cost overflowing | Skip unreachable states, or use `math.MaxInt / 2` |
+| `math.Pow` for exact counts | It works in `float64`: multiply `int`s in a loop |
 | Reconstruction pointers not stored | Keep `prev[mask][last]` alongside the values |
 
 ---
@@ -298,7 +344,7 @@ private int count(int pos, int mask, boolean tight, boolean started) {
 <details><summary>Nudges</summary>
 
 1. Cookies: `dp[k][mask]` = the best unfairness distributing the cookies in mask to k children; the last child gets some submask. Backtracking with pruning also passes (n ≤ 8).
-2. Hamiltonian Flights: `ways[mask][last]` for paths starting at city 1, mod 10⁹ + 7. Only extend masks that contain city 1; n = 20 is tight in Java, so use int arrays and the bit loops of Ch 17.
+2. Hamiltonian Flights: `ways[mask][last]` for paths starting at city 1, mod 10⁹ + 7. Only extend masks that contain city 1; n = 20 is tight, so use one flat slice.
 3. Work Sessions: like Elevator Rides, with `best[mask] = (sessions, time used in the last session)`, compared lexicographically.
 4. Elevator Rides: `best[mask] = (rides, weight in the current ride)`; add a person to the current ride if they fit, otherwise start a new one.
 5. Sufficient Team: the state is the *skill* mask (≤ 16 skills); for each person, update `best[skills | personSkills]`. Reconstruct the team.
@@ -317,32 +363,32 @@ Cookies → submask DP or backtracking · Hamiltonian Flights → B2 counting ·
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode; full programs are given where the judge reads input itself. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Fair Distribution of Cookies</summary>
 
 **Idea.** Hand out the children one at a time. `best[mask]` = the smallest possible unfairness when the bags in mask are shared among the children handed out so far. A new child takes some submask `sub` of mask; the unfairness is then the larger of `sum[sub]` and the old best for the rest. Walking all submasks of all masks costs O(3ⁿ) per child.
 
-```java
-public int distributeCookies(int[] cookies, int k) {
-    int n = cookies.length, full = (1 << n) - 1;
-    int[] sum = new int[1 << n];                         // sum[mask] = cookies in the bags of mask
-    for (int mask = 1; mask <= full; mask++) {
-        int low = Integer.numberOfTrailingZeros(mask);   // the lowest bag in mask
-        sum[mask] = sum[mask & (mask - 1)] + cookies[low];
-    }
-    int[] best = sum.clone();                            // 1 child: that child gets all of mask
-    for (int child = 2; child <= k; child++) {
-        int[] next = new int[1 << n];
-        for (int mask = 0; mask <= full; mask++) {
-            next[mask] = best[mask];                     // the new child gets nothing
-            for (int sub = mask; sub > 0; sub = (sub - 1) & mask) {   // the new child gets sub
-                next[mask] = Math.min(next[mask], Math.max(best[mask ^ sub], sum[sub]));
-            }
-        }
-        best = next;
-    }
-    return best[full];
+```go
+func distributeCookies(cookies []int, k int) int {
+	n := len(cookies)
+	sum := make([]int, 1<<n) // sum[mask] = cookies in the bags of mask
+	for mask := 1; mask < 1<<n; mask++ {
+		low := bits.TrailingZeros(uint(mask)) // the lowest bag in mask
+		sum[mask] = sum[mask&(mask-1)] + cookies[low]
+	}
+	best := slices.Clone(sum) // 1 child: that child gets all of mask
+	for range k - 1 {         // one more child
+		next := make([]int, 1<<n)
+		for mask := range next {
+			next[mask] = best[mask]                            // the new child gets nothing
+			for sub := mask; sub > 0; sub = (sub - 1) & mask { // the new child gets sub
+				next[mask] = min(next[mask], max(best[mask^sub], sum[sub]))
+			}
+		}
+		best = next
+	}
+	return best[1<<n-1]
 }
 ```
 
@@ -356,40 +402,57 @@ public int distributeCookies(int[] cookies, int k) {
 
 **Idea.** Worked B2's state, counting instead of maximising: `ways[mask][v]` = the number of routes that start at city 1, visit exactly the cities in mask, and stand at v. Extend each route by one flight to an unvisited city. The answer is `ways[all cities][n]`.
 
-```java
-import java.util.*;
+```go
+package main
 
-public class HamiltonianFlights {
-    public static void main(String[] args) {
-        final int MOD = 1_000_000_007;
-        Scanner in = new Scanner(System.in);
-        int n = in.nextInt(), m = in.nextInt();
-        int[][] flights = new int[n][n];                 // flights[a][b] = number of flights a -> b
-        for (int i = 0; i < m; i++) flights[in.nextInt() - 1][in.nextInt() - 1]++;
-        int full = (1 << n) - 1, last = n - 1;
-        int[] ways = new int[(1 << n) * n];              // ways[mask * n + v]: routes from city 0 through mask, ending at v
-        ways[1 * n + 0] = 1;                             // only city 0 visited, standing there
-        for (int mask = 1; mask <= full; mask++) {
-            if ((mask & 1) == 0) continue;                           // every route starts at city 0
-            if ((mask >> last & 1) == 1 && mask != full) continue;   // city n-1 must be the very last
-            for (int v = 0; v < n; v++) {
-                int w = ways[mask * n + v];
-                if (w == 0) continue;                                // no route ends here
-                for (int next = 0; next < n; next++) {
-                    if (flights[v][next] == 0 || (mask >> next & 1) == 1) continue;
-                    int idx = (mask | (1 << next)) * n + next;
-                    ways[idx] = (int) ((ways[idx] + (long) w * flights[v][next]) % MOD);
-                }
-            }
-        }
-        System.out.println(ways[full * n + last]);
-    }
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+func main() {
+	const mod = 1_000_000_007
+	in := bufio.NewReader(os.Stdin)
+	var n, m int
+	fmt.Fscan(in, &n, &m)
+	flights := make([][]int, n) // flights[a][b] = number of flights a -> b
+	for a := range flights {
+		flights[a] = make([]int, n)
+	}
+	for range m {
+		var a, b int
+		fmt.Fscan(in, &a, &b)
+		flights[a-1][b-1]++
+	}
+	full, last := 1<<n-1, n-1
+	ways := make([]int32, (1<<n)*n)          // ways[mask*n+v]: routes from city 0 through mask, ending at v
+	ways[1*n+0] = 1                          // only city 0 visited, standing there
+	for mask := 1; mask <= full; mask += 2 { // odd masks only: every route starts at city 0
+		if mask>>last&1 == 1 && mask != full { // city n-1 must be the very last
+			continue
+		}
+		for v := range n {
+			w := int(ways[mask*n+v])
+			if w == 0 { // no route ends here
+				continue
+			}
+			for next, count := range flights[v] {
+				if count == 0 || mask>>next&1 == 1 {
+					continue
+				}
+				i := (mask|1<<next)*n + next
+				ways[i] = int32((int(ways[i]) + w*count) % mod)
+			}
+		}
+	}
+	fmt.Println(ways[full*n+last])
 }
 ```
 
 **Complexity:** O(2ⁿ · n²) time in the worst case, about 2·10⁸ simple steps for n = 20, but the two `continue` checks skip half of the masks and every zero entry. Space: 2²⁰ · 20 ints = 80 MB, inside CSES's 512 MB.
 
-**Trap:** Skip any mask that contains city n but isn't full: a route that reaches city n early can never finish, and skipping those masks is what keeps Java fast enough. Flights can repeat between the same two cities, so store a **count** per pair and multiply by it, with `(long) w * count` before the `% MOD`. One flat `int[]` is far lighter than a million small `int[]` rows.
+**Trap:** Skip any mask that contains city n but isn't full: a route that reaches city n early can never finish, and skipping those masks saves about half the work. Flights can repeat between the same two cities, so store a **count** per pair and multiply by it. One flat slice is far lighter than a million small ones, and with `int32` entries it takes 80 MB for n = 20 instead of 160 MB. Do the multiplication in `int`, not in `int32`.
 
 </details>
 
@@ -397,25 +460,29 @@ public class HamiltonianFlights {
 
 **Idea.** Fill the sessions one after another, like Elevator Rides. For a set of finished tasks, the best state is the pair (sessions used, time used in the last session), smallest sessions first, then smallest time. To build `best[mask]`, try every task i in mask as the last one added: it fits into the current session, or it opens a new one.
 
-```java
-public int minSessions(int[] tasks, int sessionTime) {
-    int n = tasks.length;
-    int[] sessions = new int[1 << n], used = new int[1 << n];   // best[mask] = (sessions, time used in the last one)
-    sessions[0] = 1;                                            // one open, empty session
-    for (int mask = 1; mask < (1 << n); mask++) {
-        sessions[mask] = Integer.MAX_VALUE;
-        for (int i = 0; i < n; i++) {
-            if ((mask >> i & 1) == 0) continue;                 // task i is the last one added
-            int prev = mask ^ (1 << i);
-            int s = sessions[prev], u = used[prev] + tasks[i];
-            if (u > sessionTime) { s++; u = tasks[i]; }         // doesn't fit: open a new session
-            if (s < sessions[mask] || (s == sessions[mask] && u < used[mask])) {
-                sessions[mask] = s;                             // fewer sessions, then less time used
-                used[mask] = u;
-            }
-        }
-    }
-    return sessions[(1 << n) - 1];
+```go
+func minSessions(tasks []int, sessionTime int) int {
+	type state struct{ sessions, used int } // used = the time taken in the last session
+	best := make([]state, 1<<len(tasks))
+	best[0] = state{1, 0} // one open, empty session
+	for mask := 1; mask < len(best); mask++ {
+		best[mask] = state{math.MaxInt, 0}
+		for i, t := range tasks {
+			if mask>>i&1 == 0 {
+				continue
+			}
+			s := best[mask^1<<i] // task i is the last one added
+			s.used += t
+			if s.used > sessionTime { // doesn't fit: open a new session
+				s = state{s.sessions + 1, t}
+			}
+			b := best[mask]
+			if s.sessions < b.sessions || s.sessions == b.sessions && s.used < b.used {
+				best[mask] = s // fewer sessions, then less time used
+			}
+		}
+	}
+	return best[len(best)-1].sessions
 }
 ```
 
@@ -429,41 +496,48 @@ public int minSessions(int[] tasks, int sessionTime) {
 
 **Idea.** Worked B3's idea with a pair as the value: `best[mask]` = (rides, weight in the current ride), the smallest pair over every order of boarding the people in mask. The last person to board either joins the current ride, if the weight allows, or starts a new one. Fewer rides is always better, and with equal rides a lighter current ride leaves more room.
 
-```java
-import java.util.*;
+```go
+package main
 
-public class ElevatorRides {
-    public static void main(String[] args) {
-        Scanner in = new Scanner(System.in);
-        int n = in.nextInt();
-        long x = in.nextLong();
-        long[] w = new long[n];
-        for (int i = 0; i < n; i++) w[i] = in.nextLong();
-        int[] rides = new int[1 << n];                  // best[mask] = (rides, weight in the current ride)
-        long[] load = new long[1 << n];
-        rides[0] = 1;                                   // one empty ride
-        for (int mask = 1; mask < (1 << n); mask++) {
-            rides[mask] = Integer.MAX_VALUE;
-            for (int i = 0; i < n; i++) {
-                if ((mask >> i & 1) == 0) continue;     // person i boards last
-                int prev = mask ^ (1 << i);
-                int r = rides[prev];
-                long l = load[prev] + w[i];
-                if (l > x) { r++; l = w[i]; }           // too heavy: start a new ride
-                if (r < rides[mask] || (r == rides[mask] && l < load[mask])) {
-                    rides[mask] = r;
-                    load[mask] = l;
-                }
-            }
-        }
-        System.out.println(rides[(1 << n) - 1]);
-    }
+import (
+	"fmt"
+	"math"
+)
+
+func main() {
+	var n, x int
+	fmt.Scan(&n, &x)
+	w := make([]int, n)
+	for i := range w {
+		fmt.Scan(&w[i])
+	}
+	type state struct{ rides, load int } // load = the weight in the current ride
+	best := make([]state, 1<<n)
+	best[0] = state{1, 0} // one empty ride
+	for mask := 1; mask < 1<<n; mask++ {
+		best[mask] = state{math.MaxInt, 0}
+		for i := range n {
+			if mask>>i&1 == 0 {
+				continue
+			}
+			s := best[mask^1<<i] // person i boards last
+			s.load += w[i]
+			if s.load > x { // too heavy: start a new ride
+				s = state{s.rides + 1, w[i]}
+			}
+			b := best[mask]
+			if s.rides < b.rides || s.rides == b.rides && s.load < b.load {
+				best[mask] = s
+			}
+		}
+	}
+	fmt.Println(best[1<<n-1].rides)
 }
 ```
 
 **Complexity:** O(n · 2ⁿ) time, about 2·10⁷ steps for n = 20. O(2ⁿ) space.
 
-**Trap:** The load plus one more person can reach 2·10⁹, which overflows `int`, so `load` and the weights are `long`. Start from one empty ride, `rides[0] = 1`. With only 20 weights to read, `Scanner` is fine.
+**Trap:** Compare the pairs in the right order: fewer rides first, and only on a tie the lighter load. Start from one empty ride, `rides[0] = 1`. With only 20 weights to read, plain `fmt.Scan` is fine.
 
 </details>
 
@@ -471,32 +545,41 @@ public class ElevatorRides {
 
 **Idea.** There are up to 60 people but only 16 skills, so the state is the set of **skills covered**, not the set of people. `size[mask]` = the smallest team covering mask. From each reachable mask, try adding each person. Store which mask and which person each state came from, and walk back from the full mask to rebuild the team.
 
-```java
-public int[] smallestSufficientTeam(String[] req_skills, List<List<String>> people) {
-    int s = req_skills.length, full = (1 << s) - 1;
-    Map<String, Integer> bit = new HashMap<>();
-    for (int i = 0; i < s; i++) bit.put(req_skills[i], i);
-    int[] has = new int[people.size()];                    // has[p] = person p's skills as a mask
-    for (int p = 0; p < people.size(); p++)
-        for (String skill : people.get(p)) has[p] |= 1 << bit.get(skill);
-
-    int[] size = new int[1 << s], fromMask = new int[1 << s], person = new int[1 << s];
-    Arrays.fill(size, Integer.MAX_VALUE);
-    size[0] = 0;
-    for (int mask = 0; mask <= full; mask++) {             // adding a person only adds bits: increasing order works
-        if (size[mask] == Integer.MAX_VALUE) continue;     // unreachable
-        for (int p = 0; p < has.length; p++) {
-            int next = mask | has[p];
-            if (size[mask] + 1 < size[next]) {
-                size[next] = size[mask] + 1;
-                fromMask[next] = mask;                     // remember how we got here
-                person[next] = p;
-            }
-        }
-    }
-    int[] team = new int[size[full]];
-    for (int mask = full, k = 0; mask != 0; mask = fromMask[mask]) team[k++] = person[mask];   // walk back
-    return team;
+```go
+func smallestSufficientTeam(req_skills []string, people [][]string) []int {
+	bit := map[string]int{}
+	for i, skill := range req_skills {
+		bit[skill] = i
+	}
+	has := make([]int, len(people)) // has[p] = person p's skills as a mask
+	for p, skills := range people {
+		for _, skill := range skills {
+			has[p] |= 1 << bit[skill]
+		}
+	}
+	full := 1<<len(req_skills) - 1
+	size, fromMask, person := make([]int, full+1), make([]int, full+1), make([]int, full+1)
+	for mask := 1; mask <= full; mask++ {
+		size[mask] = math.MaxInt // unreachable
+	}
+	for mask := range full + 1 { // adding a person only adds bits: increasing order works
+		if size[mask] == math.MaxInt {
+			continue
+		}
+		for p, skills := range has {
+			next := mask | skills
+			if size[mask]+1 < size[next] {
+				size[next] = size[mask] + 1
+				fromMask[next] = mask // remember how we got here
+				person[next] = p
+			}
+		}
+	}
+	team := []int{}
+	for mask := full; mask != 0; mask = fromMask[mask] { // walk back
+		team = append(team, person[mask])
+	}
+	return team
 }
 ```
 
@@ -510,21 +593,27 @@ public int[] smallestSufficientTeam(String[] req_skills, List<List<String>> peop
 
 **Idea.** Worked D2 on binary digits. `free[k]` counts the k-bit strings with no `11`; it follows the Fibonacci numbers (start with 0 then any `k − 1` bits, or with `10` then any `k − 2` bits). Walk n's bits from the top while staying tight: at every 1-bit, putting a 0 there instead makes all lower bits free, which adds `free[bit]`. If n itself has `11`, stop there; otherwise n counts too.
 
-```java
-public int findIntegers(int n) {
-    int[] free = new int[32];          // free[k] = k-bit strings (leading zeros allowed) with no "11"
-    free[0] = 1;
-    free[1] = 2;
-    for (int k = 2; k < 32; k++) free[k] = free[k - 1] + free[k - 2];   // start with 0, or with "10"
-    int count = 0;
-    boolean prevOne = false;
-    for (int bit = 30; bit >= 0; bit--) {               // walk n's bits from the top while tight
-        if ((n >> bit & 1) == 0) { prevOne = false; continue; }
-        count += free[bit];                             // put 0 here: the lower `bit` bits are free
-        if (prevOne) return count;                      // n has "11": can't stay tight any longer
-        prevOne = true;
-    }
-    return count + 1;                                   // tight to the end: n itself is valid
+```go
+func findIntegers(n int) int {
+	var free [32]int // free[k] = k-bit strings (leading zeros allowed) with no "11"
+	free[0], free[1] = 1, 2
+	for k := 2; k < 32; k++ {
+		free[k] = free[k-1] + free[k-2] // start with 0, or with "10"
+	}
+	count := 0
+	prevOne := false
+	for bit := 30; bit >= 0; bit-- { // walk n's bits from the top while tight
+		if n>>bit&1 == 0 {
+			prevOne = false
+			continue
+		}
+		count += free[bit] // put 0 here: the lower `bit` bits are free
+		if prevOne {       // n has "11": can't stay tight any longer
+			return count
+		}
+		prevOne = true
+	}
+	return count + 1 // tight to the end: n itself is valid
 }
 ```
 
@@ -538,47 +627,62 @@ public int findIntegers(int n) {
 
 **Idea.** Worked D3 with a different property state: the **previous digit** instead of the set of digits used. `upTo(n)` counts the valid numbers in `[0, n]`, and the answer is `upTo(b) − upTo(a − 1)`. The `started` flag keeps leading zeros from acting as a previous digit, so 101 is valid but 100 is not.
 
-```java
-import java.util.*;
+```go
+package main
 
-public class CountingNumbers {
-    static char[] digits;
-    static long[][] memo;                        // memo[pos][prev], used only when free and started
+import (
+	"fmt"
+	"strconv"
+)
 
-    public static void main(String[] args) {
-        Scanner in = new Scanner(System.in);
-        long a = in.nextLong(), b = in.nextLong();
-        long answer = upTo(b) - (a == 0 ? 0 : upTo(a - 1));      // a = 0: nothing to subtract
-        System.out.println(answer);
-    }
+func main() {
+	var a, b int
+	fmt.Scan(&a, &b)
+	answer := upTo(b)
+	if a > 0 { // a = 0: nothing to subtract
+		answer -= upTo(a - 1)
+	}
+	fmt.Println(answer)
+}
 
-    // How many x in [0, n] have no two equal adjacent digits.
-    static long upTo(long n) {
-        digits = String.valueOf(n).toCharArray();
-        memo = new long[digits.length][10];
-        for (long[] row : memo) Arrays.fill(row, -1);
-        return count(0, 0, true, false);
-    }
+// How many x in [0, n] have no two equal adjacent digits.
+func upTo(n int) int {
+	digits := strconv.Itoa(n)
+	memo := make([][10]int, len(digits)) // memo[pos][prev], used only when free and started; 0 = not computed yet
 
-    static long count(int pos, int prev, boolean tight, boolean started) {
-        if (pos == digits.length) return 1;      // a complete number (all zeros = the number 0, also valid)
-        if (!tight && started && memo[pos][prev] != -1) return memo[pos][prev];
-        int limit = tight ? digits[pos] - '0' : 9;
-        long ways = 0;
-        for (int d = 0; d <= limit; d++) {
-            boolean nextTight = tight && d == limit;
-            if (!started && d == 0) ways += count(pos + 1, 0, nextTight, false);   // leading zero: no previous digit
-            else if (!started || d != prev) ways += count(pos + 1, d, nextTight, true);
-        }
-        if (!tight && started) memo[pos][prev] = ways;
-        return ways;
-    }
+	var count func(pos, prev int, tight, started bool) int
+	count = func(pos, prev int, tight, started bool) int {
+		if pos == len(digits) { // a complete number (all zeros = the number 0, also valid)
+			return 1
+		}
+		if !tight && started && memo[pos][prev] != 0 {
+			return memo[pos][prev]
+		}
+		limit := 9
+		if tight {
+			limit = int(digits[pos] - '0')
+		}
+		ways := 0
+		for d := 0; d <= limit; d++ {
+			nextTight := tight && d == limit
+			if !started && d == 0 { // leading zero: no previous digit
+				ways += count(pos+1, 0, nextTight, false)
+			} else if !started || d != prev {
+				ways += count(pos+1, d, nextTight, true)
+			}
+		}
+		if !tight && started {
+			memo[pos][prev] = ways
+		}
+		return ways
+	}
+	return count(0, 0, true, false)
 }
 ```
 
 **Complexity:** O(19 · 10 · 10) states and steps per call, effectively instant.
 
-**Trap:** When a = 0 there is no `upTo(-1)`: subtract nothing. The number 0 itself is valid (one digit), so the base case returns 1 even when nothing was started. Counts reach about 10¹⁸, so everything is `long`. Rebuild `memo` in each `upTo` call, because its positions refer to a different number.
+**Trap:** When a = 0 there is no `upTo(-1)`: subtract nothing. The number 0 itself is valid (one digit), so the base case returns 1 even when nothing was started. Rebuild `memo` in each `upTo` call, because its positions refer to a different number.
 
 </details>
 
@@ -586,46 +690,65 @@ public class CountingNumbers {
 
 **Idea.** Worked D3 with the **digit sum** as the state, capped at `max_sum` (a bigger sum can only grow). The numbers are strings of up to 22 digits, so subtracting 1 from num1 is awkward. Instead take `upTo(num2) − upTo(num1)`, which counts `(num1, num2]`, and add num1 back if its own digit sum is in range.
 
-```java
-private static final int MOD = 1_000_000_007;
-private char[] digits;
-private int minSum, maxSum;
-private long[][] memo;                         // memo[pos][sum], used only when not tight
+```go
+func count(num1 string, num2 string, min_sum int, max_sum int) int {
+	const mod = 1_000_000_007
 
-public int count(String num1, String num2, int min_sum, int max_sum) {
-    minSum = min_sum;
-    maxSum = max_sum;
-    long answer = upTo(num2) - upTo(num1);     // the numbers in (num1, num2]
-    int s = 0;
-    for (char c : num1.toCharArray()) s += c - '0';
-    if (min_sum <= s && s <= max_sum) answer++; // add num1 itself back
-    return (int) ((answer % MOD + MOD) % MOD);
-}
+	// How many x in [0, n] have a digit sum in [min_sum, max_sum], mod 1_000_000_007.
+	upTo := func(n string) int {
+		memo := make([][]int, len(n)) // memo[pos][sum], used only when not tight
+		for pos := range memo {
+			memo[pos] = make([]int, max_sum+1)
+			for sum := range memo[pos] {
+				memo[pos][sum] = -1
+			}
+		}
+		var fill func(pos, sum int, tight bool) int
+		fill = func(pos, sum int, tight bool) int {
+			if sum > max_sum { // the sum only grows: give up early
+				return 0
+			}
+			if pos == len(n) {
+				if sum >= min_sum {
+					return 1
+				}
+				return 0
+			}
+			if !tight && memo[pos][sum] != -1 {
+				return memo[pos][sum]
+			}
+			limit := 9
+			if tight {
+				limit = int(n[pos] - '0')
+			}
+			ways := 0
+			for d := 0; d <= limit; d++ {
+				ways += fill(pos+1, sum+d, tight && d == limit)
+			}
+			ways %= mod
+			if !tight {
+				memo[pos][sum] = ways
+			}
+			return ways
+		}
+		return fill(0, 0, true)
+	}
 
-// How many x in [0, n] have a digit sum in [minSum, maxSum], mod MOD.
-private long upTo(String n) {
-    digits = n.toCharArray();
-    memo = new long[digits.length][maxSum + 1];
-    for (long[] row : memo) Arrays.fill(row, -1);
-    return countFrom(0, 0, true);
-}
-
-private long countFrom(int pos, int sum, boolean tight) {
-    if (sum > maxSum) return 0;                // the sum only grows: give up early
-    if (pos == digits.length) return sum >= minSum ? 1 : 0;
-    if (!tight && memo[pos][sum] != -1) return memo[pos][sum];
-    int limit = tight ? digits[pos] - '0' : 9;
-    long ways = 0;
-    for (int d = 0; d <= limit; d++) ways += countFrom(pos + 1, sum + d, tight && d == limit);
-    ways %= MOD;
-    if (!tight) memo[pos][sum] = ways;
-    return ways;
+	answer := upTo(num2) - upTo(num1) // the numbers in (num1, num2]
+	sum := 0
+	for _, c := range num1 {
+		sum += int(c - '0')
+	}
+	if min_sum <= sum && sum <= max_sum { // add num1 itself back
+		answer++
+	}
+	return (answer%mod + mod) % mod
 }
 ```
 
 **Complexity:** O(22 · 400 · 10) time per call, O(22 · 400) space.
 
-**Trap:** Both `upTo` values are reduced mod 10⁹ + 7, so their difference can be negative: finish with `(answer % MOD + MOD) % MOD`. Leading zeros add nothing to a digit sum and `min_sum ≥ 1` keeps 0 out, so no `started` flag is needed here. The method is called `count` by LeetCode, so the helper needs another name.
+**Trap:** Both `upTo` values are reduced mod 10⁹ + 7, so their difference can be negative: finish with `(answer % mod + mod) % mod`. Leading zeros add nothing to a digit sum and `min_sum ≥ 1` keeps 0 out, so no `started` flag is needed here. The method is called `count` by LeetCode, so the helper needs another name.
 
 </details>
 
@@ -633,30 +756,36 @@ private long countFrom(int pos, int sum, boolean tight) {
 
 **Idea.** Go row by row. A row's seating is a mask of at most 8 bits. It's valid if it uses no broken seat and has no two students side by side (`mask & (mask >> 1)`). A student can see the two diagonal seats in the row in front, so the row's mask conflicts with the previous row's mask when `mask & (prev >> 1)` or `mask & (prev << 1)` is non-zero. `best[mask]` carries the most students so far with the last row seated as mask.
 
-```java
-public int maxStudents(char[][] seats) {
-    int rows = seats.length, cols = seats[0].length, all = 1 << cols;
-    int[] best = new int[all];                    // best[mask] = most students so far, last row seated as mask
-    Arrays.fill(best, -1);                        // -1 = impossible
-    best[0] = 0;                                  // before row 0: an "empty row above"
-    for (int r = 0; r < rows; r++) {
-        int broken = 0;
-        for (int c = 0; c < cols; c++) if (seats[r][c] == '#') broken |= 1 << c;
-        int[] next = new int[all];
-        Arrays.fill(next, -1);
-        for (int mask = 0; mask < all; mask++) {
-            if ((mask & broken) != 0 || (mask & (mask >> 1)) != 0) continue;   // broken seat, or side by side
-            for (int prev = 0; prev < all; prev++) {
-                if (best[prev] < 0) continue;
-                if ((mask & (prev >> 1)) != 0 || (mask & (prev << 1)) != 0) continue;   // diagonal conflict
-                next[mask] = Math.max(next[mask], best[prev] + Integer.bitCount(mask));
-            }
-        }
-        best = next;
-    }
-    int answer = 0;
-    for (int b : best) answer = Math.max(answer, b);
-    return answer;
+```go
+func maxStudents(seats [][]byte) int {
+	all := 1 << len(seats[0])
+	best := make([]int, all) // best[mask] = most students so far, last row seated as mask; -1 = impossible
+	for mask := 1; mask < all; mask++ {
+		best[mask] = -1 // before row 0 there is only an "empty row above"
+	}
+	for _, row := range seats {
+		broken := 0
+		for c, seat := range row {
+			if seat == '#' {
+				broken |= 1 << c
+			}
+		}
+		next := make([]int, all)
+		for mask := range all {
+			next[mask] = -1
+			if mask&broken != 0 || mask&(mask>>1) != 0 { // broken seat, or side by side
+				continue
+			}
+			for prev, students := range best {
+				if students < 0 || mask&(prev>>1) != 0 || mask&(prev<<1) != 0 { // impossible, or a diagonal conflict
+					continue
+				}
+				next[mask] = max(next[mask], students+bits.OnesCount(uint(mask)))
+			}
+		}
+		best = next
+	}
+	return slices.Max(best)
 }
 ```
 
@@ -670,29 +799,38 @@ public int maxStudents(char[][] seats) {
 
 **Idea.** Worked B1's "set of things done so far": `semesters[mask]` = the fewest semesters to finish exactly the courses in mask. The courses you may take next are the ones not yet taken whose prerequisites are all in mask. If at most k are ready, take them all. Otherwise try every submask of exactly k of them.
 
-```java
-public int minNumberOfSemesters(int n, int[][] relations, int k) {
-    int[] needs = new int[n];                         // needs[c] = prerequisites of course c, as a mask
-    for (int[] r : relations) needs[r[1] - 1] |= 1 << (r[0] - 1);
-    int full = (1 << n) - 1;
-    int[] semesters = new int[1 << n];
-    Arrays.fill(semesters, Integer.MAX_VALUE);
-    semesters[0] = 0;
-    for (int mask = 0; mask < full; mask++) {
-        if (semesters[mask] == Integer.MAX_VALUE) continue;
-        int ready = 0;                                // courses not taken whose prerequisites are all in mask
-        for (int c = 0; c < n; c++)
-            if ((mask >> c & 1) == 0 && (needs[c] & mask) == needs[c]) ready |= 1 << c;
-        if (Integer.bitCount(ready) <= k) {           // take them all
-            semesters[mask | ready] = Math.min(semesters[mask | ready], semesters[mask] + 1);
-            continue;
-        }
-        for (int sub = ready; sub > 0; sub = (sub - 1) & ready) {   // otherwise: every choice of exactly k
-            if (Integer.bitCount(sub) != k) continue;
-            semesters[mask | sub] = Math.min(semesters[mask | sub], semesters[mask] + 1);
-        }
-    }
-    return semesters[full];
+```go
+func minNumberOfSemesters(n int, relations [][]int, k int) int {
+	needs := make([]int, n) // needs[c] = prerequisites of course c, as a mask
+	for _, r := range relations {
+		needs[r[1]-1] |= 1 << (r[0] - 1)
+	}
+	full := 1<<n - 1
+	semesters := make([]int, 1<<n)
+	for mask := 1; mask <= full; mask++ {
+		semesters[mask] = math.MaxInt // unreachable
+	}
+	for mask := range full {
+		if semesters[mask] == math.MaxInt {
+			continue
+		}
+		ready := 0 // courses not taken whose prerequisites are all in mask
+		for c, need := range needs {
+			if mask>>c&1 == 0 && need&mask == need {
+				ready |= 1 << c
+			}
+		}
+		if bits.OnesCount(uint(ready)) <= k { // take them all
+			semesters[mask|ready] = min(semesters[mask|ready], semesters[mask]+1)
+			continue
+		}
+		for sub := ready; sub > 0; sub = (sub - 1) & ready { // otherwise: every choice of exactly k
+			if bits.OnesCount(uint(sub)) == k {
+				semesters[mask|sub] = min(semesters[mask|sub], semesters[mask]+1)
+			}
+		}
+	}
+	return semesters[full]
 }
 ```
 
@@ -706,29 +844,30 @@ public int minNumberOfSemesters(int n, int[][] relations, int k) {
 
 **Idea.** A mask over 40 hats is far too big, but a mask over at most 10 people is only 1024 states. So loop over the **hats** one by one, and let `ways[mask]` count the ways the people in mask got their hats from the hats seen so far. Each hat goes to nobody, or to one person who likes it and has no hat yet.
 
-```java
-public int numberWays(List<List<Integer>> hats) {
-    final int MOD = 1_000_000_007;
-    int n = hats.size(), full = (1 << n) - 1;
-    List<List<Integer>> likedBy = new ArrayList<>();     // likedBy[h] = the people who like hat h
-    for (int h = 0; h <= 40; h++) likedBy.add(new ArrayList<>());
-    for (int p = 0; p < n; p++) for (int h : hats.get(p)) likedBy.get(h).add(p);
-
-    long[] ways = new long[1 << n];                      // ways[mask] = the people in mask have hats, from the hats so far
-    ways[0] = 1;
-    for (int h = 1; h <= 40; h++) {
-        long[] next = ways.clone();                      // hat h goes to nobody
-        for (int mask = 0; mask <= full; mask++) {
-            if (ways[mask] == 0) continue;
-            for (int p : likedBy.get(h)) {
-                if ((mask >> p & 1) == 1) continue;      // p already wears a hat
-                int nm = mask | (1 << p);
-                next[nm] = (next[nm] + ways[mask]) % MOD;
-            }
-        }
-        ways = next;
-    }
-    return (int) ways[full];
+```go
+func numberWays(hats [][]int) int {
+	const mod = 1_000_000_007
+	n := len(hats)
+	var likedBy [41][]int // likedBy[h] = the people who like hat h
+	for p, liked := range hats {
+		for _, h := range liked {
+			likedBy[h] = append(likedBy[h], p)
+		}
+	}
+	ways := make([]int, 1<<n) // ways[mask] = the people in mask have hats, from the hats so far
+	ways[0] = 1
+	for _, people := range likedBy {
+		next := slices.Clone(ways) // this hat goes to nobody
+		for mask, w := range ways {
+			for _, p := range people {
+				if mask>>p&1 == 0 { // p has no hat yet
+					next[mask|1<<p] = (next[mask|1<<p] + w) % mod
+				}
+			}
+		}
+		ways = next
+	}
+	return ways[1<<n-1]
 }
 ```
 

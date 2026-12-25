@@ -36,7 +36,7 @@ They are *data types*, not techniques, so each array/string technique lives in t
 | Classic "arrays/strings" topic | Lives in |
 | :--- | :--- |
 | Kadane, best time to buy/sell, product except self, Boyer–Moore majority | Appendix C (practice), Ch 27 (Kadane as DP) |
-| Handling fluency: traversal, in-place writes, rotation, spiral, matrix transforms, string building/parsing, `char` arithmetic | **Ch 5 · Arrays, Strings & Implementation** |
+| Handling fluency: traversal, in-place writes, rotation, spiral, matrix transforms, string building/parsing, `byte` arithmetic | **Ch 5 · Arrays, Strings & Implementation** |
 | Anagrams, frequency arrays, index-as-hash (first missing positive) | Ch 7 |
 | Dutch national flag, partitioning | Ch 9 |
 | Reversal, palindromes, two-pointer string scans | Ch 11 |
@@ -49,34 +49,34 @@ They are *data types*, not techniques, so each array/string technique lives in t
 
 ### Ch 01 · Introduction: Data Structures, Algorithms and ADTs  *(no problems)*
 
-Vocabulary and a map of the book: data structures, algorithms, ADTs and their Java interfaces, the design techniques, and what a DSA problem looks like. Self-check questions in the chapter.
+Vocabulary and a map of the book: data structures, algorithms, ADTs and their Go interfaces, the design techniques, and what a DSA problem looks like. Self-check questions in the chapter.
 
 ### Ch 02 · Complexity  *(drills only)*
 
 **Practice:** 20 code fragments to analyse on paper, then confirm with a doubling experiment; a constraints-to-budget drill *(both in chapter)*. No LeetCode problems; every later chapter exercises this.
 
-### Ch 03 · Java for DSA: Essentials and Traps  *(W 2 + lab · P 3 · S 2)*
+### Ch 03 · Go for DSA: Essentials and Traps  *(W 2 + lab · P 3 · S 2)*
 
 | # | Pattern | Worked |
 | :-- | :--- | :--- |
-| J0 | Language essentials: program shapes (LeetCode vs OA), fast input/output, types, arrays, strings, methods, generics | [CSES Weird Algorithm](https://cses.fi/problemset/task/1068) |
+| J0 | Language essentials: program shapes (LeetCode vs OA), fast input/output, types, slices, strings, functions, generics | [CSES Weird Algorithm](https://cses.fi/problemset/task/1068) |
 | J1 | Overflow, widening, exact arithmetic | [Reverse Integer](https://leetcode.com/problems/reverse-integer/) |
-| — | Predict-the-output lab: 22 snippets covering overflow, `%`, boxing, `==`, comparators, strings, arrays | *(custom, in chapter)* |
+| — | Predict-the-output lab: snippets covering overflow, `%`, slice aliasing, `==`, comparators, strings, arrays | *(custom, in chapter)* |
 
 **Practice:** [Sqrt(x)](https://leetcode.com/problems/sqrtx/) · [Pow(x, n)](https://leetcode.com/problems/powx-n/) · [String to Integer (atoi)](https://leetcode.com/problems/string-to-integer-atoi/)
 **Stretch:** [Divide Two Integers](https://leetcode.com/problems/divide-two-integers/) · [Fraction to Recurring Decimal](https://leetcode.com/problems/fraction-to-recurring-decimal/)
 
 <details><summary>Key</summary>
 
-Sqrt → `mid * mid` overflow (J1) · Pow → `-n` overflows at `Integer.MIN_VALUE` (J1) · atoi → J1 clamping · Divide → J1 edge `MIN_VALUE / -1` · Fraction → J1 + hashing remainders
+Sqrt → `mid * mid` overflow (J1) · Pow → `-n` overflows at the minimum value (J1) · atoi → J1 clamping · Divide → J1 edge `-2³¹ / -1` · Fraction → J1 + hashing remainders
 </details>
 
-### Ch 04 · Java Collections for DSA  *(W 1 + lab · P 1 + multiset lab)*
+### Ch 04 · Go Collections for DSA  *(W 1 + lab · P 1 + multiset lab)*
 
 | # | Pattern | Worked |
 | :-- | :--- | :--- |
 | J2 | Comparator contracts and tie-breaking + collection idioms | [Top K Frequent Words](https://leetcode.com/problems/top-k-frequent-words/) |
-| — | Predict-the-output lab: 9 snippets on lists, deques, heaps, `TreeMap`/`TreeSet`, iteration | *(custom, in chapter)* |
+| — | Predict-the-output lab: snippets on slices, queues, heaps, maps, the ordered `TreeMap`, iteration | *(custom, in chapter)* |
 
 **Practice:** [Sort Characters By Frequency](https://leetcode.com/problems/sort-characters-by-frequency/) · *(custom)* TreeMap multiset lab
 
@@ -87,16 +87,16 @@ Sort by Frequency → J2 · Multiset lab → J2 idioms
 
 ## 3. Part I — Building Blocks: Arrays & Strings, Recursion
 
-Every chapter that introduces a data structure opens with a **from-zero pattern (P0/I0/R0/T0/G0)**: what the structure is, how it works inside, the cost of each operation and why, and **you build it yourself** before using Java's version. From Ch 5 on, you never *rely* on a structure you couldn't implement. (Ch 4 introduces the Java collection APIs early, as tools, before their chapters build them.) See the coverage map in curriculum §3.1.
+Every chapter that introduces a data structure opens with a **from-zero pattern (P0/I0/R0/T0/G0)**: what the structure is, how it works inside, the cost of each operation and why, and **you build it yourself** before using Go's version. From Ch 5 on, you never *rely* on a structure you couldn't implement. (Ch 4 introduces the Go collection tools early, as tools, before their chapters build them.) See the coverage map in curriculum §3.1.
 
 ### Ch 05 · Arrays, Strings & Implementation (+ Stress Testing)  *(W 6 · P 16 · S 1)*
 
-This is the home for array, string and matrix **handling fluency**: traversal, building, parsing, in-place transforms, `char` arithmetic and `StringBuilder` discipline. The techniques that happen to run on arrays live in their property chapters (§1.5).
+This is the home for array, string and matrix **handling fluency**: traversal, building, parsing, in-place transforms, `byte` arithmetic and `strings.Builder` discipline. The techniques that happen to run on arrays live in their property chapters (§1.5).
 
 | # | Pattern | Worked |
 | :-- | :--- | :--- |
-| I0 | **From zero:** contiguous memory, O(1) indexing, why insert-in-middle is O(n), dynamic arrays and amortised growth, 2D arrays in Java | [*(custom)* Build a growable `IntList`, verified against `ArrayList`](https://leetcode.com/problems/build-a-growable-intlist-verified-against-arraylist/) |
-| I1 | Building and parsing strings (tokens, `StringBuilder`, `char[]`, `c - 'a'`) | [Reverse Words in a String](https://leetcode.com/problems/reverse-words-in-a-string/) |
+| I0 | **From zero:** contiguous memory, O(1) indexing, why insert-in-middle is O(n), dynamic arrays and amortised growth, 2D slices in Go | [*(custom)* Build a growable `IntList`, verified against `append`](https://leetcode.com/problems/build-a-growable-intlist-verified-against-arraylist/) |
+| I1 | Building and parsing strings (tokens, `strings.Builder`, `[]byte`, `c - 'a'`) | [Reverse Words in a String](https://leetcode.com/problems/reverse-words-in-a-string/) |
 | I2 | Layer/boundary traversal | [Spiral Matrix](https://leetcode.com/problems/spiral-matrix/) ★ |
 | I3 | Index transforms (rotate, transpose, reflect) | [Rotate Image](https://leetcode.com/problems/rotate-image/) |
 | I4 | In-place state encoding / reader–writer writes | [Game of Life](https://leetcode.com/problems/game-of-life/) |
@@ -107,7 +107,7 @@ This is the home for array, string and matrix **handling fluency**: traversal, b
 
 <details><summary>Key</summary>
 
-Pascal → 2D jagged building · Valid Anagram → `int[26]` with `c - 'a'` (I1) · Longest Common Prefix → column scan with early exit · String Compression → I4 reader/writer in place · CSES problems → stdin/stdout + fast I/O drill (Number Spiral and Coin Piles also need overflow care) · Set Matrix Zeroes → I4 (first row/column as markers) · Valid Sudoku → box-index transform (I3) · Diagonal Traverse → I2 / index sums · Zigzag → I3 (period arithmetic) · Robot Bounded → direction vectors + invariant after 4 loops · Walking Robot → direction vectors + hashed obstacles · Multiply Strings → digit-position arithmetic · Add Binary → right-to-left carry with `StringBuilder` · Text Justification → careful simulation
+Pascal → 2D jagged building · Valid Anagram → `[26]int` with `c - 'a'` (I1) · Longest Common Prefix → column scan with early exit · String Compression → I4 reader/writer in place · CSES problems → stdin/stdout + fast I/O drill (Number Spiral and Coin Piles also need overflow care) · Set Matrix Zeroes → I4 (first row/column as markers) · Valid Sudoku → box-index transform (I3) · Diagonal Traverse → I2 / index sums · Zigzag → I3 (period arithmetic) · Robot Bounded → direction vectors + invariant after 4 loops · Walking Robot → direction vectors + hashed obstacles · Multiply Strings → digit-position arithmetic · Add Binary → right-to-left carry with a `[]byte` · Text Justification → careful simulation
 </details>
 
 ### Ch 06 · Recursion & Backtracking  *(W 9 · P 10 · S 3)*
@@ -130,7 +130,7 @@ It sits here because Sorting (merge sort), Linked Lists and every tree chapter d
 
 <details><summary>Key</summary>
 
-Circular Game → Josephus recurrence (B1) · Subsets II → B2 + skip rule · Phone → B2 product · Combination Sum → B4 reuse allowed · Palindrome Partitioning → B4 over cut points · IP → B5 with length bounds · Add Parentheses → B1 divide & conquer · Concatenated Unique → B2 with a 26-letter `boolean[]` (bitmask version in Ch 17) · Matchsticks → B5 (sort descending, skip equal sides) · Sudoku → B5 with `boolean` tables per row, column and box · Add Operators → B7 carrying the last term for `*` · K Equal Subsets → B5 pruning (bitmask DP in Ch 32) · Invalid Parentheses → B7 with min-removal bound
+Circular Game → Josephus recurrence (B1) · Subsets II → B2 + skip rule · Phone → B2 product · Combination Sum → B4 reuse allowed · Palindrome Partitioning → B4 over cut points · IP → B5 with length bounds · Add Parentheses → B1 divide & conquer · Concatenated Unique → B2 with a 26-letter `boolean[]` (bitmask version in Ch 17) · Matchsticks → B5 (sort descending, skip equal sides) · Sudoku → B5 with `bool` tables per row, column and box · Add Operators → B7 carrying the last term for `*` · K Equal Subsets → B5 pruning (bitmask DP in Ch 32) · Invalid Parentheses → B7 with min-removal bound
 </details>
 
 ---
@@ -141,7 +141,7 @@ Circular Game → Josephus recurrence (B1) · Subsets II → B2 + skip rule · P
 
 | # | Pattern | Worked |
 | :-- | :--- | :--- |
-| P0 | **From zero:** hash functions, buckets, chaining, load factor, resizing, why lookups are O(1) *expected*, `equals`/`hashCode` | [Design HashMap](https://leetcode.com/problems/design-hashmap/) *(build it with chaining)* |
+| P0 | **From zero:** hash functions, buckets, chaining, load factor, resizing, why lookups are O(1) *expected*, which types can be map keys | [Design HashMap](https://leetcode.com/problems/design-hashmap/) *(build it with chaining)* |
 | P1 | Complement lookup | [Two Sum](https://leetcode.com/problems/two-sum/) |
 | P2 | Canonical signature → grouping | [Group Anagrams](https://leetcode.com/problems/group-anagrams/) |
 | P3 | Set membership, start-of-run detection | [Longest Consecutive Sequence](https://leetcode.com/problems/longest-consecutive-sequence/) ★ |
@@ -235,7 +235,7 @@ Move Zeroes → P3 · Squares → P1 (merge from both ends) · 3Sum Closest → 
 
 | # | Pattern | Worked |
 | :-- | :--- | :--- |
-| P0 | **From zero:** stack (LIFO) and queue (FIFO); array-backed stack; circular-buffer queue; deque; why `ArrayDeque` beats `Stack`/`LinkedList` | [*(custom)* Array-backed stack](https://leetcode.com/problems/array-backed-stack/) · [Design Circular Queue](https://leetcode.com/problems/design-circular-queue/) |
+| P0 | **From zero:** stack (LIFO) and queue (FIFO); array-backed stack; circular-buffer queue; deque; why slices beat linked lists | [*(custom)* Array-backed stack](https://leetcode.com/problems/array-backed-stack/) · [Design Circular Queue](https://leetcode.com/problems/design-circular-queue/) |
 | P1 | Matching and parsing | [Valid Parentheses](https://leetcode.com/problems/valid-parentheses/) · [Basic Calculator II](https://leetcode.com/problems/basic-calculator-ii/) |
 | P2 | Next greater / smaller | [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) · [Next Greater Element II](https://leetcode.com/problems/next-greater-element-ii/) |
 | P3 | Area via nearest-smaller boundaries | [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/) ★ |
@@ -292,7 +292,7 @@ Insert → P1 linear · Days Without Meetings → P1 · Arrows → P2 · Covered
 
 | # | Pattern | Worked |
 | :-- | :--- | :--- |
-| P0 | **From zero:** the heap property, array layout (children at 2i+1, 2i+2), sift-up/sift-down, O(n) heapify proof, heap sort; what a balanced BST is and why `TreeMap` is O(log n) | [*(custom)* Build a binary min-heap, verified against `PriorityQueue`](https://leetcode.com/problems/build-a-binary-min-heap-verified-against-priorityqueue/) |
+| P0 | **From zero:** the heap property, array layout (children at 2i+1, 2i+2), sift-up/sift-down, O(n) heapify proof, heap sort; what a balanced BST is and why an ordered map is O(log n) | [*(custom)* Build a binary min-heap, verified against `container/heap`](https://leetcode.com/problems/build-a-binary-min-heap-verified-against-priorityqueue/) |
 | P1 | Bounded heap for top-k / k-th | [Kth Largest Element in a Stream](https://leetcode.com/problems/kth-largest-element-in-a-stream/) ★ |
 | P2 | k-way merge / frontier expansion | [Merge k Sorted Lists](https://leetcode.com/problems/merge-k-sorted-lists/) · [Find K Pairs with Smallest Sums](https://leetcode.com/problems/find-k-pairs-with-smallest-sums/) |
 | P3 | Two heaps | [Find Median from Data Stream](https://leetcode.com/problems/find-median-from-data-stream/) |
@@ -304,7 +304,7 @@ Insert → P1 linear · Days Without Meetings → P1 · Arrows → P2 · Covered
 
 <details><summary>Key</summary>
 
-Ugly II → P2 · Reorganize → P5 · Single-Threaded CPU → heap-driven simulation · Servers → two heaps over time · Furthest Building → regret heap (keep ladders for the largest climbs) · Subsequence Score → sort + P1 · Stock Price → P4 · Number Container → map of TreeSets · IPO → sort + heap of affordable · Smallest Range → P2 with max tracking · Meeting Rooms III → two heaps simulation
+Ugly II → P2 · Reorganize → P5 · Single-Threaded CPU → heap-driven simulation · Servers → two heaps over time · Furthest Building → regret heap (keep ladders for the largest climbs) · Subsequence Score → sort + P1 · Stock Price → P4 · Number Container → map of heaps, lazy deletion · IPO → sort + heap of affordable · Smallest Range → P2 with max tracking · Meeting Rooms III → two heaps simulation
 </details>
 
 ### Ch 16 · Designing Data Structures  *(W 5 · P 6 · S 3)*
@@ -322,7 +322,7 @@ Ugly II → P2 · Reorganize → P5 · Single-Threaded CPU → heap-driven simul
 
 <details><summary>Key</summary>
 
-Browser History → array + pointer · Underground → two maps · Snapshot → D4 · Nested Iterator → stack of iterators · Twitter → k-way merge (Ch 15) · Food Ratings → map → TreeSet · AllOne → D3 · RandomizedCollection → D2 with index sets · Token Bucket → lazy refill arithmetic
+Browser History → array + pointer · Underground → two maps · Snapshot → D4 · Nested Iterator → stack of iterators · Twitter → k-way merge (Ch 15) · Food Ratings → map → heap with lazy deletion · AllOne → D3 · RandomizedCollection → D2 with index sets · Token Bucket → lazy refill arithmetic
 </details>
 
 ---
@@ -406,7 +406,7 @@ Mixed sets are ordered randomly on purpose. For each problem, write down your ca
 
 <details><summary>Key</summary>
 
-1 Bits → X3 · Missing → X1 · Reverse Bits → unsigned shifts (`>>>`) · Single II → per-bit count mod 3 (X4) · Min Flips → per bit · Word Lengths → letter masks · Gray Code → `i ^ (i >> 1)` and why · Largest AND Combination → X4 (count per bit) · Sum of Two Integers → carry loop, Java sign · Decode XORed → X1 with the total XOR of 1..n · ORs of Subarrays → the set of ORs ending at i has ≤ 32 values
+1 Bits → X3 · Missing → X1 · Reverse Bits → unsigned shifts (`uint32`) · Single II → per-bit count mod 3 (X4) · Min Flips → per bit · Word Lengths → letter masks · Gray Code → `i ^ (i >> 1)` and why · Largest AND Combination → X4 (count per bit) · Sum of Two Integers → carry loop, 32-bit sign · Decode XORed → X1 with the total XOR of 1..n · ORs of Subarrays → the set of ORs ending at i has ≤ 32 values
 </details>
 
 ### Ch 18 · Math for Coding Rounds  *(W 9 · P 14 · S 3)*
@@ -598,7 +598,7 @@ Min Vertices → in-degree zero proof · Recipes → D1 on a mixed graph · All 
 
 <details><summary>Key</summary>
 
-Routes I → SP1 with fast I/O and `long` distances · Max Probability → SP1 maximising a product · Obstacle Removal → SP3 · Swim → SP2 (or binary search + BFS, or DSU) · Routes II → SP7 · High Score → Bellman–Ford + reachability check of negative cycles · Edges in Shortest Paths → Dijkstra from both ends · Destination in Time → SP4 (node, time) · Weighted Subgraph → three Dijkstras, one on the reversed graph · Second Minimum → BFS keeping two distances · Visit a Cell → SP1 with waiting parity
+Routes I → SP1 with fast I/O and 64-bit distances · Max Probability → SP1 maximising a product · Obstacle Removal → SP3 · Swim → SP2 (or binary search + BFS, or DSU) · Routes II → SP7 · High Score → Bellman–Ford + reachability check of negative cycles · Edges in Shortest Paths → Dijkstra from both ends · Destination in Time → SP4 (node, time) · Weighted Subgraph → three Dijkstras, one on the reversed graph · Second Minimum → BFS keeping two distances · Visit a Cell → SP1 with waiting parity
 </details>
 
 ### Ch 24 · Union-Find & Minimum Spanning Trees  *(W 4 · P 8 · S 4)*
@@ -743,7 +743,7 @@ Robber II → two runs of DP1 · Good Strings → DP1 counting · Brainpower →
 
 <details><summary>Key</summary>
 
-Triangle → K1 bottom-up · Maximal Square → K1 (min of three neighbours) · Target Sum → K3 counting with an offset or algebra · Last Stone II → K3 reformulation (closest to sum/2) · Ones and Zeroes → 2D K3 · Dice → bounded counting · Tromino → state counting with a recurrence · Knight Probability → probability DP · Coin Combinations II → K5 · Book Shop → K3 with tight memory/time in Java · Cherry Pickup → two walkers in lockstep · Profitable Schemes → K3 with a capped dimension · Sticks Visible → insert the smallest/largest last (counting)
+Triangle → K1 bottom-up · Maximal Square → K1 (min of three neighbours) · Target Sum → K3 counting with an offset or algebra · Last Stone II → K3 reformulation (closest to sum/2) · Ones and Zeroes → 2D K3 · Dice → bounded counting · Tromino → state counting with a recurrence · Knight Probability → probability DP · Coin Combinations II → K5 · Book Shop → K3 with tight memory/time · Cherry Pickup → two walkers in lockstep · Profitable Schemes → K3 with a capped dimension · Sticks Visible → insert the smallest/largest last (counting)
 </details>
 
 ### Ch 29 · DP III: Sequences & Strings  *(W 7 · P 10 · S 3)*
@@ -814,7 +814,7 @@ Same Label → subtree counts per letter · Fuel Cost → subtree sizes per edge
 
 <details><summary>Key</summary>
 
-Cookies → submask DP or backtracking · Hamiltonian Flights → B2 counting (tight in Java) · Work Sessions → B3-style (sessions, remaining time) · Elevator Rides → B3 (rides, last load) · Sufficient Team → dp over skill masks + reconstruction · No Consecutive Ones → D2 on binary digits · Counting Numbers → D3 (previous digit, started) · Count of Integers → D3 (digit sum), f(R) − f(L − 1) · Exam → row-mask DP · Parallel Courses II → B1 over taken courses · Hats → iterate hats, mask over people
+Cookies → submask DP or backtracking · Hamiltonian Flights → B2 counting (tight) · Work Sessions → B3-style (sessions, remaining time) · Elevator Rides → B3 (rides, last load) · Sufficient Team → dp over skill masks + reconstruction · No Consecutive Ones → D2 on binary digits · Counting Numbers → D3 (previous digit, started) · Count of Integers → D3 (digit sum), f(R) − f(L − 1) · Exam → row-mask DP · Parallel Courses II → B1 over taken courses · Hats → iterate hats, mask over people
 </details>
 
 ### Ch 33 · DP VII: Faster Transitions  *(W 5 · P 5 · S 2)* — S-tier
@@ -831,7 +831,7 @@ Cookies → submask DP or backtracking · Hamiltonian Flights → B2 counting (t
 
 <details><summary>Key</summary>
 
-Two Best Events → sort + suffix max + binary search · Events II → F1 with k · 3 Subarrays → best-left / best-right prefix arrays + reconstruction · Target String → precount letters per column, then DP · Rectangle ≤ K → fix the row pair + TreeSet of prefix sums · Delivering Boxes → F2 with prefix costs · Music Playlists → counting DP with a reuse constraint
+Two Best Events → sort + suffix max + binary search · Events II → F1 with k · 3 Subarrays → best-left / best-right prefix arrays + reconstruction · Target String → precount letters per column, then DP · Rectangle ≤ K → fix the row pair + ordered set of prefix sums · Delivering Boxes → F2 with prefix costs · Music Playlists → counting DP with a reuse constraint
 </details>
 
 ---
@@ -871,7 +871,7 @@ Two Best Events → sort + suffix max + binary search · Events II → F1 with k
 
 <details><summary>Key</summary>
 
-1 Catalan / split DP · 2 complement fixed window · 3 dp[i][diff] with maps · 4 state DP over keys · 5 grid DP · 6 sort + LIS-style DP · 7 2D DP (or hash + binary search) · 8 row simulation DP · 9 pattern-state counting · 10 DP over moves · 11 interval DP, or greedy with a monotonic stack · 12 two-state DP · 13 automaton counting · 14 DP in sorted order / memo DFS · 15 binary search + BFS, or reverse-time DSU · 16 sort + binary search DP · 17 combinatorics or DP · 18 suffix-sum game DP · 19 dp[stone] set of jumps · 20 knapsack on "time covers walls" · 21 count middle + prefix/suffix pair counts (Hard) · 22 dp[i][diff] counting with `long` · 23 DP on height difference · 24 partition DP + median cost · 25 dp[i][colour][groups] · 26 DP with position capped at steps/2 · 27 DP over (key index, ring position) · 28 group knapsack · 29 sort both + DP over (robot, factory) · 30 sort + dedupe + window
+1 Catalan / split DP · 2 complement fixed window · 3 dp[i][diff] with maps · 4 state DP over keys · 5 grid DP · 6 sort + LIS-style DP · 7 2D DP (or hash + binary search) · 8 row simulation DP · 9 pattern-state counting · 10 DP over moves · 11 interval DP, or greedy with a monotonic stack · 12 two-state DP · 13 automaton counting · 14 DP in sorted order / memo DFS · 15 binary search + BFS, or reverse-time DSU · 16 sort + binary search DP · 17 combinatorics or DP · 18 suffix-sum game DP · 19 dp[stone] set of jumps · 20 knapsack on "time covers walls" · 21 count middle + prefix/suffix pair counts (Hard) · 22 dp[i][diff] counting with 64-bit sums · 23 DP on height difference · 24 partition DP + median cost · 25 dp[i][colour][groups] · 26 DP with position capped at steps/2 · 27 DP over (key index, ring position) · 28 group knapsack · 29 sort both + DP over (robot, factory) · 30 sort + dedupe + window
 </details>
 
 ---
@@ -997,7 +997,7 @@ Remove to Sort → keep a prefix and a suffix, two pointers · Meet in the Middl
 | Part | Worked | Practice | Stretch | Mixed |
 | :--- | :-: | :-: | :-: | :-: |
 | 0 · Method | 10 | 10 (+ 30 drills) | 2 | — |
-| I · Foundations: Java, Arrays & Strings, Recursion | 18 | 31 (+ 25-item lab) | 6 | — |
+| I · Foundations: Go, Arrays & Strings, Recursion | 18 | 31 (+ 25-item lab) | 6 | — |
 | II · Linear | 65 | 81 | 26 | [30](https://leetcode.com/problems/30/) |
 | III · Bits & Math | 15 | 22 | 6 | [25](https://leetcode.com/problems/25/) |
 | IV · Trees | 16 | 20 | 5 | [22](https://leetcode.com/problems/22/) |

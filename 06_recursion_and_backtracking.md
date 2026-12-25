@@ -20,15 +20,17 @@ A recursive function solves a problem by solving **smaller versions of the same 
 * **A base case:** an input small enough to answer directly, with no further calls.
 * **A recursive case:** an answer built from the answers to one or more *strictly smaller* inputs.
 
-```java
-// The sum of a[i..n): everything from index i to the end.
-static int sumFrom(int[] a, int i) {
-    if (i == a.length) return 0;            // base case: an empty range sums to 0
-    return a[i] + sumFrom(a, i + 1);        // recursive case: first element + sum of the rest
+```go
+// The sum of a[i:]: everything from index i to the end.
+func sumFrom(a []int, i int) int {
+	if i == len(a) { // base case: an empty range sums to 0
+		return 0
+	}
+	return a[i] + sumFrom(a, i+1) // recursive case: first element + sum of the rest
 }
 ```
 
-"Strictly smaller" is what guarantees the recursion **stops**. Here `i` grows by one each call and stops at `a.length`. A recursive case that doesn't shrink the input, or a missing base case, recurses until the stack overflows.
+"Strictly smaller" is what guarantees the recursion **stops**. Here `i` grows by one each call and stops at `len(a)`. A recursive case that doesn't shrink the input, or a missing base case, recurses until the stack overflows.
 
 ### 0.2 The call stack
 
@@ -45,7 +47,7 @@ sumFrom(a, 0) returns 4 + 8 = 12           stack: [i=0]
 ```
 
 Two consequences:
-* **Depth costs memory.** n nested calls use O(n) stack space, even if nothing else is allocated. Java's default stack holds roughly 10⁴–10⁵ frames (Ch 3 §16), so a recursion over 10⁵ elements can crash with `StackOverflowError`, while a loop wouldn't.
+* **Depth costs memory.** n nested calls use O(n) stack space, even if nothing else is allocated. Go's stack grows on demand up to 1 GB, so a recursion 10⁵ or 10⁶ calls deep is fine (Ch 3 §16). In Java or Python the same recursion can crash with a stack overflow, while a loop wouldn't.
 * **Each frame's variables are private.** That's why recursion is a natural fit for problems where every branch needs its own state.
 
 ### 0.3 The recursion tree, and how it can explode
@@ -58,10 +60,12 @@ When a call makes **more than one** recursive call, the calls form a tree (Ch 2 
 
 The definition translates directly:
 
-```java
-public int fib(int n) {
-    if (n <= 1) return n;                 // base cases F(0) = 0, F(1) = 1
-    return fib(n - 1) + fib(n - 2);
+```go
+func fib(n int) int {
+	if n <= 1 { // base cases F(0) = 0, F(1) = 1
+		return n
+	}
+	return fib(n-1) + fib(n-2)
 }
 ```
 
@@ -82,16 +86,16 @@ It's correct, but look at the tree for `fib(5)`:
 * **Remember each answer the first time it's computed** (*memoisation*), so every `fib(k)` is computed once: O(n). That's the doorway to dynamic programming, Ch 27.
 * **Build upwards with a loop**, keeping only the last two values:
 
-```java
-public int fib(int n) {
-    if (n == 0) return 0;
-    int prev = 0, cur = 1;                // F(i - 1) and F(i), starting at i = 1
-    for (int i = 2; i <= n; i++) {
-        int next = prev + cur;
-        prev = cur;
-        cur = next;
-    }
-    return cur;
+```go
+func fib(n int) int {
+	if n == 0 {
+		return 0
+	}
+	prev, cur := 0, 1 // F(i - 1) and F(i), starting at i = 1
+	for i := 2; i <= n; i++ {
+		prev, cur = cur, prev+cur
+	}
+	return cur
 }
 ```
 
@@ -109,13 +113,15 @@ Trying to simulate this in your head fails quickly. Instead, think about **the l
 
 Steps 1 and 3 are the **same problem with n − 1 disks**. We don't need to know how they work, only that a function exists that does them:
 
-```java
-// Moves n disks from peg `from` to peg `to`, using `via` as the spare, appending each move.
-static void hanoi(int n, char from, char to, char via, List<String> moves) {
-    if (n == 0) return;                      // nothing to move
-    hanoi(n - 1, from, via, to, moves);      // clear the smaller disks onto the spare
-    moves.add(from + "->" + to);             // move the largest disk
-    hanoi(n - 1, via, to, from, moves);      // bring the smaller disks back on top of it
+```go
+// Moves n disks from peg `from` to peg `to`, using `via` as the spare. Returns the list of moves.
+func hanoi(n int, from, to, via string) []string {
+	if n == 0 { // nothing to move
+		return nil
+	}
+	moves := hanoi(n-1, from, via, to)                 // clear the smaller disks onto the spare
+	moves = append(moves, from+"->"+to)                // move the largest disk
+	return append(moves, hanoi(n-1, via, to, from)...) // bring the smaller disks back on top of it
 }
 ```
 
@@ -145,11 +151,16 @@ Row 30 has 2²⁹ ≈ 5·10⁸ symbols, so building it is out. Write the contrac
 * **Recursive case:** where does symbol k of row n come from? Each symbol of row n − 1 *produces two* symbols of row n. Symbol k comes from **parent position `(k + 1) / 2`** of row n − 1. If k is odd, it's the first symbol of the pair, which equals the parent (`0 → 01`, `1 → 10`). If k is even, it's the second, which is the parent flipped.
 * **Progress:** n decreases every call.
 
-```java
-public int kthGrammar(int n, int k) {
-    if (n == 1) return 0;
-    int parent = kthGrammar(n - 1, (k + 1) / 2);
-    return (k % 2 == 1) ? parent : 1 - parent;
+```go
+func kthGrammar(n int, k int) int {
+	if n == 1 {
+		return 0
+	}
+	parent := kthGrammar(n-1, (k+1)/2)
+	if k%2 == 1 {
+		return parent
+	}
+	return 1 - parent
 }
 ```
 
@@ -170,18 +181,20 @@ That's O(n) time with O(n) stack depth, which is 30. Trusting the contract turne
 
 Many problems ask you to **find or list every way** to make a sequence of decisions: which elements to include, what order to put them in, where to place each queen. The decisions form a **tree**. Each level is one decision, each branch is one choice, and each leaf is a complete candidate. Backtracking walks that tree depth-first using recursion:
 
-```java
-void backtrack(State state) {
-    if (state is complete) {
-        record a COPY of the state;   // the state keeps changing after this
-        return;
-    }
-    for (Choice choice : choices available now) {
-        if (choice breaks a rule) continue;   // prune: don't walk into a dead branch
-        apply(choice);                        // choose
-        backtrack(state);                     // explore
-        undo(choice);                         // un-choose: put the state back exactly as it was
-    }
+```go
+func backtrack(state) {
+	if state is complete {
+		record a COPY of the state // the state keeps changing after this
+		return
+	}
+	for each choice available now {
+		if choice breaks a rule { // prune: don't walk into a dead branch
+			continue
+		}
+		apply(choice)    // choose
+		backtrack(state) // explore
+		undo(choice)     // un-choose: put the state back exactly as it was
+	}
 }
 ```
 
@@ -209,36 +222,39 @@ leaves:            []   [3]  [2] [2,3] [1] [1,3] [1,2] [1,2,3]
 
 The depth-first walk visits the leaves left to right. Going **down** an "in" edge is `chosen.add`, and coming back **up** it is the undo, `chosen.remove`. So at any moment, `chosen` holds exactly the choices on the path from the root to the current node.
 
-```java
-public List<List<Integer>> subsets(int[] nums) {
-    List<List<Integer>> result = new ArrayList<>();
-    decide(nums, 0, new ArrayList<>(), result);
-    return result;
-}
+```go
+func subsets(nums []int) [][]int {
+	result := [][]int{}
+	chosen := []int{} // the elements chosen from nums[:i]
 
-// Decide in/out for nums[i..]; `chosen` holds the elements chosen from nums[0..i).
-private void decide(int[] nums, int i, List<Integer> chosen, List<List<Integer>> result) {
-    if (i == nums.length) {
-        result.add(new ArrayList<>(chosen));          // a leaf: record a copy
-        return;
-    }
-    decide(nums, i + 1, chosen, result);              // nums[i] out
-    chosen.add(nums[i]);                              // nums[i] in
-    decide(nums, i + 1, chosen, result);
-    chosen.remove(chosen.size() - 1);                 // undo
+	// Decide in/out for nums[i:].
+	var decide func(i int)
+	decide = func(i int) {
+		if i == len(nums) {
+			result = append(result, slices.Clone(chosen)) // a leaf: record a copy
+			return
+		}
+		decide(i + 1)                    // nums[i] out
+		chosen = append(chosen, nums[i]) // nums[i] in
+		decide(i + 1)
+		chosen = chosen[:len(chosen)-1] // undo
+	}
+	decide(0)
+	return result
 }
 ```
 
 **A second shape of the same search.** Here every node is a subset, not only the leaves, and the loop picks *the next element to add*. It only looks forward from `start`, so each set is produced once, in increasing index order:
 
-```java
-private void extend(int[] nums, int start, List<Integer> chosen, List<List<Integer>> result) {
-    result.add(new ArrayList<>(chosen));              // every node is a subset
-    for (int i = start; i < nums.length; i++) {
-        chosen.add(nums[i]);
-        extend(nums, i + 1, chosen, result);
-        chosen.remove(chosen.size() - 1);
-    }
+```go
+var extend func(start int)
+extend = func(start int) {
+	result = append(result, slices.Clone(chosen)) // every node is a subset
+	for i := start; i < len(nums); i++ {
+		chosen = append(chosen, nums[i])
+		extend(i + 1)
+		chosen = chosen[:len(chosen)-1]
+	}
 }
 ```
 
@@ -250,35 +266,42 @@ The second shape is the one to know. "Choose the next element from `start` onwar
 
 > Given numbers that **may contain duplicates**, return all *distinct* permutations. `[1, 1, 2]` → `[1,1,2], [1,2,1], [2,1,1]`.
 
-For distinct numbers: at each position, try every unused element. Track "unused" with `boolean[] used`. That gives n · (n − 1) · … = n! leaves.
+For distinct numbers: at each position, try every unused element. Track "unused" with a `[]bool` called `used`. That gives n · (n − 1) · … = n! leaves.
 
 With duplicates, `[1₁, 1₂, 2]` and `[1₂, 1₁, 2]` are the same permutation, so the plain search outputs it twice. **The fix: give equal values a fixed order.** Sort the array so equal values sit next to each other, and **only allow a copy to be used if the copy before it is already in use**. That forces equal values to be placed left to right, so each distinct arrangement is built exactly one way.
 
-```java
-public List<List<Integer>> permuteUnique(int[] nums) {
-    int[] sorted = nums.clone();
-    Arrays.sort(sorted);                                       // equal values become adjacent
-    List<List<Integer>> result = new ArrayList<>();
-    permute(sorted, new boolean[sorted.length], new ArrayList<>(), result);
-    return result;
-}
+```go
+func permuteUnique(nums []int) [][]int {
+	nums = slices.Clone(nums)
+	slices.Sort(nums) // equal values become adjacent
+	result := [][]int{}
+	path := []int{}
+	used := make([]bool, len(nums))
 
-private void permute(int[] nums, boolean[] used, List<Integer> path, List<List<Integer>> result) {
-    if (path.size() == nums.length) {
-        result.add(new ArrayList<>(path));
-        return;
-    }
-    for (int i = 0; i < nums.length; i++) {
-        if (used[i]) continue;
-        // Equal values must be placed left to right: skip nums[i] while the equal value
-        // just before it is still unused.
-        if (i > 0 && nums[i] == nums[i - 1] && !used[i - 1]) continue;
-        used[i] = true;
-        path.add(nums[i]);
-        permute(nums, used, path, result);
-        path.remove(path.size() - 1);
-        used[i] = false;
-    }
+	var permute func()
+	permute = func() {
+		if len(path) == len(nums) {
+			result = append(result, slices.Clone(path))
+			return
+		}
+		for i, x := range nums {
+			if used[i] {
+				continue
+			}
+			// Equal values must be placed left to right: skip nums[i] while the equal value
+			// just before it is still unused.
+			if i > 0 && x == nums[i-1] && !used[i-1] {
+				continue
+			}
+			used[i] = true
+			path = append(path, x)
+			permute()
+			path = path[:len(path)-1]
+			used[i] = false
+		}
+	}
+	permute()
+	return result
 }
 ```
 
@@ -293,28 +316,34 @@ Use the "choose the next element from `start`" shape from Subsets, plus two rule
 1. **Skip a value already tried at this level.** If `c[i] == c[i − 1]` and `i > start`, choosing `c[i]` as the *next* element gives exactly the same combinations as choosing `c[i − 1]` did a moment ago, since everything after them is identical. So skip it. (`i > start` matters: using equal values at *different* levels is allowed, e.g. `[1, 1, 6]` for target 8.)
 2. **Prune.** The array is sorted, so once `c[i] > remaining`, every later value is too big as well: `break`, not `continue`.
 
-```java
-public List<List<Integer>> combinationSum2(int[] candidates, int target) {
-    int[] c = candidates.clone();
-    Arrays.sort(c);
-    List<List<Integer>> result = new ArrayList<>();
-    combine(c, 0, target, new ArrayList<>(), result);
-    return result;
-}
+```go
+func combinationSum2(candidates []int, target int) [][]int {
+	c := slices.Clone(candidates)
+	slices.Sort(c)
+	result := [][]int{}
+	path := []int{}
 
-// Choose the next element from c[start..]; `remaining` is how much is still needed.
-private void combine(int[] c, int start, int remaining, List<Integer> path, List<List<Integer>> result) {
-    if (remaining == 0) {
-        result.add(new ArrayList<>(path));
-        return;
-    }
-    for (int i = start; i < c.length; i++) {
-        if (i > start && c[i] == c[i - 1]) continue;   // same value as the previous choice at this level
-        if (c[i] > remaining) break;                    // sorted, so nothing later fits either
-        path.add(c[i]);
-        combine(c, i + 1, remaining - c[i], path, result);   // i + 1: each element used at most once
-        path.remove(path.size() - 1);
-    }
+	// Choose the next element from c[start:]; `remaining` is how much is still needed.
+	var combine func(start, remaining int)
+	combine = func(start, remaining int) {
+		if remaining == 0 {
+			result = append(result, slices.Clone(path))
+			return
+		}
+		for i := start; i < len(c); i++ {
+			if i > start && c[i] == c[i-1] { // same value as the previous choice at this level
+				continue
+			}
+			if c[i] > remaining { // sorted, so nothing later fits either
+				break
+			}
+			path = append(path, c[i])
+			combine(i+1, remaining-c[i]) // i + 1: each element used at most once
+			path = path[:len(path)-1]
+		}
+	}
+	combine(0, target)
+	return result
 }
 ```
 
@@ -334,39 +363,43 @@ When the rules of the problem rule out most branches early, backtracking explore
 
 **Fast rule checks:** keep three boolean tables. A queen at `(r, c)` occupies its column `c`, its "down-right" diagonal (all cells there share `r − c`), and its "down-left" anti-diagonal (all share `r + c`). `r − c` ranges over `−(n−1) … n−1`, so add `n − 1` to make it a valid index.
 
-```java
-public List<List<String>> solveNQueens(int n) {
-    List<List<String>> result = new ArrayList<>();
-    place(0, n, new int[n], new boolean[n], new boolean[2 * n - 1], new boolean[2 * n - 1], result);
-    return result;
+```go
+func solveNQueens(n int) [][]string {
+	result := [][]string{}
+	queenCol := make([]int, n) // queenCol[r] = column of the queen already placed in row r
+	colUsed := make([]bool, n)
+	diagUsed := make([]bool, 2*n-1)
+	antiUsed := make([]bool, 2*n-1)
+
+	var place func(row int)
+	place = func(row int) {
+		if row == n {
+			result = append(result, render(queenCol))
+			return
+		}
+		for c := 0; c < n; c++ {
+			d, a := row-c+n-1, row+c
+			if colUsed[c] || diagUsed[d] || antiUsed[a] { // prune immediately
+				continue
+			}
+			queenCol[row] = c
+			colUsed[c], diagUsed[d], antiUsed[a] = true, true, true
+			place(row + 1)
+			colUsed[c], diagUsed[d], antiUsed[a] = false, false, false // undo
+		}
+	}
+	place(0)
+	return result
 }
 
-// queenCol[r] = column of the queen already placed in row r, for rows 0..row-1.
-private void place(int row, int n, int[] queenCol, boolean[] colUsed, boolean[] diagUsed,
-                   boolean[] antiUsed, List<List<String>> result) {
-    if (row == n) {
-        result.add(render(queenCol, n));
-        return;
-    }
-    for (int c = 0; c < n; c++) {
-        int d = row - c + n - 1, a = row + c;
-        if (colUsed[c] || diagUsed[d] || antiUsed[a]) continue;    // prune immediately
-        queenCol[row] = c;
-        colUsed[c] = diagUsed[d] = antiUsed[a] = true;
-        place(row + 1, n, queenCol, colUsed, diagUsed, antiUsed, result);
-        colUsed[c] = diagUsed[d] = antiUsed[a] = false;             // undo
-    }
-}
-
-private List<String> render(int[] queenCol, int n) {
-    List<String> board = new ArrayList<>();
-    for (int r = 0; r < n; r++) {
-        char[] row = new char[n];
-        Arrays.fill(row, '.');
-        row[queenCol[r]] = 'Q';
-        board.add(new String(row));
-    }
-    return board;
+func render(queenCol []int) []string {
+	board := make([]string, len(queenCol))
+	for r, c := range queenCol {
+		row := bytes.Repeat([]byte{'.'}, len(queenCol))
+		row[c] = 'Q'
+		board[r] = string(row)
+	}
+	return board
 }
 ```
 
@@ -378,24 +411,38 @@ private List<String> render(int[] queenCol, int n) {
 
 **Contract:** `matchFrom(r, c, i)` returns whether `word[i..]` can be traced starting at cell `(r, c)`, without reusing cells on the current path. Mark a cell as used by **temporarily overwriting it** with a character that can't appear in the word, then restore it.
 
-```java
-public boolean exist(char[][] board, String word) {
-    for (int r = 0; r < board.length; r++)
-        for (int c = 0; c < board[0].length; c++)
-            if (matchFrom(board, r, c, word, 0)) return true;
-    return false;
-}
+```go
+func exist(board [][]byte, word string) bool {
+	rows, cols := len(board), len(board[0])
 
-private boolean matchFrom(char[][] board, int r, int c, String word, int i) {
-    if (i == word.length()) return true;                               // everything matched
-    if (r < 0 || r >= board.length || c < 0 || c >= board[0].length) return false;
-    if (board[r][c] != word.charAt(i)) return false;                    // also rejects '#'
-    char saved = board[r][c];
-    board[r][c] = '#';                                                  // in use on this path
-    boolean found = matchFrom(board, r + 1, c, word, i + 1) || matchFrom(board, r - 1, c, word, i + 1)
-                 || matchFrom(board, r, c + 1, word, i + 1) || matchFrom(board, r, c - 1, word, i + 1);
-    board[r][c] = saved;                                                // undo
-    return found;
+	// Can word[i:] be matched by a path starting at (r, c)?
+	var matchFrom func(r, c, i int) bool
+	matchFrom = func(r, c, i int) bool {
+		if i == len(word) { // everything matched
+			return true
+		}
+		if r < 0 || r >= rows || c < 0 || c >= cols {
+			return false
+		}
+		if board[r][c] != word[i] { // also rejects '#'
+			return false
+		}
+		saved := board[r][c]
+		board[r][c] = '#' // in use on this path
+		found := matchFrom(r+1, c, i+1) || matchFrom(r-1, c, i+1) ||
+			matchFrom(r, c+1, i+1) || matchFrom(r, c-1, i+1)
+		board[r][c] = saved // undo
+		return found
+	}
+
+	for r := range board {
+		for c := range board[r] {
+			if matchFrom(r, c, 0) {
+				return true
+			}
+		}
+	}
+	return false
 }
 ```
 
@@ -411,29 +458,31 @@ The brute force generates all 2²ⁿ strings of `(` and `)` and checks each one.
 * add `(` if fewer than n have been used;
 * add `)` only if it would still close something (`close < open`).
 
-```java
-public List<String> generateParenthesis(int n) {
-    List<String> result = new ArrayList<>();
-    build(n, 0, 0, new StringBuilder(), result);
-    return result;
-}
+```go
+func generateParenthesis(n int) []string {
+	result := []string{}
+	buf := []byte{}
 
-// sb holds a valid prefix containing `open` '(' and `close` ')'.
-private void build(int n, int open, int close, StringBuilder sb, List<String> result) {
-    if (sb.length() == 2 * n) {
-        result.add(sb.toString());
-        return;
-    }
-    if (open < n) {
-        sb.append('(');
-        build(n, open + 1, close, sb, result);
-        sb.deleteCharAt(sb.length() - 1);
-    }
-    if (close < open) {
-        sb.append(')');
-        build(n, open, close + 1, sb, result);
-        sb.deleteCharAt(sb.length() - 1);
-    }
+	// buf holds a valid prefix containing `open` '(' and `closed` ')'.
+	var build func(open, closed int)
+	build = func(open, closed int) {
+		if len(buf) == 2*n {
+			result = append(result, string(buf))
+			return
+		}
+		if open < n {
+			buf = append(buf, '(')
+			build(open+1, closed)
+			buf = buf[:len(buf)-1]
+		}
+		if closed < open {
+			buf = append(buf, ')')
+			build(open, closed+1)
+			buf = buf[:len(buf)-1]
+		}
+	}
+	build(0, 0)
+	return result
 }
 ```
 
@@ -477,8 +526,8 @@ The first row is the important one. **If the same arguments reach your recursive
 | Change | Adaptation |
 | :--- | :--- |
 | Count the answers instead of listing them | Return counts from the recursion instead of recording paths. If the count is huge or sub-searches repeat, use DP (Ch 27) |
-| Only ask whether an answer exists | Return `boolean` and stop at the first success, as Word Search does |
-| Subsets of exactly size k | Stop when `chosen.size() == k`; prune when there aren't enough elements left |
+| Only ask whether an answer exists | Return a `bool` and stop at the first success, as Word Search does |
+| Subsets of exactly size k | Stop when `len(chosen) == k`; prune when there aren't enough elements left |
 | Elements may be reused | Recurse with `i` instead of `i + 1` (Combination Sum) |
 | Many words to search in one grid | A trie shares common prefixes between words (Ch 20, Word Search II) |
 | The best arrangement, with n ≤ 20 | Often bitmask DP over subsets (Ch 32) |
@@ -503,12 +552,12 @@ The first row is the important one. **If the same arguments reach your recursive
 
 | Trap | Symptom | Fix |
 | :--- | :--- | :--- |
-| Recording the live path instead of a copy | Every answer in the result is the same (usually empty) list | `result.add(new ArrayList<>(path))` |
+| Recording the live path instead of a copy | Answers already saved get overwritten by later choices | `result = append(result, slices.Clone(path))` |
 | A missing or misplaced undo | Branches see each other's choices; answers too long or wrong | Every `apply` has a matching `undo` right after the recursive call |
 | `continue` instead of `break` when pruning on sorted input (or the reverse) | Too slow, or answers missing | `break` only when *every* later choice also fails |
 | Duplicate skip with `i > 0` instead of `i > start` | Valid combinations like `[1, 1, 6]` disappear | Skip only repeats *at the same level* |
-| Building strings with `+` | O(L) per step, plus garbage | `StringBuilder` with `append` and `deleteCharAt` / `setLength` |
-| No base case, or one the input never reaches | `StackOverflowError` | Write the base case first; check every call shrinks the input |
+| Building strings with `+` | O(L) per step, plus garbage | A `[]byte`: `append` to add, `buf = buf[:n]` to undo |
+| No base case, or one the input never reaches | `goroutine stack exceeds 1000000000-byte limit` | Write the base case first; check every call shrinks the input |
 | Modifying the input array without restoring it | Later code (or the caller) sees a damaged board | Restore every change (Word Search) |
 
 ---
@@ -539,9 +588,9 @@ For each problem, write the **contract** (what the recursive function returns or
 5. Palindrome Partitioning: the decision at each level is *where the next piece ends*. Only recurse when that piece is a palindrome.
 6. IP: exactly 4 levels. Each piece is 1–3 digits, ≤ 255, and has no leading zero unless it is exactly "0". Prune when the remaining length can't fit the remaining pieces.
 7. Add Parentheses: contract `ways(expression)` = the list of all values. Split at every operator; combine every left value with every right value.
-8. Concatenated: decide in/out for each string; skip any string that repeats its own letters, and any that clashes with the letters used so far (a `boolean[26]`).
+8. Concatenated: decide in/out for each string; skip any string that repeats its own letters, and any that clashes with the letters used so far (a `[26]bool`).
 9. Matchsticks: four sides, each needing total/4. Sort descending, try each stick on each side, and skip a side whose current length equals an earlier side's (it would give the same search).
-10. Sudoku: fill empty cells one by one; keep `boolean` tables for the digits used in each row, column and 3×3 box (Ch 5 §8 gives the box index).
+10. Sudoku: fill empty cells one by one; keep `bool` tables for the digits used in each row, column and 3×3 box (Ch 5 §8 gives the box index).
 11. Stretch, Add Operators: carry the current value *and* the last term added, because `*` has to undo that term: `value − last + last × next`.
 12. Stretch, K Equal Subsets: like Matchsticks, with k buckets. Sorting descending and skipping equal-sum buckets are what make it pass.
 13. Stretch, Invalid Parentheses: first count how many `(` and `)` must be removed, then backtrack removing exactly that many, skipping consecutive equal characters.
@@ -549,29 +598,31 @@ For each problem, write the **contract** (what the recursive function returns or
 
 <details><summary>Key</summary>
 
-Circular Game → B1 (Josephus recurrence `(winner(n − 1, k) + k) % n`) · Subsets II → B2 + skip rule · Phone → B2 product of choices · Combination Sum → B4 with reuse · Palindrome Partitioning → B4 over cut positions · IP → B5 with length pruning · Add Parentheses → B1 divide and conquer · Concatenated Unique → B2 with a 26-letter `boolean[]` · Matchsticks → B5 (sort descending, skip equal sides) · Sudoku → B5 with `boolean` tables · Add Operators → B7 carrying the last term · K Equal Subsets → B5 pruning (bitmask DP in Ch 32) · Invalid Parentheses → B7 with a minimum-removal bound
+Circular Game → B1 (Josephus recurrence `(winner(n − 1, k) + k) % n`) · Subsets II → B2 + skip rule · Phone → B2 product of choices · Combination Sum → B4 with reuse · Palindrome Partitioning → B4 over cut positions · IP → B5 with length pruning · Add Parentheses → B1 divide and conquer · Concatenated Unique → B2 with a `[26]bool` · Matchsticks → B5 (sort descending, skip equal sides) · Sudoku → B5 with `bool` tables · Add Operators → B7 carrying the last term · K Equal Subsets → B5 pruning (bitmask DP in Ch 32) · Invalid Parentheses → B7 with a minimum-removal bound
 </details>
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Find the Winner of the Circular Game</summary>
 
 **Idea.** Contract: `winner(n, k)` returns the 0-indexed seat of the winner. With one friend, it's seat 0. With n friends, the first one out sits at `(k − 1) % n`, and the game restarts from the next seat, `k % n`, with n − 1 friends. Renumber the survivors from that seat: the winner is `winner(n − 1, k)` there, which is `k` seats further on in the old numbering, wrapped with `% n`. That replaces the simulation with a five-line recurrence.
 
-```java
-public int findTheWinner(int n, int k) {
-    return winner(n, k) + 1;                // the problem numbers the friends from 1
+```go
+func findTheWinner(n int, k int) int {
+	return winner(n, k) + 1 // the problem numbers the friends from 1
 }
 
 // Contract: the 0-indexed position of the winner among n friends in a circle, counting k.
-private int winner(int n, int k) {
-    if (n == 1) return 0;                   // one friend left: they win
-    // The first friend out sits at (k - 1) % n, and counting restarts at k % n.
-    // Renumber the n - 1 survivors from there: the winner is winner(n - 1, k) in the new
-    // numbering, which is k places further on in the old one.
-    return (winner(n - 1, k) + k) % n;
+func winner(n, k int) int {
+	if n == 1 { // one friend left: they win
+		return 0
+	}
+	// The first friend out sits at (k - 1) % n, and counting restarts at k % n.
+	// Renumber the n - 1 survivors from there: the winner is winner(n - 1, k) in the new
+	// numbering, which is k places further on in the old one.
+	return (winner(n-1, k) + k) % n
 }
 ```
 
@@ -585,24 +636,28 @@ private int winner(int n, int k) {
 
 **Idea.** Worked B2's second shape (choose the next element from `start`), on a sorted copy, plus Combination Sum II's same-level skip. Two equal values tried as the *same next element* would build the same subsets, so skip a value equal to the one just before it at this level. Using equal values at different levels is still allowed, which is how `[2, 2]` appears.
 
-```java
-public List<List<Integer>> subsetsWithDup(int[] nums) {
-    int[] sorted = nums.clone();
-    Arrays.sort(sorted);                                    // equal values become adjacent
-    List<List<Integer>> result = new ArrayList<>();
-    extend(sorted, 0, new ArrayList<>(), result);
-    return result;
-}
+```go
+func subsetsWithDup(nums []int) [][]int {
+	nums = slices.Clone(nums)
+	slices.Sort(nums) // equal values become adjacent
+	result := [][]int{}
+	chosen := []int{}
 
-// Record `chosen`, then try each possible NEXT element from nums[start..].
-private void extend(int[] nums, int start, List<Integer> chosen, List<List<Integer>> result) {
-    result.add(new ArrayList<>(chosen));                    // every node is a subset
-    for (int i = start; i < nums.length; i++) {
-        if (i > start && nums[i] == nums[i - 1]) continue;  // this value was already tried as the next element
-        chosen.add(nums[i]);
-        extend(nums, i + 1, chosen, result);
-        chosen.remove(chosen.size() - 1);                   // undo
-    }
+	// Record `chosen`, then try each possible NEXT element from nums[start:].
+	var extend func(start int)
+	extend = func(start int) {
+		result = append(result, slices.Clone(chosen)) // every node is a subset
+		for i := start; i < len(nums); i++ {
+			if i > start && nums[i] == nums[i-1] { // this value was already tried as the next element
+				continue
+			}
+			chosen = append(chosen, nums[i])
+			extend(i + 1)
+			chosen = chosen[:len(chosen)-1] // undo
+		}
+	}
+	extend(0)
+	return result
 }
 ```
 
@@ -614,29 +669,32 @@ private void extend(int[] nums, int start, List<Integer> chosen, List<List<Integ
 
 <details><summary>Solution 3 · Letter Combinations of a Phone Number</summary>
 
-**Idea.** One level per digit; the choices at a level are that digit's letters. A shared `StringBuilder` holds the letters chosen so far: append, recurse, delete. A full-length string is one answer, so the output is the product of the choices.
+**Idea.** One level per digit; the choices at a level are that digit's letters. A shared `[]byte` holds the letters chosen so far: append, recurse, cut the last one off. A full-length string is one answer, so the output is the product of the choices.
 
-```java
-private static final String[] LETTERS = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+```go
+func letterCombinations(digits string) []string {
+	letters := []string{"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"}
+	result := []string{}
+	if digits == "" { // no digits: an empty list, not [""]
+		return result
+	}
+	buf := []byte{} // one letter for each digit in digits[:i]
 
-public List<String> letterCombinations(String digits) {
-    List<String> result = new ArrayList<>();
-    if (digits.isEmpty()) return result;               // no digits: an empty list, not [""]
-    build(digits, 0, new StringBuilder(), result);
-    return result;
-}
-
-// sb holds one letter for each digit in digits[0..i); choose a letter for digits[i].
-private void build(String digits, int i, StringBuilder sb, List<String> result) {
-    if (i == digits.length()) {
-        result.add(sb.toString());
-        return;
-    }
-    for (char c : LETTERS[digits.charAt(i) - '0'].toCharArray()) {
-        sb.append(c);
-        build(digits, i + 1, sb, result);
-        sb.deleteCharAt(sb.length() - 1);              // undo
-    }
+	var build func(i int) // choose a letter for digits[i]
+	build = func(i int) {
+		if i == len(digits) {
+			result = append(result, string(buf))
+			return
+		}
+		choices := letters[digits[i]-'0']
+		for j := 0; j < len(choices); j++ {
+			buf = append(buf, choices[j])
+			build(i + 1)
+			buf = buf[:len(buf)-1] // undo
+		}
+	}
+	build(0)
+	return result
 }
 ```
 
@@ -650,27 +708,31 @@ private void build(String digits, int i, StringBuilder sb, List<String> result) 
 
 **Idea.** Worked B4 with two changes. The candidates are distinct, so no skip rule is needed. And a candidate may be reused, so the recursive call passes `i` instead of `i + 1`. Only looking forward from `start` still makes each combination appear once, in non-decreasing order.
 
-```java
-public List<List<Integer>> combinationSum(int[] candidates, int target) {
-    int[] c = candidates.clone();
-    Arrays.sort(c);                                         // sorted, so we can stop early
-    List<List<Integer>> result = new ArrayList<>();
-    combine(c, 0, target, new ArrayList<>(), result);
-    return result;
-}
+```go
+func combinationSum(candidates []int, target int) [][]int {
+	c := slices.Clone(candidates)
+	slices.Sort(c) // sorted, so we can stop early
+	result := [][]int{}
+	path := []int{}
 
-// Choose the next element from c[start..]; `remaining` is how much is still needed.
-private void combine(int[] c, int start, int remaining, List<Integer> path, List<List<Integer>> result) {
-    if (remaining == 0) {
-        result.add(new ArrayList<>(path));
-        return;
-    }
-    for (int i = start; i < c.length; i++) {
-        if (c[i] > remaining) break;                        // sorted: nothing later fits either
-        path.add(c[i]);
-        combine(c, i, remaining - c[i], path, result);      // i, not i + 1: c[i] may be used again
-        path.remove(path.size() - 1);
-    }
+	// Choose the next element from c[start:]; `remaining` is how much is still needed.
+	var combine func(start, remaining int)
+	combine = func(start, remaining int) {
+		if remaining == 0 {
+			result = append(result, slices.Clone(path))
+			return
+		}
+		for i := start; i < len(c); i++ {
+			if c[i] > remaining { // sorted: nothing later fits either
+				break
+			}
+			path = append(path, c[i])
+			combine(i, remaining-c[i]) // i, not i + 1: c[i] may be used again
+			path = path[:len(path)-1]
+		}
+	}
+	combine(0, target)
+	return result
 }
 ```
 
@@ -684,38 +746,44 @@ private void combine(int[] c, int start, int remaining, List<Integer> path, List
 
 **Idea.** The decision at each level is where the next piece ends. From `start`, try every `end`; recurse only when `s[start..end)` is a palindrome. When `start` reaches the end of the string, the pieces so far are one answer. It's Worked B4's "choose the next one from `start`" over cut positions.
 
-```java
-public List<List<String>> partition(String s) {
-    List<List<String>> result = new ArrayList<>();
-    cut(s, 0, new ArrayList<>(), result);
-    return result;
+```go
+func partition(s string) [][]string {
+	result := [][]string{}
+	pieces := []string{} // splits s[:start] into palindromes
+
+	// Decide where the next piece s[start:end] ends.
+	var cut func(start int)
+	cut = func(start int) {
+		if start == len(s) {
+			result = append(result, slices.Clone(pieces))
+			return
+		}
+		for end := start + 1; end <= len(s); end++ {
+			if !isPalindrome(s[start:end]) { // only palindromic pieces
+				continue
+			}
+			pieces = append(pieces, s[start:end])
+			cut(end)
+			pieces = pieces[:len(pieces)-1] // undo
+		}
+	}
+	cut(0)
+	return result
 }
 
-// `pieces` splits s[0..start) into palindromes; decide where the next piece s[start..end) ends.
-private void cut(String s, int start, List<String> pieces, List<List<String>> result) {
-    if (start == s.length()) {
-        result.add(new ArrayList<>(pieces));
-        return;
-    }
-    for (int end = start + 1; end <= s.length(); end++) {
-        if (!isPalindrome(s, start, end - 1)) continue;     // only palindromic pieces
-        pieces.add(s.substring(start, end));
-        cut(s, end, pieces, result);
-        pieces.remove(pieces.size() - 1);                   // undo
-    }
-}
-
-private boolean isPalindrome(String s, int lo, int hi) {   // inclusive [lo, hi]
-    while (lo < hi) {
-        if (s.charAt(lo++) != s.charAt(hi--)) return false;
-    }
-    return true;
+func isPalindrome(s string) bool {
+	for lo, hi := 0, len(s)-1; lo < hi; lo, hi = lo+1, hi-1 {
+		if s[lo] != s[hi] {
+			return false
+		}
+	}
+	return true
 }
 ```
 
 **Complexity:** O(n · 2ⁿ) time in the worst case (`"aaaa…"`: every cut works), O(n) stack depth.
 
-**Trap:** Save a **copy** of `pieces`. `end` runs up to and including `s.length()`, so the last piece can reach the end of the string. Test `"a"` → `[["a"]]` and `"aab"`.
+**Trap:** Save a **copy** of `pieces`. `end` runs up to and including `len(s)`, so the last piece can reach the end of the string. Test `"a"` → `[["a"]]` and `"aab"`.
 
 </details>
 
@@ -723,29 +791,37 @@ private boolean isPalindrome(String s, int lo, int hi) {   // inclusive [lo, hi]
 
 **Idea.** Exactly four levels, one per piece; each piece is 1–3 digits. The prune at the top does the heavy lifting: the characters left must fit the pieces left, at least 1 and at most 3 each. A piece is valid when it is ≤ 255 and has no leading zero (only `"0"` itself may start with 0).
 
-```java
-public List<String> restoreIpAddresses(String s) {
-    List<String> result = new ArrayList<>();
-    place(s, 0, new ArrayList<>(), result);
-    return result;
-}
+```go
+func restoreIpAddresses(s string) []string {
+	result := []string{}
+	parts := []string{} // the pieces cut from s[:start]
 
-// `parts` holds the pieces cut from s[0..start); choose the next piece of 1-3 digits.
-private void place(String s, int start, List<String> parts, List<String> result) {
-    int left = s.length() - start, piecesLeft = 4 - parts.size();
-    if (left < piecesLeft || left > 3 * piecesLeft) return;     // prune: the rest can't fit
-    if (piecesLeft == 0) {                                       // here left == 0 as well
-        result.add(String.join(".", parts));
-        return;
-    }
-    for (int len = 1; len <= 3 && start + len <= s.length(); len++) {
-        String piece = s.substring(start, start + len);
-        if (len > 1 && piece.charAt(0) == '0') break;            // leading zero: longer pieces have it too
-        if (Integer.parseInt(piece) > 255) break;                // longer pieces are bigger still
-        parts.add(piece);
-        place(s, start + len, parts, result);
-        parts.remove(parts.size() - 1);                          // undo
-    }
+	// Choose the next piece of 1-3 digits.
+	var place func(start int)
+	place = func(start int) {
+		left, piecesLeft := len(s)-start, 4-len(parts)
+		if left < piecesLeft || left > 3*piecesLeft { // prune: the rest can't fit
+			return
+		}
+		if piecesLeft == 0 { // here left == 0 as well
+			result = append(result, strings.Join(parts, "."))
+			return
+		}
+		for size := 1; size <= 3 && start+size <= len(s); size++ {
+			piece := s[start : start+size]
+			if size > 1 && piece[0] == '0' { // leading zero: longer pieces have it too
+				break
+			}
+			if v, _ := strconv.Atoi(piece); v > 255 { // longer pieces are bigger still
+				break
+			}
+			parts = append(parts, piece)
+			place(start + size)
+			parts = parts[:len(parts)-1] // undo
+		}
+	}
+	place(0)
+	return result
 }
 ```
 
@@ -757,32 +833,44 @@ private void place(String s, int start, List<String> parts, List<String> result)
 
 <details><summary>Solution 7 · Different Ways to Add Parentheses</summary>
 
-**Idea.** Divide and conquer with a contract: the method returns every value its expression can take. Every full parenthesisation has one operator that is done **last**. Try each operator as that last one, get all values of the left part and of the right part from the contract, and combine every pair. An expression with no operator is just a number: that's the base case.
+**Idea.** Divide and conquer with a contract: the function returns every value its expression can take. Every full parenthesisation has one operator that is done **last**. Try each operator as that last one, get all values of the left part and of the right part from the contract, and combine every pair. An expression with no operator is just a number: that's the base case.
 
-```java
+```go
 // Contract: returns the value of every way to fully parenthesise `expression` (repeats included).
-public List<Integer> diffWaysToCompute(String expression) {
-    List<Integer> values = new ArrayList<>();
-    for (int i = 0; i < expression.length(); i++) {
-        char op = expression.charAt(i);
-        if (op != '+' && op != '-' && op != '*') continue;
-        // Let op be the LAST operation done: split around it and trust the contract on both halves.
-        List<Integer> left = diffWaysToCompute(expression.substring(0, i));
-        List<Integer> right = diffWaysToCompute(expression.substring(i + 1));
-        for (int a : left) {
-            for (int b : right) {
-                values.add(op == '+' ? a + b : op == '-' ? a - b : a * b);
-            }
-        }
-    }
-    if (values.isEmpty()) values.add(Integer.parseInt(expression));   // base case: no operator, just a number
-    return values;
+func diffWaysToCompute(expression string) []int {
+	values := []int{}
+	for i := 0; i < len(expression); i++ {
+		op := expression[i]
+		if op != '+' && op != '-' && op != '*' {
+			continue
+		}
+		// Let op be the LAST operation done: split around it and trust the contract on both halves.
+		left := diffWaysToCompute(expression[:i])
+		right := diffWaysToCompute(expression[i+1:])
+		for _, a := range left {
+			for _, b := range right {
+				switch op {
+				case '+':
+					values = append(values, a+b)
+				case '-':
+					values = append(values, a-b)
+				default:
+					values = append(values, a*b)
+				}
+			}
+		}
+	}
+	if len(values) == 0 { // base case: no operator, just a number
+		v, _ := strconv.Atoi(expression)
+		values = append(values, v)
+	}
+	return values
 }
 ```
 
 **Complexity:** Exponential: the number of results is a Catalan number, about 4ⁿ / n^1.5 for n operators. The expression has at most 20 characters, so it runs instantly.
 
-**Trap:** Keep the duplicates: `"2*3-4*5"` returns −10 twice, because two different parenthesisations give it. The base case is "no operator found", so check `values.isEmpty()` **after** the loop; `"11"` must return `[11]`.
+**Trap:** Keep the duplicates: `"2*3-4*5"` returns −10 twice, because two different parenthesisations give it. The base case is "no operator found", so check `len(values) == 0` **after** the loop; `"11"` must return `[11]`.
 
 </details>
 
@@ -790,32 +878,42 @@ public List<Integer> diffWaysToCompute(String expression) {
 
 **Idea.** Worked B2's in/out decision for each string, returning a number instead of listing subsets. Contract: `best(i, used)` is the most letters we can still add from `arr[i..]`, given the letters already `used`. A string goes "in" only if it repeats none of its own letters and shares none with `used`; then mark its letters, recurse, and unmark them.
 
-```java
-public int maxLength(List<String> arr) {
-    return best(arr, 0, new boolean[26]);
+```go
+func maxLength(arr []string) int {
+	var used [26]bool
+
+	// Contract: the most letters we can still ADD using arr[i:], given the letters already used.
+	var best func(i int) int
+	best = func(i int) int {
+		if i == len(arr) {
+			return 0
+		}
+		answer := best(i + 1) // arr[i] out
+		word := arr[i]
+		if fits(word, used) { // arr[i] in, if nothing clashes
+			for _, c := range word {
+				used[c-'a'] = true
+			}
+			answer = max(answer, len(word)+best(i+1))
+			for _, c := range word { // undo
+				used[c-'a'] = false
+			}
+		}
+		return answer
+	}
+	return best(0)
 }
 
-// Contract: the most letters we can still ADD using arr[i..], given the letters already `used`.
-private int best(List<String> arr, int i, boolean[] used) {
-    if (i == arr.size()) return 0;
-    int answer = best(arr, i + 1, used);                      // arr[i] out
-    String word = arr.get(i);
-    if (fits(word, used)) {                                   // arr[i] in, if nothing clashes
-        for (char c : word.toCharArray()) used[c - 'a'] = true;
-        answer = Math.max(answer, word.length() + best(arr, i + 1, used));
-        for (char c : word.toCharArray()) used[c - 'a'] = false;   // undo
-    }
-    return answer;
-}
-
-// True when word repeats none of its own letters and shares none with `used`.
-private boolean fits(String word, boolean[] used) {
-    boolean[] mine = new boolean[26];
-    for (char c : word.toCharArray()) {
-        if (used[c - 'a'] || mine[c - 'a']) return false;
-        mine[c - 'a'] = true;
-    }
-    return true;
+// True when word repeats none of its own letters and shares none with used.
+// An array is passed by value, so marking letters here doesn't affect the caller.
+func fits(word string, used [26]bool) bool {
+	for _, c := range word {
+		if used[c-'a'] {
+			return false
+		}
+		used[c-'a'] = true
+	}
+	return true
 }
 ```
 
@@ -829,86 +927,98 @@ private boolean fits(String word, boolean[] used) {
 
 **Idea.** Four sides, each needing `total / 4`. Place the sticks one at a time, longest first, trying each side that won't overflow. Two prunings make it fast. Long sticks first means bad branches fail near the top. And if a side has the same length as an earlier side, putting the stick there gives the same search again, so skip it (this also tries only one empty side).
 
-```java
-public boolean makesquare(int[] matchsticks) {
-    int total = 0;
-    for (int m : matchsticks) total += m;                 // at most 15 × 10^8 = 1.5·10^9: fits in int
-    if (total % 4 != 0) return false;
-    int side = total / 4;
-    int[] sticks = matchsticks.clone();
-    Arrays.sort(sticks);
-    reverse(sticks);                                      // longest first: bad branches fail sooner
-    if (sticks[0] > side) return false;
-    return place(sticks, 0, new int[4], side);
-}
+```go
+func makesquare(matchsticks []int) bool {
+	total := 0
+	for _, m := range matchsticks {
+		total += m
+	}
+	if total%4 != 0 {
+		return false
+	}
+	side := total / 4
+	sticks := slices.Clone(matchsticks)
+	slices.Sort(sticks)
+	slices.Reverse(sticks) // longest first: bad branches fail sooner
+	if sticks[0] > side {
+		return false
+	}
+	var sides [4]int
 
-// Contract: can sticks[i..] be added to the four sides so that every side reaches exactly `side`?
-private boolean place(int[] sticks, int i, int[] sides, int side) {
-    if (i == sticks.length) return true;                  // none overfilled and the total is 4·side: all equal
-    for (int j = 0; j < 4; j++) {
-        if (sides[j] + sticks[i] > side) continue;        // would overfill this side
-        if (sameAsEarlierSide(sides, j)) continue;        // same length as an earlier side: same search again
-        sides[j] += sticks[i];
-        if (place(sticks, i + 1, sides, side)) return true;
-        sides[j] -= sticks[i];                            // undo
-    }
-    return false;
-}
-
-private boolean sameAsEarlierSide(int[] sides, int j) {
-    for (int k = 0; k < j; k++) {
-        if (sides[k] == sides[j]) return true;
-    }
-    return false;
-}
-
-private void reverse(int[] a) {
-    for (int lo = 0, hi = a.length - 1; lo < hi; lo++, hi--) {
-        int t = a[lo];
-        a[lo] = a[hi];
-        a[hi] = t;
-    }
+	// Contract: can sticks[i:] be added to the four sides so that every side reaches exactly `side`?
+	var place func(i int) bool
+	place = func(i int) bool {
+		if i == len(sticks) { // none overfilled and the total is 4·side: all equal
+			return true
+		}
+		for j := range sides {
+			if sides[j]+sticks[i] > side { // would overfill this side
+				continue
+			}
+			if slices.Contains(sides[:j], sides[j]) { // same length as an earlier side: same search again
+				continue
+			}
+			sides[j] += sticks[i]
+			if place(i + 1) {
+				return true
+			}
+			sides[j] -= sticks[i] // undo
+		}
+		return false
+	}
+	return place(0)
 }
 ```
 
 **Complexity:** O(4ⁿ) in the worst case for n ≤ 15 sticks; the prunings make real inputs run in milliseconds.
 
-**Trap:** Check `total % 4` and "longest stick ≤ side" before searching. The base case needs no check: every stick is placed, no side is over `side`, and the total is `4 · side`, so all four are exactly `side`. The total is at most 1.5·10⁹, which still fits in `int`.
+**Trap:** Check `total % 4` and "longest stick ≤ side" before searching. The base case needs no check: every stick is placed, no side is over `side`, and the total is `4 · side`, so all four are exactly `side`.
 
 </details>
 
 <details><summary>Solution 10 · Sudoku Solver</summary>
 
-**Idea.** Walk the cells in order, `cell = r * 9 + c`. Skip given digits; at an empty cell, try each digit that is free in its row, column and box, using three `boolean` tables (box index from Ch 5). Return `true` up the whole chain as soon as cell 81 is reached, so the filled board stays in place.
+**Idea.** Walk the cells in order, `cell = r * 9 + c`. Skip given digits; at an empty cell, try each digit that is free in its row, column and box, using three `bool` tables (box index from Ch 5). Return `true` up the whole chain as soon as cell 81 is reached, so the filled board stays in place.
 
-```java
-public void solveSudoku(char[][] board) {
-    boolean[][] inRow = new boolean[9][9], inCol = new boolean[9][9], inBox = new boolean[9][9];
-    for (int r = 0; r < 9; r++) {
-        for (int c = 0; c < 9; c++) {
-            if (board[r][c] == '.') continue;
-            int d = board[r][c] - '1';                            // digit '1'..'9' → index 0..8
-            inRow[r][d] = inCol[c][d] = inBox[(r / 3) * 3 + c / 3][d] = true;
-        }
-    }
-    fill(board, 0, inRow, inCol, inBox);
-}
+```go
+func solveSudoku(board [][]byte) {
+	var inRow, inCol, inBox [9][9]bool
+	for r := 0; r < 9; r++ {
+		for c := 0; c < 9; c++ {
+			if board[r][c] == '.' {
+				continue
+			}
+			d := board[r][c] - '1' // digit '1'..'9' → index 0..8
+			inRow[r][d], inCol[c][d], inBox[r/3*3+c/3][d] = true, true, true
+		}
+	}
 
-// Contract: fills every empty cell from cell number `cell` (= r * 9 + c) onwards; true if it can.
-private boolean fill(char[][] board, int cell, boolean[][] inRow, boolean[][] inCol, boolean[][] inBox) {
-    if (cell == 81) return true;                                  // every cell is filled
-    int r = cell / 9, c = cell % 9;
-    if (board[r][c] != '.') return fill(board, cell + 1, inRow, inCol, inBox);   // a given digit: skip it
-    int b = (r / 3) * 3 + c / 3;
-    for (int d = 0; d < 9; d++) {
-        if (inRow[r][d] || inCol[c][d] || inBox[b][d]) continue;  // prune immediately
-        board[r][c] = (char) ('1' + d);
-        inRow[r][d] = inCol[c][d] = inBox[b][d] = true;
-        if (fill(board, cell + 1, inRow, inCol, inBox)) return true;   // solved: keep the board as it is
-        inRow[r][d] = inCol[c][d] = inBox[b][d] = false;          // undo
-        board[r][c] = '.';
-    }
-    return false;
+	// Contract: fills every empty cell from cell number `cell` (= r * 9 + c) onwards; true if it can.
+	var fill func(cell int) bool
+	fill = func(cell int) bool {
+		if cell == 81 { // every cell is filled
+			return true
+		}
+		r, c := cell/9, cell%9
+		if board[r][c] != '.' { // a given digit: skip it
+			return fill(cell + 1)
+		}
+		b := r/3*3 + c/3
+		for d := 0; d < 9; d++ {
+			if inRow[r][d] || inCol[c][d] || inBox[b][d] { // prune immediately
+				continue
+			}
+			board[r][c] = byte('1' + d)
+			inRow[r][d], inCol[c][d], inBox[b][d] = true, true, true
+			if fill(cell + 1) { // solved: keep the board as it is
+				return true
+			}
+			inRow[r][d], inCol[c][d], inBox[b][d] = false, false, false // undo
+			board[r][c] = '.'
+		}
+		return false
+	}
+	fill(0)
 }
 ```
 
@@ -922,49 +1032,44 @@ private boolean fill(char[][] board, int cell, boolean[][] inRow, boolean[][] in
 
 **Idea.** At each level, choose the next operand `num[i..j]` and the operator in front of it. Carry the expression's `value` and its `last` term, with its sign. `+` and `−` just add or subtract the operand. For `*`, the last term binds tighter, so take it back out and put the product in: `value − last + last × next`, and the new last term is `last × next`. Like Worked B7, only valid expressions are ever built.
 
-```java
-public List<String> addOperators(String num, int target) {
-    List<String> result = new ArrayList<>();
-    build(num, target, 0, 0, 0, new StringBuilder(), result);
-    return result;
-}
+```go
+func addOperators(num string, target int) []string {
+	result := []string{}
 
-// sb holds an expression for num[0..i) whose value is `value`; `last` is its last term, with
-// its sign. A '*' has to take that term back out: value - last + last * next.
-private void build(String num, int target, int i, long value, long last,
-                   StringBuilder sb, List<String> result) {
-    if (i == num.length()) {
-        if (value == target) result.add(sb.toString());
-        return;
-    }
-    int lengthBefore = sb.length();
-    long next = 0;
-    for (int j = i; j < num.length(); j++) {
-        if (j > i && num.charAt(i) == '0') break;          // "05" is not a number; only "0" is
-        next = next * 10 + (num.charAt(j) - '0');          // the operand num[i..j]; long: up to 10 digits
-        String operand = num.substring(i, j + 1);
-        if (i == 0) {                                      // the first operand has no operator before it
-            sb.append(operand);
-            build(num, target, j + 1, next, next, sb, result);
-            sb.setLength(lengthBefore);                    // undo
-        } else {
-            sb.append('+').append(operand);
-            build(num, target, j + 1, value + next, next, sb, result);
-            sb.setLength(lengthBefore);
-            sb.append('-').append(operand);
-            build(num, target, j + 1, value - next, -next, sb, result);
-            sb.setLength(lengthBefore);
-            sb.append('*').append(operand);
-            build(num, target, j + 1, value - last + last * next, last * next, sb, result);
-            sb.setLength(lengthBefore);
-        }
-    }
+	// buf holds an expression for num[:i] whose value is `value`; `last` is its last term, with
+	// its sign. A '*' has to take that term back out: value - last + last * next.
+	var build func(i, value, last int, buf []byte)
+	build = func(i, value, last int, buf []byte) {
+		if i == len(num) {
+			if value == target {
+				result = append(result, string(buf))
+			}
+			return
+		}
+		next := 0
+		for j := i; j < len(num); j++ {
+			if j > i && num[i] == '0' { // "05" is not a number; only "0" is
+				break
+			}
+			next = next*10 + int(num[j]-'0') // the operand num[i..j]
+			operand := num[i : j+1]
+			if i == 0 { // the first operand has no operator before it
+				build(j+1, next, next, append(buf, operand...))
+				continue
+			}
+			build(j+1, value+next, next, append(append(buf, '+'), operand...))
+			build(j+1, value-next, -next, append(append(buf, '-'), operand...))
+			build(j+1, value-last+last*next, last*next, append(append(buf, '*'), operand...))
+		}
+	}
+	build(0, 0, 0, []byte{})
+	return result
 }
 ```
 
 **Complexity:** O(4ⁿ · n) time for n ≤ 10 digits (three operators or "keep going" between digits, and copying each answer).
 
-**Trap:** Use `long`: a 10-digit operand like `9999999999` overflows `int`. A multi-digit operand can't start with `0`, so `"05"` is cut off, but `"0"` alone is fine: `"105", 5` gives `"1*0+5"` and `"10-5"`. The first operand gets no operator.
+**Trap:** There's no undo line because each call receives its own slice **header**: `append(buf, …)` changes the callee's length, never ours. The calls do share memory and overwrite each other's bytes, but only past our `len(buf)`, and an answer is saved with `string(buf)`, which copies. A multi-digit operand can't start with `0`, so `"05"` is cut off, but `"0"` alone is fine: `"105", 5` gives `"1*0+5"` and `"10-5"`. The first operand gets no operator.
 
 </details>
 
@@ -972,45 +1077,46 @@ private void build(String num, int target, int i, long value, long last,
 
 **Idea.** Matchsticks with k buckets instead of 4. Each bucket must reach `total / k`. Place the numbers largest first, into any bucket that won't overflow, and skip a bucket whose current sum equals an earlier bucket's, because that branch would repeat a search already done.
 
-```java
-public boolean canPartitionKSubsets(int[] nums, int k) {
-    int total = 0;
-    for (int x : nums) total += x;
-    if (total % k != 0) return false;
-    int target = total / k;
-    int[] sorted = nums.clone();
-    Arrays.sort(sorted);
-    reverse(sorted);                                       // largest first: bad branches fail sooner
-    if (sorted[0] > target) return false;
-    return place(sorted, 0, new int[k], target);
-}
+```go
+func canPartitionKSubsets(nums []int, k int) bool {
+	total := 0
+	for _, x := range nums {
+		total += x
+	}
+	if total%k != 0 {
+		return false
+	}
+	target := total / k
+	nums = slices.Clone(nums)
+	slices.Sort(nums)
+	slices.Reverse(nums) // largest first: bad branches fail sooner
+	if nums[0] > target {
+		return false
+	}
+	buckets := make([]int, k)
 
-// Contract: can nums[i..] be added to the buckets so that every bucket reaches exactly `target`?
-private boolean place(int[] nums, int i, int[] buckets, int target) {
-    if (i == nums.length) return true;                     // none overfilled and the total is k·target: all equal
-    for (int b = 0; b < buckets.length; b++) {
-        if (buckets[b] + nums[i] > target) continue;       // would overfill this bucket
-        if (sameAsEarlierBucket(buckets, b)) continue;     // same sum as an earlier bucket: same search again
-        buckets[b] += nums[i];
-        if (place(nums, i + 1, buckets, target)) return true;
-        buckets[b] -= nums[i];                             // undo
-    }
-    return false;
-}
-
-private boolean sameAsEarlierBucket(int[] buckets, int b) {
-    for (int j = 0; j < b; j++) {
-        if (buckets[j] == buckets[b]) return true;
-    }
-    return false;
-}
-
-private void reverse(int[] a) {
-    for (int lo = 0, hi = a.length - 1; lo < hi; lo++, hi--) {
-        int t = a[lo];
-        a[lo] = a[hi];
-        a[hi] = t;
-    }
+	// Contract: can nums[i:] be added to the buckets so that every bucket reaches exactly `target`?
+	var place func(i int) bool
+	place = func(i int) bool {
+		if i == len(nums) { // none overfilled and the total is k·target: all equal
+			return true
+		}
+		for b := range buckets {
+			if buckets[b]+nums[i] > target { // would overfill this bucket
+				continue
+			}
+			if slices.Contains(buckets[:b], buckets[b]) { // same sum as an earlier bucket: same search again
+				continue
+			}
+			buckets[b] += nums[i]
+			if place(i + 1) {
+				return true
+			}
+			buckets[b] -= nums[i] // undo
+		}
+		return false
+	}
+	return place(0)
 }
 ```
 
@@ -1024,44 +1130,60 @@ private void reverse(int[] a) {
 
 **Idea.** First count the minimum removals: scan left to right, matching each `)` with an earlier `(`; unmatched ones of each kind must go. Then backtrack, removing exactly that many `(` and `)`, and keep the strings that are valid. Like Worked B4, removals go in increasing index order (`start`), and among a run of equal characters only the first is tried, since removing any of them gives the same string.
 
-```java
-public List<String> removeInvalidParentheses(String s) {
-    int removeOpen = 0, removeClose = 0;              // the minimum number of each that MUST go
-    for (char c : s.toCharArray()) {
-        if (c == '(') {
-            removeOpen++;
-        } else if (c == ')') {
-            if (removeOpen > 0) removeOpen--;         // closes an earlier '('
-            else removeClose++;                       // nothing to close: must be removed
-        }
-    }
-    List<String> result = new ArrayList<>();
-    remove(s, 0, removeOpen, removeClose, result);
-    return result;
+```go
+func removeInvalidParentheses(s string) []string {
+	removeOpen, removeClose := 0, 0 // the minimum number of each that MUST go
+	for _, c := range s {
+		if c == '(' {
+			removeOpen++
+		} else if c == ')' {
+			if removeOpen > 0 {
+				removeOpen-- // closes an earlier '('
+			} else {
+				removeClose++ // nothing to close: must be removed
+			}
+		}
+	}
+	result := []string{}
+
+	// Remove exactly `open` '(' and `closed` ')' from s, choosing only indices >= start.
+	var remove func(s string, start, open, closed int)
+	remove = func(s string, start, open, closed int) {
+		if open == 0 && closed == 0 {
+			if isValid(s) {
+				result = append(result, s)
+			}
+			return
+		}
+		for i := start; i < len(s); i++ {
+			if i > start && s[i] == s[i-1] { // removing either of two equal neighbours: same string
+				continue
+			}
+			without := s[:i] + s[i+1:]
+			if s[i] == '(' && open > 0 {
+				remove(without, i, open-1, closed)
+			} else if s[i] == ')' && closed > 0 {
+				remove(without, i, open, closed-1)
+			}
+		}
+	}
+	remove(s, 0, removeOpen, removeClose)
+	return result
 }
 
-// Remove exactly `open` '(' and `close` ')' from s, choosing only indices >= start.
-private void remove(String s, int start, int open, int close, List<String> result) {
-    if (open == 0 && close == 0) {
-        if (isValid(s)) result.add(s);
-        return;
-    }
-    for (int i = start; i < s.length(); i++) {
-        char c = s.charAt(i);
-        if (i > start && c == s.charAt(i - 1)) continue;   // removing either of two equal neighbours: same string
-        String without = s.substring(0, i) + s.substring(i + 1);
-        if (c == '(' && open > 0) remove(without, i, open - 1, close, result);
-        else if (c == ')' && close > 0) remove(without, i, open, close - 1, result);
-    }
-}
-
-private boolean isValid(String s) {
-    int balance = 0;
-    for (char c : s.toCharArray()) {
-        if (c == '(') balance++;
-        else if (c == ')' && --balance < 0) return false;   // a ')' with nothing to close
-    }
-    return balance == 0;
+func isValid(s string) bool {
+	balance := 0
+	for _, c := range s {
+		if c == '(' {
+			balance++
+		} else if c == ')' {
+			balance--
+			if balance < 0 { // a ')' with nothing to close
+				return false
+			}
+		}
+	}
+	return balance == 0
 }
 ```
 
@@ -1080,9 +1202,9 @@ private boolean isValid(String s) {
 That its base cases are right; that, assuming the recursive calls honour the contract, the combine step is right; and that every call is on a strictly smaller input, so it terminates.
 </details>
 
-<details><summary>2. Why does `result.add(path)` (without a copy) produce a list of identical, usually empty, lists?</summary>
+<details><summary>2. Why does `result = append(result, path)` (without a copy) produce wrong answers?</summary>
 
-Every entry is a reference to the *same* `path` object, which keeps changing and ends up back where it started (usually empty) after all the undos.
+A slice is a small header pointing at an array, so every saved entry points at the *same* array as `path`. The later choices overwrite that array, and the entries you already saved change with it.
 </details>
 
 <details><summary>3. In Combination Sum II, why is the duplicate check `i > start` and not `i > 0`?</summary>

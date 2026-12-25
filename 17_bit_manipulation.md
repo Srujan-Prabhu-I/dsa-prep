@@ -1,9 +1,9 @@
 # Chapter 17 — Bit Manipulation
 
-> **Part III** · Prerequisites: Ch 2 §5 (counting subsets), Ch 3 §12 (Java's shift rules), Ch 7, Ch 12 §4 (contribution)
+> **Part III** · Prerequisites: Ch 2 §5 (counting subsets), Ch 3 §12 (Go's shift rules), Ch 7, Ch 12 §4 (contribution)
 > **Problems:** 6 worked (1 ★) · 8 practice · 3 stretch
 
-An `int` is 32 yes/no switches. Bit manipulation means working on those switches directly. That gives you three things: **compact sets** (a set of up to 64 small items fits in one `long`, and union or intersection is one instruction), **algebraic tricks** (XOR cancels pairs; `x & −x` isolates the lowest set bit), and a powerful way of thinking, which is to **handle each bit position independently**. The last one is the important one, because many problems about sums, ANDs, ORs or XORs of numbers fall apart into 32 easy problems once you look at one bit at a time.
+A Go `int` is 64 yes/no switches. Bit manipulation means working on those switches directly. That gives you three things: **compact sets** (a set of up to 64 small items fits in one integer, and union or intersection is one instruction), **algebraic tricks** (XOR cancels pairs; `x & −x` isolates the lowest set bit), and a powerful way of thinking, which is to **handle each bit position independently**. The last one is the important one, because many problems about sums, ANDs, ORs or XORs of numbers fall apart into 32 (or 64) easy problems once you look at one bit at a time.
 
 ---
 
@@ -21,13 +21,13 @@ place value:  128   64   32   16    8    4    2    1
 13         =    0    0    0    0    1    1    0    1      8 + 4 + 1
 ```
 
-**Converting to binary:** divide by 2 repeatedly and read the remainders from the bottom up (13 → 6 r1 → 3 r0 → 1 r1 → 0 r1, giving `1101`). In Java, `Integer.toBinaryString(13)` shows it.
+**Converting to binary:** divide by 2 repeatedly and read the remainders from the bottom up (13 → 6 r1 → 3 r0 → 1 r1 → 0 r1, giving `1101`). In Go, `fmt.Printf("%b", 13)` shows it.
 
-An `int` has 32 bits (0–31); a `long` has 64.
+A Go `int` has 64 bits (0–63) on every judge you'll use; an `int32` has 32.
 
 ### 0.2 Negative numbers: two's complement
 
-Java stores negative numbers in **two's complement**: **−x = ~x + 1**, where `~x` flips every bit. Why that particular rule? Because x + ~x is all ones, which is −1 in this system, so x + (~x + 1) = 0, which is exactly what −x must satisfy. In 8 bits, for brevity (an `int` works the same with 32):
+Computers store negative numbers in **two's complement**: **−x = ~x + 1**, where `~x` means "flip every bit" (Go writes it `^x`). Why that particular rule? Because x + ~x is all ones, which is −1 in this system, so x + (~x + 1) = 0, which is exactly what −x must satisfy. In 8 bits, for brevity (an `int` works the same with 64):
 
 ```text
  5        = 0000 0101
@@ -37,8 +37,8 @@ check:      0000 0101 + 1111 1011 = 1 0000 0000 → the 9th bit falls off, leavi
 ```
 
 Two consequences:
-* **Bit 31 is the sign bit.** It's 1 for every negative number.
-* `int` ranges from −2³¹ to 2³¹ − 1, so **`Integer.MIN_VALUE` has no positive twin** (Ch 3 §9). Its negation is itself.
+* **The top bit is the sign bit** (bit 63 of an `int`, bit 31 of an `int32`). It's 1 for every negative number.
+* `int` ranges from −2⁶³ to 2⁶³ − 1, so **`math.MinInt` has no positive twin** (Ch 3 §9). Its negation is itself.
 
 ### 0.3 The operators
 
@@ -47,23 +47,23 @@ Two consequences:
 | `a & b` | 1 if **both** are 1 | `1000` |
 | `a \| b` | 1 if **either** is 1 | `1110` |
 | `a ^ b` | 1 if they **differ** (XOR) | `0110` |
-| `~a` | flip every bit | `…0011` |
+| `^a` (one operand) | flip every bit (other languages, and this chapter's formulas, write `~a`) | `…0011` |
 | `a << k` | shift left k places = multiply by 2ᵏ (fills with 0) | `1100 << 1 = 11000` |
 | `a >> k` | shift right, copying the sign bit = divide by 2ᵏ, rounding *down* | — |
-| `a >>> k` | shift right, filling with 0 (treats the bits as unsigned) | — |
+| `a &^ b` | clear in `a` every bit that is 1 in `b` ("and not") | `0100` |
 
-Java-specific rules from Ch 3 §12 still apply. Shift distances are taken mod 32 (`1 << 32 == 1`), so use `1L << k` for k ≥ 31. Comparisons bind tighter than `&`, so **parenthesise every bitwise expression**: `(x & 1) == 0`.
+The Go rules from Ch 3 §12 apply. Shifting an `int` by 64 or more gives 0 (or −1 for `>>` of a negative number); there's no wrap-around. A right shift that fills with 0 needs an unsigned type: `uint(a) >> k`. In Go `&`, `<<` and `>>` bind as tightly as `*`, so `x&1 == 0` means what it looks like. In Java and C it doesn't, so use parentheses there: `(x & 1) == 0`.
 
 ### 0.4 The idioms
 
 | Goal | Code | Why it works |
 | :--- | :--- | :--- |
-| Is bit i set? | `((x >> i) & 1) == 1` | Move bit i to position 0, then mask |
-| Set / clear / toggle bit i | `x \| (1 << i)` · `x & ~(1 << i)` · `x ^ (1 << i)` | — |
+| Is bit i set? | `x>>i&1 == 1` | Move bit i to position 0, then mask |
+| Set / clear / toggle bit i | `x \| 1<<i` · `x &^ (1 << i)` · `x ^ 1<<i` | — |
 | **Lowest set bit** | `x & -x` | `−x = ~x + 1`: flipping makes the lowest 1 a 0 with 1s below it, and adding 1 carries back up to exactly that bit. Nothing else survives the `&` |
 | **Clear the lowest set bit** | `x & (x - 1)` | `x − 1` turns the lowest 1 into 0 and the 0s below it into 1s |
-| Is x a power of two? | `x > 0 && (x & (x - 1)) == 0` | A power of two has exactly one set bit |
-| Count set bits | `Integer.bitCount(x)` | Or repeat `x &= x − 1` until 0 |
+| Is x a power of two? | `x > 0 && x&(x-1) == 0` | A power of two has exactly one set bit |
+| Count set bits | `bits.OnesCount(uint(x))` | From `math/bits`; or repeat `x &= x − 1` until 0 |
 
 The two "lowest set bit" idioms on x = 12, in 8 bits:
 
@@ -93,11 +93,11 @@ Then:
 | Set operation | Bit operation |
 | :--- | :--- |
 | union, intersection | `a \| b`, `a & b` |
-| difference a − b | `a & ~b` |
-| is a ⊆ b? | `(a & b) == a` |
-| add / remove item i | `a \| (1 << i)`, `a & ~(1 << i)` |
-| every subset of n items | `for (int mask = 0; mask < (1 << n); mask++)` |
-| every **sub**set of mask m | `for (int s = m; s > 0; s = (s - 1) & m)`, plus the empty set |
+| difference a − b | `a &^ b` |
+| is a ⊆ b? | `a&b == a` |
+| add / remove item i | `a \| 1<<i`, `a &^ (1 << i)` |
+| every subset of n items | `for mask := 0; mask < 1<<n; mask++` |
+| every **sub**set of mask m | `for s := m; s > 0; s = (s - 1) & m`, plus the empty set |
 
 The submask loop works because `(s − 1) & m` is the next smaller number whose bits all lie inside m. For m = `1011` (11):
 
@@ -120,10 +120,10 @@ So XOR-ing a list **cancels every value that appears an even number of times**, 
 | Belief | Reality |
 | :--- | :--- |
 | "`x >> 1` is the same as `x / 2`" | For negatives, `>>` rounds down (−7 >> 1 = −4) while `/` rounds toward zero (−7 / 2 = −3) |
-| "`1 << 31` is 2³¹" | It's `Integer.MIN_VALUE` (negative). `1 << 32` is 1, not 0. Use `1L << k` |
-| "`x & 1 == 0` tests for even" | It parses as `x & (1 == 0)`, a compile error. Write `(x & 1) == 0` |
-| "`~x` is −x" | `~x = −x − 1` |
-| "Bit tricks are always faster" | Clarity first; the JIT already optimises `x % 2` and `x * 2` |
+| "`1 << 31` is negative" | Only in 32-bit types, such as Java's `int`. In a Go `int` it's 2³¹; the sign bit is `1 << 63` |
+| "`x & 1 == 0` always needs parentheses" | Not in Go, where `&` binds tighter than `==`. In Java, C and C++ it does |
+| "Flipping every bit of x gives −x" | `~x = −x − 1` |
+| "Bit tricks are always faster" | Clarity first; the compiler already optimises `x % 2` and `x * 2` |
 
 ---
 
@@ -139,11 +139,13 @@ So XOR-ing a list **cancels every value that appears an even number of times**, 
 
 XOR everything together. Each pair cancels to 0 (`x ^ x = 0`), order doesn't matter (associativity and commutativity), and 0 ^ single = single.
 
-```java
-public int singleNumber(int[] nums) {
-    int result = 0;
-    for (int x : nums) result ^= x;     // pairs cancel; what remains is the single element
-    return result;
+```go
+func singleNumber(nums []int) int {
+	result := 0
+	for _, x := range nums { // pairs cancel; what remains is the single element
+		result ^= x
+	}
+	return result
 }
 ```
 
@@ -159,21 +161,26 @@ XOR-ing everything gives `x = a ^ b`, which is not enough to separate them. But 
 
 So each group is a Single Number problem with exactly one survivor.
 
-```java
-public int[] singleNumber(int[] nums) {
-    int xor = 0;
-    for (int x : nums) xor ^= x;                 // = a ^ b, which is non-zero
-    int bit = xor & -xor;                         // a position where a and b differ
-    int a = 0, b = 0;
-    for (int x : nums) {
-        if ((x & bit) == 0) a ^= x;               // each group: pairs cancel, one single survives
-        else b ^= x;
-    }
-    return new int[] {a, b};
+```go
+func singleNumber(nums []int) []int {
+	xor := 0
+	for _, x := range nums { // = a ^ b, which is non-zero
+		xor ^= x
+	}
+	bit := xor & -xor // a position where a and b differ
+	a, b := 0, 0
+	for _, x := range nums { // each group: pairs cancel, one single survives
+		if x&bit == 0 {
+			a ^= x
+		} else {
+			b ^= x
+		}
+	}
+	return []int{a, b}
 }
 ```
 
-When `xor == Integer.MIN_VALUE`, `xor & −xor` is still `MIN_VALUE` (bit 31), which is a valid distinguishing bit, so the code needs no special case.
+Negative numbers need no special case: two's complement bits cancel like any others, and `xor & −xor` isolates a differing bit even when that bit is the sign bit.
 
 ---
 
@@ -185,11 +192,13 @@ When `xor == Integer.MIN_VALUE`, `xor & −xor` is still `MIN_VALUE` (bit 31), w
 
 Calling `bitCount` n times is O(n log n) in principle. Instead, **reuse a smaller answer**. Clearing the lowest set bit of i gives a smaller number with exactly one fewer 1:
 
-```java
-public int[] countBits(int n) {
-    int[] bits = new int[n + 1];
-    for (int i = 1; i <= n; i++) bits[i] = bits[i & (i - 1)] + 1;   // i & (i-1) < i: already computed
-    return bits;
+```go
+func countBits(n int) []int {
+	bits := make([]int, n+1)
+	for i := 1; i <= n; i++ { // i & (i-1) < i: already computed
+		bits[i] = bits[i&(i-1)] + 1
+	}
+	return bits
 }
 ```
 
@@ -207,15 +216,17 @@ Many problems combine numbers with XOR, AND or OR, all of which act on **each bi
 
 All pairs is O(32 · n²), about 3·10⁹. **One bit at a time:** at position b, suppose c numbers have that bit set and n − c don't. A pair differs at b exactly when it takes one number from each group, so position b contributes **c · (n − c)**.
 
-```java
-public int totalHammingDistance(int[] nums) {
-    int n = nums.length, total = 0;
-    for (int bit = 0; bit < 32; bit++) {
-        int ones = 0;
-        for (int x : nums) ones += (x >> bit) & 1;
-        total += ones * (n - ones);              // pairs that differ at this bit; ≤ 32 · 2.5·10^7 fits in int
-    }
-    return total;
+```go
+func totalHammingDistance(nums []int) int {
+	n, total := len(nums), 0
+	for bit := 0; bit < 32; bit++ {
+		ones := 0
+		for _, x := range nums {
+			ones += x >> bit & 1
+		}
+		total += ones * (n - ones) // pairs that differ at this bit
+	}
+	return total
 }
 ```
 
@@ -235,23 +246,24 @@ Go bit by bit from the top, keeping the best answer prefix found so far. At each
 
 > `p ^ q = want` ⟺ `q = p ^ want`, so put every number's top bits (its *prefix*) in a set, and for each prefix p, look up `p ^ want`.
 
-```java
-public int findMaximumXOR(int[] nums) {
-    int answer = 0;                                    // the best XOR's top bits decided so far
-    Set<Integer> prefixes = new HashSet<>();
-    for (int bit = 30; bit >= 0; bit--) {              // values are non-negative: bit 31 is always 0
-        prefixes.clear();
-        for (int x : nums) prefixes.add(x >> bit);     // each number's top (31 - bit) bits
-        int want = (answer << 1) | 1;                  // try to make the next bit 1
-        answer <<= 1;                                  // ...otherwise it's 0
-        for (int p : prefixes) {
-            if (prefixes.contains(p ^ want)) {         // some pair's prefixes XOR to want
-                answer = want;
-                break;
-            }
-        }
-    }
-    return answer;
+```go
+func findMaximumXOR(nums []int) int {
+	answer := 0                      // the best XOR's top bits decided so far
+	for bit := 30; bit >= 0; bit-- { // the values are below 2^31
+		prefixes := map[int]bool{}
+		for _, x := range nums {
+			prefixes[x>>bit] = true // each number's top (31 - bit) bits
+		}
+		want := answer<<1 | 1 // try to make the next bit 1
+		answer <<= 1          // ...otherwise it's 0
+		for p := range prefixes {
+			if prefixes[p^want] { // some pair's prefixes XOR to want
+				answer = want
+				break
+			}
+		}
+	}
+	return answer
 }
 ```
 
@@ -271,15 +283,15 @@ Looping over the whole range is up to 2³¹ steps. **Observation:** if `left < r
 
 Repeat until `left == right`. What remains is the **common binary prefix** of `left` and `right`, followed by zeros.
 
-```java
-public int rangeBitwiseAnd(int left, int right) {
-    int shift = 0;
-    while (left < right) {          // the range still contains an even and an odd number
-        left >>= 1;
-        right >>= 1;
-        shift++;
-    }
-    return left << shift;           // the common prefix, followed by zeros
+```go
+func rangeBitwiseAnd(left int, right int) int {
+	shift := 0
+	for left < right { // the range still contains an even and an odd number
+		left >>= 1
+		right >>= 1
+		shift++
+	}
+	return left << shift // the common prefix, followed by zeros
 }
 ```
 
@@ -291,10 +303,10 @@ At most 31 iterations.
 
 | Situation | Problem | Instead |
 | :--- | :--- | :--- |
-| A set of more than 64 items | It won't fit in a `long` | `boolean[]`, or `java.util.BitSet` |
+| A set of more than 64 items | It won't fit in one integer | `[]bool`, or a slice of `uint64` words |
 | Enumerating 2ⁿ masks for n > ~25 | 3·10⁷+ masks times the work per mask | Prune (Ch 6), meet in the middle (Ch 37), or a different idea |
-| Negative numbers with `>>` | The sign bit is copied in, so loops "until 0" never end | `>>>`, or loop exactly 32 times |
-| `1 << k` with k ≥ 31 | Overflow, or wrap-around of the shift distance | `1L << k` |
+| Negative numbers with `>>` | The sign bit is copied in, so loops "until 0" never end | Convert to `uint` first, or loop a fixed number of times |
+| `1 << k` with k ≥ 63 | 63 gives a negative number, 64 or more gives 0 | A slice of words, or `math/big` |
 | "Every element appears k times except one" with k odd (k = 3) | XOR cancels only *pairs* | Count each bit mod k (Single Number II) |
 
 ---
@@ -328,12 +340,12 @@ At most 31 iterations.
 
 | Trap | Fix |
 | :--- | :--- |
-| `x & 1 == 0` (precedence) | `(x & 1) == 0` |
-| `1 << 40` | `1L << 40` |
-| `>>` on a negative number in a loop | `>>>`, or a fixed 32 iterations |
-| Treating `x & -x` as broken for `MIN_VALUE` | It correctly gives bit 31 |
+| `~x` for "flip the bits" | It doesn't compile in Go; write `^x`, and `a &^ b` for "a without b" |
+| `1 << 40` stored in an `int32` | Use `int` |
+| `>>` on a negative number in a loop | `uint(x)`, or a fixed number of iterations |
+| Expecting a negative Go `int` to have 32 bits | It has 64; convert with `uint32(x)` for 32-bit problems |
 | Forgetting the empty set in the submask loop | Handle `s = 0` separately |
-| `Integer.toBinaryString` for negatives | It prints all 32 bits, which is correct but long |
+| `%b` for negatives | It prints a minus sign and the bits of the absolute value; print `uint32(x)` to see the real bits |
 
 ---
 
@@ -354,7 +366,7 @@ At most 31 iterations.
 
 1. 1 Bits: `x &= x − 1` until 0, counting. (The input is treated as unsigned; that's fine.)
 2. Missing Number: XOR all the indices 0…n with all the values.
-3. Reverse Bits: 32 times, shift the result left and add the input's lowest bit; shift the input right with `>>>`.
+3. Reverse Bits: 32 times, shift the result left and add the input's lowest bit; shift the input right.
 4. Single II: for each bit, count the 1s mod 3. The leftover bits form the answer. (Bit 31 included: the result can be negative.)
 5. Min Flips: per bit. If c's bit is 1, you need a|b's bit to be 1 (1 flip if both a and b are 0). If it's 0, flip every 1 bit in a and b.
 6. Word Lengths: a 26-bit mask per word. Two words share no letters ⟺ `(m1 & m2) == 0`.
@@ -367,31 +379,31 @@ At most 31 iterations.
 
 <details><summary>Key</summary>
 
-1 Bits → X3 (clear the lowest bit) · Missing → X1 · Reverse Bits → unsigned shifts (`>>>`) · Single II → X4 (per-bit count mod 3) · Min Flips → per bit · Word Lengths → letter masks (§0.5) · Gray Code → `i ^ (i >> 1)`; consecutive values differ in one bit · AND Combination → X4 (count per bit) · Sum of Two Integers → carry loop · Decode XORed → X1 with the XOR of 1..n · ORs of Subarrays → the set of ORs ending at i has ≤ 32 values
+1 Bits → X3 (clear the lowest bit) · Missing → X1 · Reverse Bits → shifts, exactly 32 of them · Single II → X4 (per-bit count mod 3) · Min Flips → per bit · Word Lengths → letter masks (§0.5) · Gray Code → `i ^ (i >> 1)`; consecutive values differ in one bit · AND Combination → X4 (count per bit) · Sum of Two Integers → carry loop · Decode XORed → X1 with the XOR of 1..n · ORs of Subarrays → the set of ORs ending at i has ≤ 32 values
 </details>
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Number of 1 Bits</summary>
 
 **Idea.** `n & (n − 1)` clears the lowest set bit (§0.4). Repeat until nothing is left and count the steps. The loop runs once per set bit, not 32 times.
 
-```java
-public int hammingWeight(int n) {
-    int count = 0;
-    while (n != 0) {           // != 0, not > 0: a negative n still has set bits
-        n &= n - 1;            // clear the lowest set bit
-        count++;
-    }
-    return count;
+```go
+func hammingWeight(n int) int {
+	count := 0
+	for n != 0 { // != 0, not > 0: a negative n still has set bits
+		n &= n - 1 // clear the lowest set bit
+		count++
+	}
+	return count
 }
 ```
 
 **Complexity:** O(number of set bits) ≤ 32 steps.
 
-**Trap:** Loop on `n != 0`, not `n > 0`. An input with bit 31 set is a negative `int` in Java, and `n > 0` would return 0 for it. Test `-3` (unsigned 4294967293) → 31.
+**Trap:** Loop on `n != 0`, not `n > 0`. A negative number has its sign bit set, and `n > 0` would return 0 for it. Test 2³¹ − 3 (2147483645) → 30. In Go a negative `int` has 64 bits, so −3 gives 63; if a problem means 32-bit numbers, convert with `uint32(n)` first (−3 → 31).
 
 </details>
 
@@ -399,19 +411,19 @@ public int hammingWeight(int n) {
 
 **Idea.** X1's cancellation. XOR together all the indices 0…n and all the values. Every value that is present meets its equal among the indices and cancels; only the missing number has no partner. Index n has no slot in the array, so start the XOR with n.
 
-```java
-public int missingNumber(int[] nums) {
-    int xor = nums.length;                    // index n has no slot in the array: start with it
-    for (int i = 0; i < nums.length; i++) {
-        xor ^= i ^ nums[i];                   // every present value cancels with its own index
-    }
-    return xor;
+```go
+func missingNumber(nums []int) int {
+	xor := len(nums) // index n has no slot in the slice: start with it
+	for i, x := range nums {
+		xor ^= i ^ x // every present value cancels with its own index
+	}
+	return xor
 }
 ```
 
 **Complexity:** O(n) time, O(1) space.
 
-**Trap:** Forgetting to start with `nums.length` loses index n, and then `[0, 1]` returns 0 instead of 2. Test the missing number being 0 and being n.
+**Trap:** Forgetting to start with `len(nums)` loses index n, and then `[0, 1]` returns 0 instead of 2. Test the missing number being 0 and being n.
 
 </details>
 
@@ -419,20 +431,20 @@ public int missingNumber(int[] nums) {
 
 **Idea.** Peel bits off the right end of `n` and push them onto the right end of `result`, 32 times. The bit that was lowest in `n` gets shifted left 31 more times and ends up highest.
 
-```java
-public int reverseBits(int n) {
-    int result = 0;
-    for (int i = 0; i < 32; i++) {
-        result = (result << 1) | (n & 1);     // make room, then copy n's lowest bit in
-        n >>>= 1;                             // >>>: fill with 0, never copy the sign bit
-    }
-    return result;
+```go
+func reverseBits(n int) int {
+	result := 0
+	for i := 0; i < 32; i++ {
+		result = result<<1 | n&1 // make room, then copy n's lowest bit in
+		n >>= 1
+	}
+	return result
 }
 ```
 
 **Complexity:** O(32) = O(1).
 
-**Trap:** Use `>>>`. With `>>`, a negative `n` copies its sign bit in, but the loop runs exactly 32 times and reads each original bit once, so here `>>` would also work; the habit matters for loops that run "until 0". Don't stop early when `n` becomes 0: the remaining shifts of `result` are needed. Test `1` → `Integer.MIN_VALUE`.
+**Trap:** Don't stop early when `n` becomes 0: the remaining shifts of `result` are needed. Loop exactly 32 times, not 64: the problem is about 32-bit numbers, even though Go's `int` is wider. Test `1` → 2147483648 (2³¹). In a language with 32-bit `int`s that same pattern prints as −2147483648.
 
 </details>
 
@@ -440,21 +452,25 @@ public int reverseBits(int n) {
 
 **Idea.** X4's move: count per bit. At each bit position, the numbers that appear three times add a multiple of 3 to the count of 1s. So `count % 3` is exactly the single number's bit there. Rebuild the answer from those bits.
 
-```java
-public int singleNumber(int[] nums) {
-    int result = 0;
-    for (int bit = 0; bit < 32; bit++) {      // all 32, including the sign bit
-        int ones = 0;
-        for (int x : nums) ones += (x >> bit) & 1;
-        if (ones % 3 != 0) result |= 1 << bit;   // triples add a multiple of 3; the rest is the single's bit
-    }
-    return result;
+```go
+func singleNumber(nums []int) int {
+	result := 0
+	for bit := 0; bit < 64; bit++ { // all 64, including the sign bit
+		ones := 0
+		for _, x := range nums {
+			ones += x >> bit & 1
+		}
+		if ones%3 != 0 { // triples add a multiple of 3; the rest is the single's bit
+			result |= 1 << bit
+		}
+	}
+	return result
 }
 ```
 
 **Complexity:** O(32 · n) time, O(1) space.
 
-**Trap:** Include bit 31: the single number can be negative, and its sign bit is rebuilt like any other. `1 << 31` is `Integer.MIN_VALUE`, which is exactly what we want here. Test `[-2, -2, 1, -2]` and a negative single.
+**Trap:** Loop over all 64 bits of Go's `int`. The single number can be negative, and a negative `int` has ones in all the upper bits. With only 32 rounds, −4 comes back as 4294967292. (Or keep `result` in an `int32` and convert at the end.) Test `[-2, -2, 1, -2]` and a negative single.
 
 </details>
 
@@ -462,18 +478,18 @@ public int singleNumber(int[] nums) {
 
 **Idea.** OR works bit by bit, so each position is a separate tiny problem. If c's bit is 1, one of a's or b's bits must be 1: that costs 1 flip only when both are 0. If c's bit is 0, both must be 0: every 1 costs a flip.
 
-```java
-public int minFlips(int a, int b, int c) {
-    int flips = 0;
-    for (int bit = 0; bit < 32; bit++) {
-        int x = (a >> bit) & 1, y = (b >> bit) & 1, z = (c >> bit) & 1;
-        if (z == 1) {
-            if (x == 0 && y == 0) flips++;    // need one 1: turn on either bit
-        } else {
-            flips += x + y;                   // need both 0: turn off every 1
-        }
-    }
-    return flips;
+```go
+func minFlips(a int, b int, c int) int {
+	flips := 0
+	for bit := 0; bit < 32; bit++ {
+		x, y, z := a>>bit&1, b>>bit&1, c>>bit&1
+		if z == 0 {
+			flips += x + y // need both 0: turn off every 1
+		} else if x == 0 && y == 0 {
+			flips++ // need one 1: turn on either bit
+		}
+	}
+	return flips
 }
 ```
 
@@ -487,22 +503,21 @@ public int minFlips(int a, int b, int c) {
 
 **Idea.** Turn each word into a 26-bit mask of its letters (§0.5). Two words share no letter exactly when their masks have no bit in common, `(m1 & m2) == 0`. That turns each comparison into one instruction instead of a letter-by-letter check.
 
-```java
-public int maxProduct(String[] words) {
-    int n = words.length;
-    int[] mask = new int[n];                  // bit i set = the word contains letter 'a' + i
-    for (int i = 0; i < n; i++) {
-        for (char ch : words[i].toCharArray()) mask[i] |= 1 << (ch - 'a');
-    }
-    int best = 0;
-    for (int i = 0; i < n; i++) {
-        for (int j = i + 1; j < n; j++) {
-            if ((mask[i] & mask[j]) == 0) {   // no letter in common
-                best = Math.max(best, words[i].length() * words[j].length());
-            }
-        }
-    }
-    return best;
+```go
+func maxProduct(words []string) int {
+	mask := make([]int, len(words)) // bit i set = the word contains letter 'a' + i
+	best := 0
+	for i, word := range words {
+		for _, c := range word {
+			mask[i] |= 1 << (c - 'a')
+		}
+		for j := range i {
+			if mask[i]&mask[j] == 0 { // no letter in common
+				best = max(best, len(word)*len(words[j]))
+			}
+		}
+	}
+	return best
 }
 ```
 
@@ -516,13 +531,13 @@ public int maxProduct(String[] words) {
 
 **Idea.** The i-th Gray code is `i ^ (i >> 1)`. Going from i to i + 1 flips the lowest 0 of i and all the 1s below it. In `i ^ (i >> 1)` each bit is "does bit b differ from bit b + 1?", and that answer changes only at the position of the lowest 0 of i. So consecutive codes differ in exactly one bit.
 
-```java
-public List<Integer> grayCode(int n) {
-    List<Integer> codes = new ArrayList<>();
-    for (int i = 0; i < (1 << n); i++) {
-        codes.add(i ^ (i >> 1));              // the i-th Gray code
-    }
-    return codes;
+```go
+func grayCode(n int) []int {
+	codes := []int{}
+	for i := 0; i < 1<<n; i++ {
+		codes = append(codes, i^i>>1) // the i-th Gray code: i ^ (i >> 1)
+	}
+	return codes
 }
 ```
 
@@ -536,15 +551,17 @@ public List<Integer> grayCode(int n) {
 
 **Idea.** An AND is non-zero exactly when some bit is set in every chosen number. So for each bit, all the numbers that have it can be chosen together. Count the numbers with each bit (X4), and the largest count is the answer.
 
-```java
-public int largestCombination(int[] candidates) {
-    int best = 0;
-    for (int bit = 0; bit < 32; bit++) {
-        int ones = 0;
-        for (int x : candidates) ones += (x >> bit) & 1;   // how many numbers have this bit
-        best = Math.max(best, ones);          // all of them together keep this bit in their AND
-    }
-    return best;
+```go
+func largestCombination(candidates []int) int {
+	best := 0
+	for bit := 0; bit < 32; bit++ {
+		ones := 0
+		for _, x := range candidates {
+			ones += x >> bit & 1 // how many numbers have this bit
+		}
+		best = max(best, ones) // all of them together keep this bit in their AND
+	}
+	return best
 }
 ```
 
@@ -558,14 +575,14 @@ public int largestCombination(int[] candidates) {
 
 **Idea.** Addition in base 2 without `+`. `a ^ b` adds every column but drops the carries; `(a & b) << 1` is exactly the carries, moved one column left. Add those two the same way, and repeat until there are no carries left.
 
-```java
-public int getSum(int a, int b) {
-    while (b != 0) {
-        int carry = (a & b) << 1;             // where both bits are 1, a carry moves one place left
-        a = a ^ b;                            // the sum without the carries
-        b = carry;                            // now add the carries in the same way
-    }
-    return a;
+```go
+func getSum(a int, b int) int {
+	for b != 0 {
+		carry := (a & b) << 1 // where both bits are 1, a carry moves one place left
+		a = a ^ b             // the sum without the carries
+		b = carry             // now add the carries in the same way
+	}
+	return a
 }
 ```
 
@@ -579,19 +596,22 @@ public int getSum(int a, int b) {
 
 **Idea.** X1 with a known total. The XOR of 1…n is easy to compute, since the array is a permutation of exactly those numbers. Because n is odd, the values after the first pair up as `perm[1]^perm[2]`, `perm[3]^perm[4]`, …, which are `encoded[1]`, `encoded[3]`, …. XOR those together and you have everything except `perm[0]`. Then each next value is `perm[i] ^ encoded[i]`.
 
-```java
-public int[] decode(int[] encoded) {
-    int n = encoded.length + 1;               // n is odd
-    int all = 0;
-    for (int v = 1; v <= n; v++) all ^= v;    // XOR of the whole permutation
-    int allButFirst = 0;
-    for (int i = 1; i < encoded.length; i += 2) {
-        allButFirst ^= encoded[i];            // perm[1]^perm[2], perm[3]^perm[4], ...
-    }
-    int[] perm = new int[n];
-    perm[0] = all ^ allButFirst;              // everything else cancels
-    for (int i = 0; i < encoded.length; i++) perm[i + 1] = perm[i] ^ encoded[i];
-    return perm;
+```go
+func decode(encoded []int) []int {
+	n := len(encoded) + 1 // n is odd
+	all := 0
+	for v := 1; v <= n; v++ { // XOR of the whole permutation
+		all ^= v
+	}
+	allButFirst := 0
+	for i := 1; i < len(encoded); i += 2 {
+		allButFirst ^= encoded[i] // perm[1]^perm[2], perm[3]^perm[4], ...
+	}
+	perm := []int{all ^ allButFirst} // everything else cancels
+	for i, x := range encoded {
+		perm = append(perm, perm[i]^x)
+	}
+	return perm
 }
 ```
 
@@ -605,18 +625,21 @@ public int[] decode(int[] encoded) {
 
 **Idea.** Keep the set of OR values of the subarrays that **end at** the current index. Moving to the next element, each of them is OR-ed with `x`, plus `x` alone. These values can only gain bits as the subarray grows to the left, so they form a chain where each one adds at least one new bit: at most 32 distinct values. Collect every set into one answer set.
 
-```java
-public int subarrayBitwiseORs(int[] arr) {
-    Set<Integer> all = new HashSet<>();
-    Set<Integer> endingHere = new HashSet<>();        // ORs of the subarrays that end at the previous index
-    for (int x : arr) {
-        Set<Integer> next = new HashSet<>();
-        next.add(x);                                  // the subarray [x] on its own
-        for (int v : endingHere) next.add(v | x);     // extend every subarray that ended one step back
-        endingHere = next;                            // at most 32 values: each larger OR has an extra bit
-        all.addAll(endingHere);
-    }
-    return all.size();
+```go
+func subarrayBitwiseORs(arr []int) int {
+	all := map[int]bool{}
+	endingHere := map[int]bool{} // ORs of the subarrays that end at the previous index
+	for _, x := range arr {
+		next := map[int]bool{x: true} // the subarray [x] on its own
+		for v := range endingHere {   // extend every subarray that ended one step back
+			next[v|x] = true
+		}
+		endingHere = next // at most 32 values: each larger OR has an extra bit
+		for v := range endingHere {
+			all[v] = true
+		}
+	}
+	return len(all)
 }
 ```
 

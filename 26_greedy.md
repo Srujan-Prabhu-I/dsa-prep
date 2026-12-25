@@ -42,18 +42,21 @@ If step 2 finds a counterexample, the rule is dead. Ask why it died. Usually it'
 
 That "drop the worst past choice" step is **regret**. A max-heap of the durations taken makes it O(log n):
 
-```java
-public int scheduleCourse(int[][] courses) {
-    int[][] byDeadline = courses.clone();
-    Arrays.sort(byDeadline, (a, b) -> Integer.compare(a[1], b[1]));   // any feasible set can run in deadline order
-    PriorityQueue<Integer> taken = new PriorityQueue<>(Collections.reverseOrder());   // durations, longest on top
-    int time = 0;                                   // total duration of the courses taken so far
-    for (int[] c : byDeadline) {
-        taken.offer(c[0]);
-        time += c[0];
-        if (time > c[1]) time -= taken.poll();      // past the deadline: drop the longest course so far
-    }
-    return taken.size();
+```go
+// uses Heap (Ch 4 §4)
+func scheduleCourse(courses [][]int) int {
+	byDeadline := slices.Clone(courses)
+	slices.SortFunc(byDeadline, func(a, b []int) int { return cmp.Compare(a[1], b[1]) }) // any feasible set can run in deadline order
+	taken := &Heap[int]{less: func(a, b int) bool { return a > b }}                      // durations, longest on top
+	time := 0                                                                            // total duration of the courses taken so far
+	for _, c := range byDeadline {
+		heap.Push(taken, c[0])
+		time += c[0]
+		if time > c[1] { // past the deadline: drop the longest course so far
+			time -= heap.Pop(taken).(int)
+		}
+	}
+	return taken.Len()
 }
 ```
 
@@ -73,22 +76,30 @@ O(n log n). Without the regret step, "earliest deadline first, take whatever fit
 
 A min-heap holds the end days of events that have started. Each day, drop the expired events, then attend the top one:
 
-```java
-public int maxEvents(int[][] events) {
-    int[][] byStart = events.clone();
-    Arrays.sort(byStart, (a, b) -> Integer.compare(a[0], b[0]));
-    PriorityQueue<Integer> openEnds = new PriorityQueue<>();        // end days of events that have started
-    int i = 0, attended = 0, n = byStart.length;
-    for (int day = 1; i < n || !openEnds.isEmpty(); day++) {
-        if (openEnds.isEmpty() && byStart[i][0] > day) day = byStart[i][0];   // skip days with nothing to do
-        while (i < n && byStart[i][0] == day) openEnds.offer(byStart[i++][1]);
-        while (!openEnds.isEmpty() && openEnds.peek() < day) openEnds.poll();   // these have already ended
-        if (!openEnds.isEmpty()) {
-            openEnds.poll();                                         // attend the one ending soonest
-            attended++;
-        }
-    }
-    return attended;
+```go
+// uses Heap (Ch 4 §4)
+func maxEvents(events [][]int) int {
+	byStart := slices.Clone(events)
+	slices.SortFunc(byStart, func(a, b []int) int { return cmp.Compare(a[0], b[0]) })
+	openEnds := &Heap[int]{less: func(a, b int) bool { return a < b }} // end days of events that have started
+	i, attended, n := 0, 0, len(byStart)
+	for day := 1; i < n || openEnds.Len() > 0; day++ {
+		if openEnds.Len() == 0 { // skip days with nothing to do
+			day = max(day, byStart[i][0])
+		}
+		for i < n && byStart[i][0] == day {
+			heap.Push(openEnds, byStart[i][1])
+			i++
+		}
+		for openEnds.Len() > 0 && openEnds.items[0] < day { // these have already ended
+			heap.Pop(openEnds)
+		}
+		if openEnds.Len() > 0 { // attend the one ending soonest
+			heap.Pop(openEnds)
+			attended++
+		}
+	}
+	return attended
 }
 ```
 
@@ -106,22 +117,28 @@ Deciding at each station whether to stop is hard, because you don't yet know wha
 
 **Stays ahead.** Greedy's k-th stop takes the largest fuel available among the stations reachable using k − 1 stops, so after k stops it reaches at least as far as any strategy with k stops. Hence it needs the fewest stops.
 
-```java
-public int minRefuelStops(int target, int startFuel, int[][] stations) {
-    PriorityQueue<Integer> passed = new PriorityQueue<>(Collections.reverseOrder());   // fuel at stations driven past
-    long reach = startFuel;                      // the furthest point reachable with the stops chosen so far
-    int stops = 0, i = 0;
-    while (reach < target) {
-        while (i < stations.length && stations[i][0] <= reach) passed.offer(stations[i++][1]);
-        if (passed.isEmpty()) return -1;         // stuck, with nothing left to refuel from
-        reach += passed.poll();                  // retroactively stop at the passed station with the most fuel
-        stops++;
-    }
-    return stops;
+```go
+// uses Heap (Ch 4 §4)
+func minRefuelStops(target int, startFuel int, stations [][]int) int {
+	passed := &Heap[int]{less: func(a, b int) bool { return a > b }} // fuel at stations driven past
+	reach := startFuel                                               // the furthest point reachable with the stops chosen so far
+	stops, i := 0, 0
+	for reach < target {
+		for i < len(stations) && stations[i][0] <= reach {
+			heap.Push(passed, stations[i][1])
+			i++
+		}
+		if passed.Len() == 0 { // stuck, with nothing left to refuel from
+			return -1
+		}
+		reach += heap.Pop(passed).(int) // retroactively stop at the passed station with the most fuel
+		stops++
+	}
+	return stops
 }
 ```
 
-`reach` is a `long` because the total fuel can exceed `int`. Furthest Building You Can Reach (Ch 15 practice) is the same pattern: give ladders to the largest climbs so far, and convert the smallest one back to bricks when you run out.
+Furthest Building You Can Reach (Ch 15 practice) is the same pattern: give ladders to the largest climbs so far, and convert the smallest one back to bricks when you run out.
 
 ---
 
@@ -133,23 +150,25 @@ public int minRefuelStops(int target, int startFuel, int[][] stations) {
 
 **Reduce it to Jump Game II** (Appendix D §6). For each left position l, record the **furthest right end** of any tap whose interval starts at l. Then scan from left to right, keeping the furthest point reachable from everything seen so far. When the scan reaches the end of the current coverage, you **must** open another tap, so open the one that reaches furthest.
 
-```java
-public int minTaps(int n, int[] ranges) {
-    int[] furthest = new int[n + 1];             // furthest[l] = the furthest right end among taps starting at l
-    for (int i = 0; i <= n; i++) {
-        int left = Math.max(0, i - ranges[i]), right = Math.min(n, i + ranges[i]);
-        furthest[left] = Math.max(furthest[left], right);
-    }
-    int taps = 0, covered = 0, nextCovered = 0;  // [0, covered] is watered by the taps chosen so far
-    for (int x = 0; x < n; x++) {
-        nextCovered = Math.max(nextCovered, furthest[x]);   // the best reach among taps starting at or before x
-        if (x == covered) {                      // coverage ends here: we must open another tap
-            if (nextCovered <= x) return -1;     // nothing reaches past x: a gap that can't be watered
-            taps++;
-            covered = nextCovered;
-        }
-    }
-    return taps;
+```go
+func minTaps(n int, ranges []int) int {
+	furthest := make([]int, n+1) // furthest[l] = the furthest right end among taps starting at l
+	for i, r := range ranges {
+		left, right := max(0, i-r), min(n, i+r)
+		furthest[left] = max(furthest[left], right)
+	}
+	taps, covered, nextCovered := 0, 0, 0 // [0, covered] is watered by the taps chosen so far
+	for x := range n {
+		nextCovered = max(nextCovered, furthest[x]) // the best reach among taps starting at or before x
+		if x == covered {                           // coverage ends here: we must open another tap
+			if nextCovered <= x { // nothing reaches past x: a gap that can't be watered
+				return -1
+			}
+			taps++
+			covered = nextCovered
+		}
+	}
+	return taps
 }
 ```
 
@@ -167,17 +186,17 @@ O(n). **Stays ahead:** after k taps, greedy's coverage extends at least as far a
 
 *Why it's optimal:* any wiggle subsequence takes at most one element from each maximal increasing or decreasing run of the array, since two elements from the same run can't alternate. Taking the extreme element of each run (each peak and valley) is always at least as good (exchange), and that gives exactly 1 + the number of direction changes.
 
-```java
-public int wiggleMaxLength(int[] nums) {
-    int length = 1, lastDirection = 0;               // the sign of the last counted move; 0 = none yet
-    for (int i = 1; i < nums.length; i++) {
-        int direction = Integer.compare(nums[i], nums[i - 1]);
-        if (direction != 0 && direction != lastDirection) {   // a turn (or the first real move)
-            length++;
-            lastDirection = direction;
-        }
-    }
-    return length;
+```go
+func wiggleMaxLength(nums []int) int {
+	length, lastDirection := 1, 0 // the sign of the last counted move; 0 = none yet
+	for i := 1; i < len(nums); i++ {
+		direction := cmp.Compare(nums[i], nums[i-1])
+		if direction != 0 && direction != lastDirection { // a turn (or the first real move)
+			length++
+			lastDirection = direction
+		}
+	}
+	return length
 }
 ```
 
@@ -225,7 +244,7 @@ For each exhibit, cover the right-hand columns, try to break the rule yourself, 
 | Sorting by the wrong key (start versus end, ratio versus difference) | Prove the key with an exchange argument before coding |
 | A regret heap with the wrong orientation | "I'll want to undo the *worst* past choice, so the worst must be on top" |
 | Forgetting that the new item might itself be the one to drop | Push it first, then pop (G1) |
-| Overflow in accumulated totals (fuel, time) | `long` |
+| Overflow in accumulated totals (fuel, time) | Fine in Go's 64-bit `int`; use a 64-bit type elsewhere |
 
 ---
 
@@ -264,22 +283,26 @@ Increasing Triplet → two best-so-far thresholds (stays ahead) · Flipping Matr
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Increasing Triplet Subsequence</summary>
 
 **Idea.** Keep two thresholds: `first`, the smallest value seen so far, and `second`, the smallest value that has something smaller before it. Any value above `second` completes a triplet. Lowering either threshold never hurts (stays ahead): a smaller `first` or `second` makes every later value easier to beat. When `first` drops after `second` was set, `second` still has its own smaller value before it, so it stays valid.
 
-```java
-public boolean increasingTriplet(int[] nums) {
-    int first = Integer.MAX_VALUE;     // the smallest value seen so far
-    int second = Integer.MAX_VALUE;    // the smallest value that has a smaller value before it
-    for (int x : nums) {
-        if (x <= first) first = x;               // a new smallest value
-        else if (x <= second) second = x;        // bigger than something earlier: a cheaper middle
-        else return true;                        // bigger than a middle: that's a triplet
-    }
-    return false;
+```go
+func increasingTriplet(nums []int) bool {
+	first := math.MaxInt  // the smallest value seen so far
+	second := math.MaxInt // the smallest value that has a smaller value before it
+	for _, x := range nums {
+		if x <= first { // a new smallest value
+			first = x
+		} else if x <= second { // bigger than something earlier: a cheaper middle
+			second = x
+		} else { // bigger than a middle: that's a triplet
+			return true
+		}
+	}
+	return false
 }
 ```
 
@@ -293,28 +316,32 @@ public boolean increasingTriplet(int[] nums) {
 
 **Idea.** Greedy by bit weight. A row's first cell is worth more than all its other cells together (`2^(c−1) > 2^(c−2) + … + 1`), so first flip every row that starts with 0. After that, each column is independent: flip it if that gives more 1s than 0s, so it contributes `max(ones, rows − ones)` times its bit value.
 
-```java
-public int matrixScore(int[][] grid) {
-    int rows = grid.length, cols = grid[0].length;
-    for (int[] row : grid) {
-        if (row[0] == 0) {                               // the top bit outweighs all the others together
-            for (int c = 0; c < cols; c++) row[c] ^= 1;  // flip the whole row
-        }
-    }
-    int score = 0;
-    for (int c = 0; c < cols; c++) {
-        int ones = 0;
-        for (int r = 0; r < rows; r++) ones += grid[r][c];
-        int best = Math.max(ones, rows - ones);          // flip the column if that gives more 1s
-        score += best * (1 << (cols - 1 - c));           // column c is worth 2^(cols-1-c)
-    }
-    return score;
+```go
+func matrixScore(grid [][]int) int {
+	rows, cols := len(grid), len(grid[0])
+	for _, row := range grid {
+		if row[0] == 0 { // the top bit outweighs all the others together
+			for c := range row { // flip the whole row
+				row[c] ^= 1
+			}
+		}
+	}
+	score := 0
+	for c := range cols {
+		ones := 0
+		for r := range rows {
+			ones += grid[r][c]
+		}
+		best := max(ones, rows-ones)    // flip the column if that gives more 1s
+		score += best << (cols - 1 - c) // column c is worth 2^(cols-1-c)
+	}
+	return score
 }
 ```
 
 **Complexity:** O(rows · cols) time, O(1) extra space.
 
-**Trap:** Rows first, columns second. Deciding column flips before fixing the first column can leave a 0 in the top bit, which costs more than any other column can win back. Test `[[0]]` → 1: the single row is flipped. With at most 20 columns, the score fits in `int`.
+**Trap:** Rows first, columns second. Deciding column flips before fixing the first column can leave a 0 in the top bit, which costs more than any other column can win back. Test `[[0]]` → 1: the single row is flipped.
 
 </details>
 
@@ -322,24 +349,27 @@ public int matrixScore(int[][] grid) {
 
 **Idea.** Sort, then use two pointers. A point always costs one token face up, so buy points with the **cheapest** token (left pointer). When you run out of power, sell a point for the **largest** token (right pointer), which buys the most power for the same price. Exchange argument: swapping either choice for a different token never leaves you with more power. The score can dip after a sale, so keep the best score seen.
 
-```java
-public int bagOfTokensScore(int[] tokens, int power) {
-    Arrays.sort(tokens);
-    int lo = 0, hi = tokens.length - 1;
-    int score = 0, best = 0;
-    while (lo <= hi) {
-        if (power >= tokens[lo]) {           // face up: buy a point with the cheapest token
-            power -= tokens[lo++];
-            score++;
-            best = Math.max(best, score);
-        } else if (score > 0) {              // face down: sell a point for the most power
-            power += tokens[hi--];
-            score--;
-        } else {
-            break;                           // no power and no points: stuck
-        }
-    }
-    return best;
+```go
+func bagOfTokensScore(tokens []int, power int) int {
+	sorted := slices.Clone(tokens)
+	slices.Sort(sorted)
+	lo, hi := 0, len(sorted)-1
+	score, best := 0, 0
+	for lo <= hi {
+		if power >= sorted[lo] { // face up: buy a point with the cheapest token
+			power -= sorted[lo]
+			lo++
+			score++
+			best = max(best, score)
+		} else if score > 0 { // face down: sell a point for the most power
+			power += sorted[hi]
+			hi--
+			score--
+		} else { // no power and no points: stuck
+			break
+		}
+	}
+	return best
 }
 ```
 
@@ -353,22 +383,23 @@ public int bagOfTokensScore(int[] tokens, int power) {
 
 **Idea.** The leftmost digit you can improve matters most, so scan from the left. At position `i`, look for the largest digit bigger than `digits[i]` that appears **later**, and swap with its **last** occurrence. Taking the last copy moves the smaller digit as far right as possible, where it costs the least. Recording each digit's last position first makes the check O(10) per position.
 
-```java
-public int maximumSwap(int num) {
-    char[] digits = Integer.toString(num).toCharArray();
-    int[] last = new int[10];                          // last[d] = the last index where digit d appears
-    for (int i = 0; i < digits.length; i++) last[digits[i] - '0'] = i;
-    for (int i = 0; i < digits.length; i++) {
-        for (int d = 9; d > digits[i] - '0'; d--) {    // bigger digits, largest first
-            if (last[d] > i) {                         // it appears later: swap with its last copy
-                char tmp = digits[i];
-                digits[i] = digits[last[d]];
-                digits[last[d]] = tmp;
-                return Integer.parseInt(new String(digits));
-            }
-        }
-    }
-    return num;                                        // already the largest: no swap helps
+```go
+func maximumSwap(num int) int {
+	digits := []byte(strconv.Itoa(num))
+	var last [10]int // last[d] = the last index where digit d appears
+	for i, d := range digits {
+		last[d-'0'] = i
+	}
+	for i := range digits {
+		for d := byte(9); d > digits[i]-'0'; d-- { // bigger digits, largest first
+			if j := last[d]; j > i { // it appears later: swap with its last copy
+				digits[i], digits[j] = digits[j], digits[i]
+				result, _ := strconv.Atoi(string(digits))
+				return result
+			}
+		}
+	}
+	return num // already the largest: no swap helps
 }
 ```
 
@@ -382,16 +413,25 @@ public int maximumSwap(int num) {
 
 **Idea.** Keep the longest prefix you can. Walk to the first place where a digit drops. That digit must go down by 1, and then every digit after it can be 9, the largest possible. If the digits before it are equal to it, lowering it would break the order with them, so move left to the first of the equal digits and lower that one instead.
 
-```java
-public int monotoneIncreasingDigits(int n) {
-    char[] d = Integer.toString(n).toCharArray();
-    int i = 0;
-    while (i + 1 < d.length && d[i] <= d[i + 1]) i++;    // walk up to the first drop
-    if (i + 1 == d.length) return n;                     // no drop: n is already monotone
-    while (i > 0 && d[i - 1] == d[i]) i--;               // 332: lower the FIRST 3, not the second
-    d[i]--;
-    for (int j = i + 1; j < d.length; j++) d[j] = '9';   // everything after: as large as possible
-    return Integer.parseInt(new String(d));              // "09" parses as 9
+```go
+func monotoneIncreasingDigits(n int) int {
+	d := []byte(strconv.Itoa(n))
+	i := 0
+	for i+1 < len(d) && d[i] <= d[i+1] { // walk up to the first drop
+		i++
+	}
+	if i+1 == len(d) { // no drop: n is already monotone
+		return n
+	}
+	for i > 0 && d[i-1] == d[i] { // 332: lower the FIRST 3, not the second
+		i--
+	}
+	d[i]--
+	for j := i + 1; j < len(d); j++ { // everything after: as large as possible
+		d[j] = '9'
+	}
+	result, _ := strconv.Atoi(string(d)) // "09" parses as 9
+	return result
 }
 ```
 
@@ -405,15 +445,18 @@ public int monotoneIncreasingDigits(int n) {
 
 **Idea.** Work backwards from `target` with the reverse moves: halve (undoes a double) or add 1 (undoes a subtract). An odd target can't be the result of a double, so it must add 1. An even target above `startValue` should halve: adding 1 twice and then halving reaches the same number as halving and then adding 1, but with one more move, so halving first never loses. Once `target ≤ startValue`, only `startValue − target` subtractions remain.
 
-```java
-public int brokenCalc(int startValue, int target) {
-    int ops = 0;
-    while (target > startValue) {           // backwards: reverse moves are "halve" and "add 1"
-        if (target % 2 == 0) target /= 2;   // undo a double
-        else target++;                      // odd: it can't have come from a double
-        ops++;
-    }
-    return ops + (startValue - target);     // the rest is plain subtraction from startValue
+```go
+func brokenCalc(startValue int, target int) int {
+	ops := 0
+	for target > startValue { // backwards: reverse moves are "halve" and "add 1"
+		if target%2 == 0 { // undo a double
+			target /= 2
+		} else { // odd: it can't have come from a double
+			target++
+		}
+		ops++
+	}
+	return ops + startValue - target // the rest is plain subtraction from startValue
 }
 ```
 
@@ -427,17 +470,27 @@ public int brokenCalc(int startValue, int target) {
 
 **Idea.** Don't decide what each `*` is. Track the **range** `[lo, hi]` of possible open-bracket counts over all choices so far. `(` raises both ends, `)` lowers both, and `*` widens the range (it could be `)` or `(`). If even `hi` goes negative, too many `)` arrived. `lo` is clamped at 0 because a count can't be negative. At the end, the string is valid if 0 is still possible, i.e. `lo == 0`.
 
-```java
-public boolean checkValidString(String s) {
-    int lo = 0, hi = 0;                  // the smallest and largest possible number of open '('
-    for (char c : s.toCharArray()) {
-        if (c == '(') { lo++; hi++; }
-        else if (c == ')') { lo--; hi--; }
-        else { lo--; hi++; }             // '*' can be ')', empty, or '('
-        if (hi < 0) return false;        // too many ')' even if every '*' was '('
-        lo = Math.max(lo, 0);            // drop the choices that went below zero
-    }
-    return lo == 0;                      // some choice closes every '('
+```go
+func checkValidString(s string) bool {
+	lo, hi := 0, 0 // the smallest and largest possible number of open '('
+	for _, c := range s {
+		switch c {
+		case '(':
+			lo++
+			hi++
+		case ')':
+			lo--
+			hi--
+		default: // '*' can be ')', empty, or '('
+			lo--
+			hi++
+		}
+		if hi < 0 { // too many ')' even if every '*' was '('
+			return false
+		}
+		lo = max(lo, 0) // drop the choices that went below zero
+	}
+	return lo == 0 // some choice closes every '('
 }
 ```
 
@@ -451,16 +504,19 @@ public boolean checkValidString(String s) {
 
 **Idea.** Only the arrival times matter. Shoot the monsters in order of arrival, one per minute: by exchange, if you shoot a later monster before an earlier one, swapping them never makes things worse. After sorting, the monster shot at minute `i` must arrive strictly after minute `i`. Monster `i` arrives at time `dist / speed`, and rounding it **up** to a whole minute keeps the comparison exact.
 
-```java
-public int eliminateMaximum(int[] dist, int[] speed) {
-    int n = dist.length;
-    int[] arrival = new int[n];                     // the first whole minute at which the monster is at the city
-    for (int i = 0; i < n; i++) arrival[i] = (dist[i] + speed[i] - 1) / speed[i];   // ceiling division
-    Arrays.sort(arrival);                           // shoot the earliest arrival first
-    for (int minute = 0; minute < n; minute++) {
-        if (arrival[minute] <= minute) return minute;   // it got there before (or as) the weapon was ready
-    }
-    return n;
+```go
+func eliminateMaximum(dist []int, speed []int) int {
+	arrival := make([]int, len(dist)) // the first whole minute at which the monster is at the city
+	for i, d := range dist {
+		arrival[i] = (d + speed[i] - 1) / speed[i] // ceiling division
+	}
+	slices.Sort(arrival) // shoot the earliest arrival first
+	for minute, a := range arrival {
+		if a <= minute { // it got there before (or as) the weapon was ready
+			return minute
+		}
+	}
+	return len(dist)
 }
 ```
 
@@ -474,25 +530,26 @@ public int eliminateMaximum(int[] dist, int[] speed) {
 
 **Idea.** Keep `reach`: every sum in `[1, reach)` can already be made. A number `x ≤ reach` extends this to `[1, reach + x)`, because adding `x` to each old sum fills the next block with no gap. If the next number is bigger than `reach`, the value `reach` itself can never be made, so you must patch. Patching with `reach` is the best patch (stays ahead): it is the largest number that leaves no gap, so it doubles the coverage.
 
-```java
-public int minPatches(int[] nums, int n) {
-    long reach = 1;                  // every sum in [1, reach) can be made so far
-    int patches = 0, i = 0;
-    while (reach <= n) {
-        if (i < nums.length && nums[i] <= reach) {
-            reach += nums[i++];      // use the next number: now [1, reach + nums[i]) is covered
-        } else {
-            reach += reach;          // patch with reach itself: the largest number that leaves no gap
-            patches++;
-        }
-    }
-    return patches;
+```go
+func minPatches(nums []int, n int) int {
+	reach := 1 // every sum in [1, reach) can be made so far
+	patches, i := 0, 0
+	for reach <= n {
+		if i < len(nums) && nums[i] <= reach { // use the next number: now [1, reach + nums[i]) is covered
+			reach += nums[i]
+			i++
+		} else { // patch with reach itself: the largest number that leaves no gap
+			reach += reach
+			patches++
+		}
+	}
+	return patches
 }
 ```
 
 **Complexity:** O(len + log n) time: each step uses a number or doubles `reach`. O(1) space.
 
-**Trap:** `reach` must be `long`. With `n = 2³¹ − 1`, `reach` doubles past the `int` range and an `int` would overflow to a negative value and loop forever. Test `[1, 2, 2]` with `n = 5` → 0 and an empty array with `n = 7` → 3 (patches 1, 2, 4).
+**Trap:** With `n = 2³¹ − 1`, `reach` doubles past the 32-bit range. Go's `int` holds it, but in Java or C++ a 32-bit `reach` overflows and the loop never ends. Test `[1, 2, 2]` with `n = 5` → 0 and an empty array with `n = 7` → 3 (patches 1, 2, 4).
 
 </details>
 
@@ -500,29 +557,38 @@ public int minPatches(int[] nums, int n) {
 
 **Idea.** In a hired group, everyone is paid at the group's highest wage/quality ratio, so the cost is `maxRatio × (sum of qualities)`. Sort workers by ratio and try each worker as the one setting the ratio. Then the best group is that worker's ratio times the **k smallest qualities** among the workers so far. A max-heap of qualities keeps the k smallest: push the new quality, and if there are more than k, drop the largest.
 
-```java
-public double mincostToHireWorkers(int[] quality, int[] wage, int k) {
-    int n = quality.length;
-    Integer[] order = new Integer[n];
-    for (int i = 0; i < n; i++) order[i] = i;
-    Arrays.sort(order, (a, b) -> Double.compare((double) wage[a] / quality[a], (double) wage[b] / quality[b]));
-    PriorityQueue<Integer> chosen = new PriorityQueue<>(Collections.reverseOrder());   // qualities, largest on top
-    long qualitySum = 0;
-    double best = Double.MAX_VALUE;
-    for (int i : order) {
-        double ratio = (double) wage[i] / quality[i];   // the highest ratio so far: everyone is paid at this rate
-        chosen.offer(quality[i]);
-        qualitySum += quality[i];
-        if (chosen.size() > k) qualitySum -= chosen.poll();   // keep only the k smallest qualities
-        if (chosen.size() == k) best = Math.min(best, qualitySum * ratio);
-    }
-    return best;
+```go
+// uses Heap (Ch 4 §4)
+func mincostToHireWorkers(quality []int, wage []int, k int) float64 {
+	type worker struct {
+		quality int
+		ratio   float64 // wage per unit of quality
+	}
+	workers := make([]worker, len(quality))
+	for i, q := range quality {
+		workers[i] = worker{q, float64(wage[i]) / float64(q)}
+	}
+	slices.SortFunc(workers, func(a, b worker) int { return cmp.Compare(a.ratio, b.ratio) })
+	chosen := &Heap[int]{less: func(a, b int) bool { return a > b }} // qualities, largest on top
+	qualitySum := 0
+	best := math.Inf(1)
+	for _, w := range workers { // w has the highest ratio so far: everyone is paid at this rate
+		heap.Push(chosen, w.quality)
+		qualitySum += w.quality
+		if chosen.Len() > k { // keep only the k smallest qualities
+			qualitySum -= heap.Pop(chosen).(int)
+		}
+		if chosen.Len() == k {
+			best = min(best, float64(qualitySum)*w.ratio)
+		}
+	}
+	return best
 }
 ```
 
 **Complexity:** O(n log n) time for the sort and the heap, O(n) space.
 
-**Trap:** Sort by the **ratio** `wage / quality`, not by wage or by quality alone. Divide as `double`: `wage[a] / quality[a]` in `int` division rounds 7/2 down to 3. If the newest worker is the one popped, the cost uses a ratio higher than the group needs, but that only overestimates, so the minimum is still right. Test `k = 1` (the answer is the smallest wage) and `k = n`.
+**Trap:** Sort by the **ratio** `wage / quality`, not by wage or by quality alone. Convert to `float64` **before** dividing: `float64(wage[i] / quality[i])` rounds 7/2 down to 3 first. If the newest worker is the one popped, the cost uses a ratio higher than the group needs, but that only overestimates, so the minimum is still right. Test `k = 1` (the answer is the smallest wage) and `k = n`.
 
 </details>
 
@@ -530,23 +596,25 @@ public double mincostToHireWorkers(int[] quality, int[] wage, int k) {
 
 **Idea.** Look at what each cut contributes. A bag's cost is its first plus its last marble, and the first and last marbles of the whole row are in every split. So the score is `weights[0] + weights[n−1]` plus, for each cut between `i` and `i + 1`, the amount `weights[i] + weights[i + 1]`. Any k − 1 distinct cuts are allowed, so the maximum takes the k − 1 largest pair sums, the minimum takes the k − 1 smallest, and the fixed part cancels in the difference.
 
-```java
-public long putMarbles(int[] weights, int k) {
-    int n = weights.length;
-    long[] pairSums = new long[n - 1];          // a cut between i and i+1 adds weights[i] + weights[i+1]
-    for (int i = 0; i + 1 < n; i++) pairSums[i] = (long) weights[i] + weights[i + 1];
-    Arrays.sort(pairSums);
-    long diff = 0;
-    for (int j = 0; j < k - 1; j++) {
-        diff += pairSums[n - 2 - j] - pairSums[j];   // j-th largest cut minus j-th smallest cut
-    }
-    return diff;
+```go
+func putMarbles(weights []int, k int) int64 {
+	n := len(weights)
+	pairSums := make([]int, n-1) // a cut between i and i+1 adds weights[i] + weights[i+1]
+	for i := range pairSums {
+		pairSums[i] = weights[i] + weights[i+1]
+	}
+	slices.Sort(pairSums)
+	diff := 0
+	for j := range k - 1 { // j-th largest cut minus j-th smallest cut
+		diff += pairSums[n-2-j] - pairSums[j]
+	}
+	return int64(diff)
 }
 ```
 
 **Complexity:** O(n log n) time, O(n) space.
 
-**Trap:** Weights go up to 10⁹, so one pair sum can reach 2·10⁹ and overflows `int`: store the sums as `long`. Test `k = 1` (no cuts, answer 0) and a single marble (`pairSums` is empty).
+**Trap:** Weights go up to 10⁹, so the difference is past 32 bits, which is why the signature returns an `int64`. Test `k = 1` (no cuts, answer 0) and a single marble (`pairSums` is empty).
 
 </details>
 

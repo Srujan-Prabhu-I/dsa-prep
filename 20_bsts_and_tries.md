@@ -1,10 +1,10 @@
 # Chapter 20 — BSTs & Tries
 
-> **Part IV** · Prerequisites: Ch 6 (backtracking, Word Search), Ch 15 §0.4 (what `TreeMap` is), Ch 17 (bits), Ch 19
+> **Part IV** · Prerequisites: Ch 6 (backtracking, Word Search), Ch 15 §0.4 (what a `TreeMap` is), Ch 17 (bits), Ch 19
 > **Problems:** 6 worked (1 ★) · 9 practice · 3 stretch
 
 Two trees that **organise data by its content**, so that the shape of the tree itself answers questions:
-* A **binary search tree (BST)** orders keys so that every comparison discards a whole subtree. It's the structure behind `TreeMap`, and its invariant is a favourite interview topic, because the obvious check is wrong.
+* A **binary search tree (BST)** orders keys so that every comparison discards a whole subtree. It's the structure behind every ordered map, and its invariant is a favourite interview topic, because the obvious check is wrong.
 * A **trie** organises strings by their **prefixes**, so every word sharing a prefix shares a path. That makes "which words start with…" and "search many words at once" cheap. A **binary trie** does the same for the bits of numbers, and it's the standard tool for maximum-XOR problems.
 
 ---
@@ -41,7 +41,7 @@ at 7:  found              4 comparisons = the depth of 7, plus one
 **Inserting 5** follows the same path a search for 5 would (8 → left, 3 → right, 6 → left, 4 → right) and attaches 5 where that path falls off the tree, as the right child of 4.
 
 * **Search** for x: at each node, x is either here, or (being smaller) only possibly in the left subtree, or (being larger) only possibly in the right one. Follow one branch. **O(h)**, where h is the height.
-* **Insert** x: search for it; where the search falls off the tree (at a `null`), attach the new node. O(h). (Insert into a Binary Search Tree, in the practice set.)
+* **Insert** x: search for it; where the search falls off the tree (at a `nil`), attach the new node. O(h). (Insert into a Binary Search Tree, in the practice set.)
 * **Delete:** three cases, in Worked S3.
 * **Minimum / maximum:** keep going left / right. **Successor** of a node with a right subtree: the minimum of that right subtree.
 
@@ -61,7 +61,7 @@ insert 4, 2, 6, 1, 3, 5, 7:          insert 1, 2, 3, 4, 5, 6, 7:
 
 The same values, in a different insertion order, give a completely different shape.
 
-**Self-balancing trees** (AVL trees, red–black trees) fix this by restructuring locally with *rotations* after each insert or delete, keeping h = O(log n) guaranteed. Java's `TreeMap` and `TreeSet` are red–black trees. **Interviews almost never ask you to implement one.** They expect you to know *why* balance matters and to use `TreeMap` when you need a balanced tree. The interview questions about plain BSTs are about the **invariant** and the **traversal**.
+**Self-balancing trees** (AVL trees, red–black trees) fix this by restructuring locally with *rotations* after each insert or delete, keeping h = O(log n) guaranteed. Java's `TreeMap` and C++'s `std::map` are red–black trees. Go's library has no balanced tree, which is why Ch 4 §6 gave you a treap: a BST that stays balanced (in expectation) by giving every node a random priority. **Interviews almost never ask you to implement one.** They expect you to know *why* balance matters and to use a library or template version when you need one. The interview questions about plain BSTs are about the **invariant** and the **traversal**.
 
 **Common misconceptions:**
 
@@ -98,20 +98,24 @@ But 3 is in the **right subtree of 5**, so it must be greater than 5. The invari
 
 **The fix: pass the allowed interval down** (Ch 19's top-down flow). The root may be anything. A left child must stay below its parent's value, *and* inside whatever bounds the parent had. A right child must stay above it.
 
-```java
-public boolean isValidBST(TreeNode root) {
-    return within(root, Long.MIN_VALUE, Long.MAX_VALUE);
+```go
+func isValidBST(root *TreeNode) bool {
+	return within(root, math.MinInt, math.MaxInt)
 }
 
 // Every value in node's subtree must lie strictly between lo and hi.
-private boolean within(TreeNode node, long lo, long hi) {
-    if (node == null) return true;
-    if (node.val <= lo || node.val >= hi) return false;
-    return within(node.left, lo, node.val) && within(node.right, node.val, hi);
+func within(node *TreeNode, lo, hi int) bool {
+	if node == nil {
+		return true
+	}
+	if node.Val <= lo || node.Val >= hi {
+		return false
+	}
+	return within(node.Left, lo, node.Val) && within(node.Right, node.Val, hi)
 }
 ```
 
-**Why `long` bounds:** node values can be `Integer.MIN_VALUE` or `MAX_VALUE`. With `int` bounds, a tree containing `Integer.MAX_VALUE` would be wrongly rejected. Using `long` (or nullable `Integer` bounds) gives true "unbounded" sentinels.
+**Why `math.MinInt` and `math.MaxInt`:** node values can be as small as −2³¹ and as large as 2³¹ − 1, so with `math.MaxInt32` as the first bound, a tree containing 2³¹ − 1 would be wrongly rejected. The 64-bit limits lie far outside every possible value, so they're true "unbounded" sentinels. (In Java you'd need `long` for this.)
 
 **An equivalent check:** an inorder traversal must be **strictly increasing**, using §0.1's fact. Keep the previously visited value and compare. Both are O(n).
 
@@ -125,19 +129,23 @@ private boolean within(TreeNode node, long lo, long hi) {
 
 Inorder visits values in sorted order, so **stop at the k-th visit**. The iterative inorder traversal (Ch 19 practice) makes stopping early easy:
 
-```java
-public int kthSmallest(TreeNode root, int k) {
-    Deque<TreeNode> stack = new ArrayDeque<>();
-    TreeNode node = root;
-    while (true) {
-        while (node != null) {             // go as far left as possible
-            stack.push(node);
-            node = node.left;
-        }
-        node = stack.pop();                // the next value in sorted order
-        if (--k == 0) return node.val;
-        node = node.right;
-    }
+```go
+func kthSmallest(root *TreeNode, k int) int {
+	stack := []*TreeNode{}
+	node := root
+	for {
+		for node != nil { // go as far left as possible
+			stack = append(stack, node)
+			node = node.Left
+		}
+		node = stack[len(stack)-1] // the next value in sorted order
+		stack = stack[:len(stack)-1]
+		k--
+		if k == 0 {
+			return node.Val
+		}
+		node = node.Right
+	}
 }
 ```
 
@@ -145,17 +153,28 @@ That's O(h + k): no need to visit the whole tree.
 
 **The follow-up interviewers ask:** *the BST changes often and k-th queries are frequent. Can you do better than O(h + k) per query?* **Augment each node with the size of its subtree** (kept up to date on insert and delete). Then you can steer directly to the k-th value:
 
-```java
-// size(x) = number of nodes in x's subtree (0 for null), maintained on every insert/delete
-int kth(Node node, int k) {
-    int leftSize = size(node.left);
-    if (k <= leftSize) return kth(node.left, k);         // it's among the smaller values
-    if (k == leftSize + 1) return node.val;              // exactly leftSize values are smaller
-    return kth(node.right, k - leftSize - 1);            // skip the left subtree and this node
+```go
+type SizedNode struct {
+	val, size   int // size = number of nodes in this subtree, maintained on every insert/delete
+	left, right *SizedNode
+}
+
+func kth(node *SizedNode, k int) int {
+	leftSize := 0
+	if node.left != nil {
+		leftSize = node.left.size
+	}
+	if k <= leftSize { // it's among the smaller values
+		return kth(node.left, k)
+	}
+	if k == leftSize+1 { // exactly leftSize values are smaller
+		return node.val
+	}
+	return kth(node.right, k-leftSize-1) // skip the left subtree and this node
 }
 ```
 
-That's O(h) per query. Java's `TreeMap` doesn't offer rank queries. When you need "the k-th smallest" or "how many are below x" on a changing set, the standard interview answer is a **Fenwick tree over compressed values** (Ch 34).
+That's O(h) per query. The `TreeMap` of Ch 4 §6 doesn't offer rank queries (nor does Java's). When you need "the k-th smallest" or "how many are below x" on a changing set, the standard interview answer is a **Fenwick tree over compressed values** (Ch 34).
 
 ---
 
@@ -165,9 +184,9 @@ That's O(h) per query. Java's `TreeMap` doesn't offer rank queries. When you nee
 
 > Delete the node with value `key` (if present), keep it a valid BST, and return the root.
 
-**Contract:** `deleteNode(node, key)` deletes key from node's subtree and **returns the subtree's new root**. Returning the root is what lets a parent reattach a changed subtree with `node.left = deleteNode(node.left, key)`. When the node to delete is found, there are three cases:
+**Contract:** `deleteNode(node, key)` deletes key from node's subtree and **returns the subtree's new root**. Returning the root is what lets a parent reattach a changed subtree with `node.Left = deleteNode(node.Left, key)`. When the node to delete is found, there are three cases:
 
-* **No children:** return `null`.
+* **No children:** return `nil`.
 * **One child:** return that child, which splices it into the parent's place. Everything in that subtree still satisfies the parent's bounds.
 * **Two children:** replace the node's value with its **successor**, the smallest value in its right subtree. The successor is larger than everything on the left (it came from the right side) and smaller than everything else on the right (it's the minimum there), so it fits exactly where the deleted value was. Then delete the successor from the right subtree. It has no left child, so that's one of the easy cases.
 
@@ -204,20 +223,28 @@ The three cases on the §0 tree:
       4   7                       7
 ```
 
-```java
-public TreeNode deleteNode(TreeNode root, int key) {
-    if (root == null) return null;
-    if (key < root.val) root.left = deleteNode(root.left, key);
-    else if (key > root.val) root.right = deleteNode(root.right, key);
-    else {
-        if (root.left == null) return root.right;           // zero or one child
-        if (root.right == null) return root.left;
-        TreeNode successor = root.right;                     // two children: the minimum of the right subtree
-        while (successor.left != null) successor = successor.left;
-        root.val = successor.val;
-        root.right = deleteNode(root.right, successor.val);  // it has no left child: an easy case
-    }
-    return root;
+```go
+func deleteNode(root *TreeNode, key int) *TreeNode {
+	if root == nil {
+		return nil
+	}
+	if key < root.Val {
+		root.Left = deleteNode(root.Left, key)
+	} else if key > root.Val {
+		root.Right = deleteNode(root.Right, key)
+	} else if root.Left == nil { // zero or one child
+		return root.Right
+	} else if root.Right == nil {
+		return root.Left
+	} else { // two children: the minimum of the right subtree
+		successor := root.Right
+		for successor.Left != nil {
+			successor = successor.Left
+		}
+		root.Val = successor.Val
+		root.Right = deleteNode(root.Right, successor.Val) // it has no left child: an easy case
+	}
+	return root
 }
 ```
 
@@ -233,14 +260,18 @@ O(h).
 
 Ch 19's LCA searched both subtrees in O(n). **A BST tells you which side to go.** If both values are smaller than the current node, the LCA is in the left subtree; if both are larger, it's on the right. Otherwise the two values **split** here, or one of them *is* this node, so this is the LCA.
 
-```java
-public TreeNode lowestCommonAncestor(TreeNode root, TreeNode p, TreeNode q) {
-    TreeNode node = root;
-    while (true) {
-        if (p.val < node.val && q.val < node.val) node = node.left;
-        else if (p.val > node.val && q.val > node.val) node = node.right;
-        else return node;                       // they split here (or one of them is this node)
-    }
+```go
+func lowestCommonAncestor(root, p, q *TreeNode) *TreeNode {
+	node := root
+	for {
+		if p.Val < node.Val && q.Val < node.Val {
+			node = node.Left
+		} else if p.Val > node.Val && q.Val > node.Val {
+			node = node.Right
+		} else { // they split here (or one of them is this node)
+			return node
+		}
+	}
 }
 ```
 
@@ -267,43 +298,48 @@ words: "car", "cat", "do"
 ```
 
 * **Insert, search and "starts with" all take O(L)** for a string of length L, *independent of how many words are stored*. A hash set can do "is this exact word present?" in O(L) too, but it **can't** answer "does any word start with this prefix?".
-* **Memory:** up to one node per character inserted, each with 26 references. That's fine for dictionaries of moderate size. For large alphabets, use a `HashMap<Character, Node>` per node instead of an array.
+* **Memory:** up to one node per character inserted, each with 26 pointers. That's fine for dictionaries of moderate size. For large alphabets, use a `map[rune]*node` per node instead of an array.
 
 ### Worked S5a · [Implement Trie (Prefix Tree)](https://leetcode.com/problems/implement-trie-prefix-tree/)
 
-```java
-class Trie {
-    private static final class Node {
-        final Node[] child = new Node[26];
-        boolean isWord;
-    }
-    private final Node root = new Node();
+```go
+type trieNode struct {
+	child  [26]*trieNode
+	isWord bool
+}
 
-    public void insert(String word) {
-        Node node = root;
-        for (int i = 0; i < word.length(); i++) {
-            int c = word.charAt(i) - 'a';
-            if (node.child[c] == null) node.child[c] = new Node();
-            node = node.child[c];
-        }
-        node.isWord = true;
-    }
+type Trie struct {
+	root *trieNode
+}
 
-    public boolean search(String word) {
-        Node node = walk(word);
-        return node != null && node.isWord;
-    }
+func Constructor() Trie { return Trie{&trieNode{}} }
 
-    public boolean startsWith(String prefix) {
-        return walk(prefix) != null;
-    }
+func (t *Trie) Insert(word string) {
+	node := t.root
+	for i := 0; i < len(word); i++ {
+		c := word[i] - 'a'
+		if node.child[c] == nil {
+			node.child[c] = &trieNode{}
+		}
+		node = node.child[c]
+	}
+	node.isWord = true
+}
 
-    // The node for string s, or null if no stored word has s as a prefix.
-    private Node walk(String s) {
-        Node node = root;
-        for (int i = 0; i < s.length() && node != null; i++) node = node.child[s.charAt(i) - 'a'];
-        return node;
-    }
+func (t *Trie) Search(word string) bool {
+	node := t.walk(word)
+	return node != nil && node.isWord
+}
+
+func (t *Trie) StartsWith(prefix string) bool { return t.walk(prefix) != nil }
+
+// The node for string s, or nil if no stored word has s as a prefix.
+func (t *Trie) walk(s string) *trieNode {
+	node := t.root
+	for i := 0; i < len(s) && node != nil; i++ {
+		node = node.child[s[i]-'a']
+	}
+	return node
 }
 ```
 
@@ -313,50 +349,59 @@ class Trie {
 
 Running Ch 6's Word Search once per word repeats the same grid exploration thousands of times: words sharing a prefix re-explore the same paths. **Search for all the words at once.** Put them in a trie, and run *one* backtracking DFS from each cell, **walking the trie in step with the path**. When the current path's prefix has no trie node, **no word can continue this way**, and the whole branch is pruned for every word at once.
 
-```java
-public List<String> findWords(char[][] board, String[] words) {
-    Node root = new Node();
-    for (String w : words) {                         // build the trie; each word's last node stores the word
-        Node node = root;
-        for (char ch : w.toCharArray()) {
-            int c = ch - 'a';
-            if (node.child[c] == null) node.child[c] = new Node();
-            node = node.child[c];
-        }
-        node.word = w;
-    }
-    List<String> found = new ArrayList<>();
-    for (int r = 0; r < board.length; r++)
-        for (int c = 0; c < board[0].length; c++) dfs(board, r, c, root, found);
-    return found;
+```go
+type wordNode struct {
+	child [26]*wordNode
+	word  string // non-empty exactly when a word ends here
 }
 
-private static final class Node {
-    final Node[] child = new Node[26];
-    String word;                                     // non-null exactly when a word ends here
-}
+func findWords(board [][]byte, words []string) []string {
+	root := &wordNode{}
+	for _, w := range words { // build the trie; each word's last node stores the word
+		node := root
+		for i := 0; i < len(w); i++ {
+			c := w[i] - 'a'
+			if node.child[c] == nil {
+				node.child[c] = &wordNode{}
+			}
+			node = node.child[c]
+		}
+		node.word = w
+	}
+	found := []string{}
 
-// `parent` is the trie node for the letters of the path so far (excluding board[r][c]).
-private void dfs(char[][] board, int r, int c, Node parent, List<String> found) {
-    if (r < 0 || r >= board.length || c < 0 || c >= board[0].length) return;
-    char ch = board[r][c];
-    if (ch == '#') return;                           // already on the current path
-    Node node = parent.child[ch - 'a'];
-    if (node == null) return;                        // no word continues with this letter: prune
-    if (node.word != null) {
-        found.add(node.word);
-        node.word = null;                            // report each word only once
-    }
-    board[r][c] = '#';                               // choose (Ch 6 §2)
-    dfs(board, r + 1, c, node, found);
-    dfs(board, r - 1, c, node, found);
-    dfs(board, r, c + 1, node, found);
-    dfs(board, r, c - 1, node, found);
-    board[r][c] = ch;                                // un-choose
+	// `parent` is the trie node for the letters of the path so far (excluding board[r][c]).
+	var dfs func(r, c int, parent *wordNode)
+	dfs = func(r, c int, parent *wordNode) {
+		if r < 0 || r >= len(board) || c < 0 || c >= len(board[0]) || board[r][c] == '#' { // '#': already on the path
+			return
+		}
+		ch := board[r][c]
+		node := parent.child[ch-'a']
+		if node == nil { // no word continues with this letter: prune
+			return
+		}
+		if node.word != "" {
+			found = append(found, node.word)
+			node.word = "" // report each word only once
+		}
+		board[r][c] = '#' // choose (Ch 6 §2)
+		dfs(r+1, c, node)
+		dfs(r-1, c, node)
+		dfs(r, c+1, node)
+		dfs(r, c-1, node)
+		board[r][c] = ch // un-choose
+	}
+	for r := range board {
+		for c := range board[r] {
+			dfs(r, c, root)
+		}
+	}
+	return found
 }
 ```
 
-Setting `node.word = null` after reporting prevents duplicates, and it's also a cheap pruning step. (Removing trie nodes that have run out of words prunes even more, and is a common follow-up.)
+Setting `node.word = ""` after reporting prevents duplicates, and it's also a cheap pruning step. (Removing trie nodes that have run out of words prunes even more, and is a common follow-up.)
 
 ---
 
@@ -378,35 +423,38 @@ With 3-bit numbers {2 = `010`, 5 = `101`, 7 = `111`}, and the query x = 2 = `010
               2       5     7
 ```
 
-```java
-public int findMaximumXOR(int[] nums) {
-    int[][] child = new int[2][nums.length * 31 + 1];    // child[b][node]: two big arrays, not millions of small ones
-    int nodes = 1, best = 0;                              // node 0 is the root; 0 also means "no child"
-    for (int x : nums) {
-        int node = 0;                                     // insert x, from bit 30 down
-        for (int bit = 30; bit >= 0; bit--) {
-            int b = (x >> bit) & 1;
-            if (child[b][node] == 0) child[b][node] = nodes++;
-            node = child[b][node];
-        }
-        node = 0;                                         // query: the best partner for x so far
-        int xor = 0;
-        for (int bit = 30; bit >= 0; bit--) {
-            int b = (x >> bit) & 1;
-            if (child[1 - b][node] != 0) {                // the opposite bit exists: this XOR bit becomes 1
-                xor |= 1 << bit;
-                node = child[1 - b][node];
-            } else {
-                node = child[b][node];
-            }
-        }
-        best = Math.max(best, xor);
-    }
-    return best;
+```go
+func findMaximumXOR(nums []int) int {
+	child := make([][2]int32, 1, len(nums)*31+1) // child[node][b]; node 0 is the root, and 0 also means "no child"
+	best := 0
+	for _, x := range nums {
+		node := int32(0) // insert x, from bit 30 down
+		for bit := 30; bit >= 0; bit-- {
+			b := x >> bit & 1
+			if child[node][b] == 0 {
+				child[node][b] = int32(len(child))
+				child = append(child, [2]int32{})
+			}
+			node = child[node][b]
+		}
+		node = 0 // query: the best partner for x so far
+		xor := 0
+		for bit := 30; bit >= 0; bit-- {
+			b := x >> bit & 1
+			if child[node][1-b] != 0 { // the opposite bit exists: this XOR bit becomes 1
+				xor |= 1 << bit
+				node = child[node][1-b]
+			} else {
+				node = child[node][b]
+			}
+		}
+		best = max(best, xor)
+	}
+	return best
 }
 ```
 
-That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much faster and lighter in Java when there are millions of nodes, **but only with the dimensions this way round.** `new int[2][size]` is two large arrays. `new int[size][2]` would be `size` separate two-element arrays, each a heap object with its own header (Ch 2 §7): for n = 2·10⁵ that's 6·10⁶ objects and well over 100 MB, worse than the `Node` version. With **counts** stored in each node, a binary trie also supports deletion, and counting the pairs with XOR below a bound. With queries **sorted offline**, it answers "maximum XOR with an element ≤ m" (stretch).
+That's O(31 · n). Storing the trie in one slice of `[2]int32` pairs, rather than in millions of separate nodes joined by pointers, is much faster and lighter: a node costs 8 bytes, and all of them sit next to each other in memory. For n = 2·10⁵ that's 6·10⁶ nodes in about 50 MB. Use the array type `[2]int32`, not a slice of slices, which would add a 24-byte header and a separate allocation per node (Ch 2 §7). With **counts** stored in each node, a binary trie also supports deletion, and counting the pairs with XOR below a bound. With queries **sorted offline**, it answers "maximum XOR with an element ≤ m" (stretch).
 
 ---
 
@@ -414,9 +462,9 @@ That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much
 
 | Situation | Problem | Instead |
 | :--- | :--- | :--- |
-| Inserting sorted data into a plain BST | Degenerates into a chain: O(n) per operation | `TreeMap` (balanced) |
-| You need rank, or "count below x", on a changing set | Plain BSTs and `TreeMap` don't track subtree sizes | An augmented BST, or a Fenwick tree over compressed values (Ch 34) |
-| A trie over a huge alphabet, or long strings | 26 references per node becomes a lot of memory | `HashMap` children, or a hash set of strings when prefixes aren't needed |
+| Inserting sorted data into a plain BST | Degenerates into a chain: O(n) per operation | A balanced tree (the `TreeMap` of Ch 4 §6) |
+| You need rank, or "count below x", on a changing set | Plain BSTs and most ordered maps don't track subtree sizes | An augmented BST, or a Fenwick tree over compressed values (Ch 34) |
+| A trie over a huge alphabet, or long strings | 26 pointers per node becomes a lot of memory | `map` children, or a hash set of strings when prefixes aren't needed |
 | Removing words from a trie | Shared prefixes mustn't be freed | Store pass-through counts; decrement on removal |
 | Validating with parent–child comparisons only | Misses violations against ancestors | Pass the bounds down (§2) |
 
@@ -431,7 +479,7 @@ That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much
 * **Many words searched at once** (in a grid, a stream, a sentence) → **trie + one search**.
 * **"Maximum XOR"**, or XOR thresholds over pairs → **binary trie**.
 
-**False friends:** "a sorted dynamic set" with only floor/ceiling queries just needs `TreeMap` (Ch 4 §6), not a hand-written BST.
+**False friends:** "a sorted dynamic set" with only floor/ceiling queries just needs a `TreeMap` or a sorted slice (Ch 4 §6), not a hand-written BST.
 
 ---
 
@@ -440,9 +488,9 @@ That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much
 | Trap | Fix |
 | :--- | :--- |
 | Validating only against the parent | Pass `(lo, hi)` bounds down |
-| `int` bounds when values reach `Integer.MAX_VALUE` | `long` bounds, or nullable bounds |
+| 32-bit bounds when values reach 2³¹ − 1 | `math.MinInt` / `math.MaxInt` |
 | Losing the subtree after deleting | Assign the result: `node.left = deleteNode(node.left, key)` |
-| A trie over `char − 'a'` with uppercase or other characters in the input | Check the alphabet; size the array accordingly |
+| A trie over `c − 'a'` with uppercase or other characters in the input | Check the alphabet; size the array accordingly |
 | Reporting the same word twice in Word Search II | Clear the stored word after reporting it |
 | Using `Node` objects for a binary trie with 10⁶+ nodes | Array-backed nodes |
 
@@ -464,10 +512,10 @@ That's O(31 · n). Storing the trie in arrays rather than `Node` objects is much
 
 <details><summary>Nudges</summary>
 
-1. Insert: search for the value; attach a new node where the search reaches `null`.
+1. Insert: search for the value; attach a new node where the search reaches `nil`.
 2. Sorted Array to BST: the middle element is the root, and each half recursively becomes a subtree. Why is the result balanced?
 3. Two Sum IV: inorder gives a sorted list; then two pointers (Ch 11). Or a hash set during any traversal.
-4. BST Iterator: the iterative inorder stack, spread across calls. Why is `next()` amortised O(1)?
+4. BST Iterator: the iterative inorder stack, spread across calls. Why is `Next()` amortised O(1)?
 5. From Preorder: pass the bounds down (S1) and consume preorder with a moving index; each value either fits the current bounds or belongs higher up.
 6. Recover: inorder of a BST with two values swapped has one or two "descents". Swap the first descent's larger value with the last descent's smaller value.
 7. Replace Words: put the roots in a trie; for each word, walk until you hit the first root that ends a word.
@@ -485,33 +533,30 @@ Insert → S4 steering · Sorted Array → middle as root (balance by constructi
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Insert into a Binary Search Tree</summary>
 
-**Idea.** Search for `val` as if it were in the tree. The search ends at a `null` child, and that empty spot is exactly where `val` belongs: every ancestor on the path already agrees that `val` is on that side. Attach the new node there. The rest of the tree does not move.
+**Idea.** Search for `val` as if it were in the tree. The search ends at a `nil` child, and that empty spot is exactly where `val` belongs: every ancestor on the path already agrees that `val` is on that side. Attach the new node there. The rest of the tree does not move.
 
-```java
+```go
 // LeetCode provides TreeNode
-public TreeNode insertIntoBST(TreeNode root, int val) {
-    TreeNode fresh = new TreeNode(val);
-    if (root == null) return fresh;                  // empty tree: the new node is the root
-    TreeNode node = root;
-    while (true) {                                   // steer exactly like a search (S4)
-        if (val < node.val) {
-            if (node.left == null) { node.left = fresh; return root; }    // the search fell off here
-            node = node.left;
-        } else {
-            if (node.right == null) { node.right = fresh; return root; }
-            node = node.right;
-        }
-    }
+func insertIntoBST(root *TreeNode, val int) *TreeNode {
+	if root == nil { // the search fell off here (or the tree is empty)
+		return &TreeNode{Val: val}
+	}
+	if val < root.Val { // steer exactly like a search (S4)
+		root.Left = insertIntoBST(root.Left, val)
+	} else {
+		root.Right = insertIntoBST(root.Right, val)
+	}
+	return root
 }
 ```
 
 **Complexity:** O(h) time, where h is the height (O(log n) if balanced, O(n) for a chain). O(1) extra space.
 
-**Trap:** The empty tree. With `root == null` there is no parent to attach to, so the new node itself is the answer. Return `root`, not the new node, in every other case.
+**Trap:** Reattach the result: `root.Left = insertIntoBST(root.Left, val)`. Calling the function without using its return value loses the new node, because assigning to a pointer parameter doesn't change the caller's pointer. Test the empty tree, where the new node itself is the answer.
 
 </details>
 
@@ -519,26 +564,24 @@ public TreeNode insertIntoBST(TreeNode root, int val) {
 
 **Idea.** Make the middle element the root. Everything to its left is smaller and becomes the left subtree; everything to its right becomes the right subtree, both built the same way. It is balanced because each split leaves the two halves with sizes that differ by at most 1, at every level.
 
-```java
+```go
 // LeetCode provides TreeNode
-public TreeNode sortedArrayToBST(int[] nums) {
-    return build(nums, 0, nums.length - 1);
-}
-
-// Builds a balanced BST from nums[lo..hi].
-private TreeNode build(int[] nums, int lo, int hi) {
-    if (lo > hi) return null;                        // empty range: empty subtree
-    int mid = lo + (hi - lo) / 2;                    // the middle value is the root
-    TreeNode root = new TreeNode(nums[mid]);
-    root.left = build(nums, lo, mid - 1);            // smaller values go left
-    root.right = build(nums, mid + 1, hi);           // larger values go right
-    return root;
+func sortedArrayToBST(nums []int) *TreeNode {
+	if len(nums) == 0 { // empty range: empty subtree
+		return nil
+	}
+	mid := (len(nums) - 1) / 2 // the middle value is the root
+	return &TreeNode{
+		Val:   nums[mid],
+		Left:  sortedArrayToBST(nums[:mid]),   // smaller values go left
+		Right: sortedArrayToBST(nums[mid+1:]), // larger values go right
+	}
 }
 ```
 
 **Complexity:** O(n) time (each element becomes one node). O(log n) recursion depth.
 
-**Trap:** The base case is `lo > hi` (an empty range), not `lo == hi`. Test a single element and an even length such as `[1, 3]`: either `[1,null,3]` or `[3,1]` is accepted.
+**Trap:** The base case is the **empty** slice, not a slice of one element. Slicing doesn't copy, so passing `nums[:mid]` down is O(1). Test a single element and an even length such as `[1, 3]`: either `[1,null,3]` or `[3,1]` is accepted.
 
 </details>
 
@@ -546,32 +589,39 @@ private TreeNode build(int[] nums, int lo, int hi) {
 
 **Idea.** An inorder traversal turns the BST into a sorted list. On a sorted list, Two Sum is the two-pointer scan: if the sum is too small, move the left pointer right; if it is too big, move the right pointer left. Each move throws away one value that can't be part of any answer.
 
-```java
+```go
 // LeetCode provides TreeNode
-public boolean findTarget(TreeNode root, int k) {
-    List<Integer> sorted = new ArrayList<>();
-    inorder(root, sorted);                           // inorder of a BST = sorted (S2)
-    int left = 0, right = sorted.size() - 1;
-    while (left < right) {                           // two pointers on a sorted list (Ch 11)
-        int sum = sorted.get(left) + sorted.get(right);
-        if (sum == k) return true;
-        if (sum < k) left++;                         // too small: take a bigger left value
-        else right--;                                // too big: take a smaller right value
-    }
-    return false;
-}
-
-private void inorder(TreeNode node, List<Integer> out) {
-    if (node == null) return;
-    inorder(node.left, out);
-    out.add(node.val);
-    inorder(node.right, out);
+func findTarget(root *TreeNode, k int) bool {
+	sorted := []int{} // inorder of a BST = sorted (S2)
+	var inorder func(node *TreeNode)
+	inorder = func(node *TreeNode) {
+		if node == nil {
+			return
+		}
+		inorder(node.Left)
+		sorted = append(sorted, node.Val)
+		inorder(node.Right)
+	}
+	inorder(root)
+	left, right := 0, len(sorted)-1
+	for left < right { // two pointers on a sorted list (Ch 11)
+		sum := sorted[left] + sorted[right]
+		if sum == k {
+			return true
+		}
+		if sum < k { // too small: take a bigger left value
+			left++
+		} else { // too big: take a smaller right value
+			right--
+		}
+	}
+	return false
 }
 ```
 
 **Complexity:** O(n) time, O(n) space for the list.
 
-**Trap:** The two values must come from two **different** nodes. `left < right` guarantees that, so a tree `[1]` with `k = 2` returns false. The sum of two values (|v| ≤ 10⁴) fits easily in `int`.
+**Trap:** The two values must come from two **different** nodes. `left < right` guarantees that, so a tree `[1]` with `k = 2` returns false.
 
 </details>
 
@@ -579,31 +629,31 @@ private void inorder(TreeNode node, List<Integer> out) {
 
 **Idea.** This is S2's iterative inorder traversal, paused between values. The stack holds the path of nodes still waiting to be visited. `next()` pops the smallest one, then pushes the left spine of its right subtree, because that is where the next-larger values are.
 
-```java
+```go
 // LeetCode provides TreeNode
-class BSTIterator {
-    private final Deque<TreeNode> stack = new ArrayDeque<>();   // the left spine still to visit
+type BSTIterator struct {
+	stack []*TreeNode // the left spine still to visit
+}
 
-    public BSTIterator(TreeNode root) {
-        pushLeft(root);
-    }
+func Constructor(root *TreeNode) BSTIterator {
+	it := BSTIterator{}
+	it.pushLeft(root)
+	return it
+}
 
-    public int next() {
-        TreeNode node = stack.pop();                 // the next value in sorted order
-        pushLeft(node.right);                        // its successors start in its right subtree
-        return node.val;
-    }
+func (it *BSTIterator) Next() int {
+	node := it.stack[len(it.stack)-1] // the next value in sorted order
+	it.stack = it.stack[:len(it.stack)-1]
+	it.pushLeft(node.Right) // its successors start in its right subtree
+	return node.Val
+}
 
-    public boolean hasNext() {
-        return !stack.isEmpty();
-    }
+func (it *BSTIterator) HasNext() bool { return len(it.stack) > 0 }
 
-    private void pushLeft(TreeNode node) {           // go as far left as possible
-        while (node != null) {
-            stack.push(node);
-            node = node.left;
-        }
-    }
+func (it *BSTIterator) pushLeft(node *TreeNode) { // go as far left as possible
+	for ; node != nil; node = node.Left {
+		it.stack = append(it.stack, node)
+	}
 }
 ```
 
@@ -617,28 +667,30 @@ class BSTIterator {
 
 **Idea.** Preorder lists the root first, then its whole left subtree, then its whole right subtree. Read the values with one moving index and pass S1's bound down. The left subtree takes values while they are below the root. The first value above the root is not for this subtree; it belongs to the right subtree or higher up. Only an upper bound is needed: the left subtree stops at the first value larger than the root, so whatever the right subtree reads next is already larger than the root.
 
-```java
+```go
 // LeetCode provides TreeNode
-private int next;                                    // index of the next preorder value to use
+func bstFromPreorder(preorder []int) *TreeNode {
+	next := 0 // index of the next preorder value to use
 
-public TreeNode bstFromPreorder(int[] preorder) {
-    next = 0;
-    return build(preorder, Integer.MAX_VALUE);
-}
-
-// Builds the subtree whose values must all be below `hi`, using values from preorder[next...].
-private TreeNode build(int[] preorder, int hi) {
-    if (next == preorder.length || preorder[next] > hi) return null;   // the value belongs higher up
-    TreeNode root = new TreeNode(preorder[next++]);   // preorder: the root comes first
-    root.left = build(preorder, root.val);           // left subtree: below root.val
-    root.right = build(preorder, hi);                // right subtree: above root.val, below hi
-    return root;
+	// Builds the subtree whose values must all be below `hi`, using values from preorder[next:].
+	var build func(hi int) *TreeNode
+	build = func(hi int) *TreeNode {
+		if next == len(preorder) || preorder[next] > hi { // the value belongs higher up
+			return nil
+		}
+		root := &TreeNode{Val: preorder[next]} // preorder: the root comes first
+		next++
+		root.Left = build(root.Val) // left subtree: below root.Val
+		root.Right = build(hi)      // right subtree: above root.Val, below hi
+		return root
+	}
+	return build(math.MaxInt)
 }
 ```
 
-**Complexity:** O(n) time: each value is read once, and each `null` return costs O(1). O(h) recursion depth.
+**Complexity:** O(n) time: each value is read once, and each `nil` return costs O(1). O(h) recursion depth.
 
-**Trap:** The index must be shared by all calls (a field), not a parameter. A parameter copy would make the right subtree reuse the values the left subtree already used. Reset it at the start of `bstFromPreorder`, because LeetCode may reuse the same object. Test `[8,5,1,7,10,12]` → `[8,5,10,1,7,null,12]` and `[1,3]` → `[1,null,3]`.
+**Trap:** The index must be shared by all calls (here, a variable the closure captures), not a parameter. A parameter copy would make the right subtree reuse the values the left subtree already used. Test `[8,5,1,7,10,12]` → `[8,5,10,1,7,null,12]` and `[1,3]` → `[1,null,3]`.
 
 </details>
 
@@ -651,28 +703,29 @@ sorted:   1 2 3 4 5         swap 2 and 5:   1 5 3 4 2
 descents:                                     5>3   4>2    first = 5, second = 2
 ```
 
-```java
+```go
 // LeetCode provides TreeNode
-public void recoverTree(TreeNode root) {
-    TreeNode first = null, second = null, prev = null;
-    Deque<TreeNode> stack = new ArrayDeque<>();
-    TreeNode node = root;
-    while (node != null || !stack.isEmpty()) {       // iterative inorder (S2): values in sorted order
-        while (node != null) {
-            stack.push(node);
-            node = node.left;
-        }
-        node = stack.pop();
-        if (prev != null && prev.val > node.val) {   // a descent: the order breaks here
-            if (first == null) first = prev;         // first descent: its larger value is misplaced
-            second = node;                           // last descent seen so far: its smaller value
-        }
-        prev = node;
-        node = node.right;
-    }
-    int tmp = first.val;                             // swap the two values back
-    first.val = second.val;
-    second.val = tmp;
+func recoverTree(root *TreeNode) {
+	var first, second, prev *TreeNode
+	stack := []*TreeNode{}
+	node := root
+	for node != nil || len(stack) > 0 { // iterative inorder (S2): values in sorted order
+		for node != nil {
+			stack = append(stack, node)
+			node = node.Left
+		}
+		node = stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if prev != nil && prev.Val > node.Val { // a descent: the order breaks here
+			if first == nil { // first descent: its larger value is misplaced
+				first = prev
+			}
+			second = node // last descent seen so far: its smaller value
+		}
+		prev = node
+		node = node.Right
+	}
+	first.Val, second.Val = second.Val, first.Val // swap the two values back
 }
 ```
 
@@ -686,40 +739,45 @@ public void recoverTree(TreeNode root) {
 
 **Idea.** Put all the roots in a trie. For each word of the sentence, walk down the trie letter by letter. The first node marked as the end of a root gives the shortest root, so stop there. If the walk falls off the trie first, no root fits and the word stays as it is.
 
-```java
-private static final class Node {
-    final Node[] child = new Node[26];
-    boolean isWord;                                  // a dictionary root ends here
+```go
+type trieNode struct {
+	child  [26]*trieNode
+	isWord bool // a dictionary root ends here
 }
 
-public String replaceWords(List<String> dictionary, String sentence) {
-    Node root = new Node();
-    for (String w : dictionary) {                    // put every root in a trie (S5a)
-        Node node = root;
-        for (char ch : w.toCharArray()) {
-            int c = ch - 'a';
-            if (node.child[c] == null) node.child[c] = new Node();
-            node = node.child[c];
-        }
-        node.isWord = true;
-    }
-    StringBuilder out = new StringBuilder();
-    for (String word : sentence.split(" ")) {
-        if (out.length() > 0) out.append(' ');
-        out.append(shortestRoot(root, word));
-    }
-    return out.toString();
+func replaceWords(dictionary []string, sentence string) string {
+	root := &trieNode{}
+	for _, w := range dictionary { // put every root in a trie (S5a)
+		node := root
+		for i := 0; i < len(w); i++ {
+			c := w[i] - 'a'
+			if node.child[c] == nil {
+				node.child[c] = &trieNode{}
+			}
+			node = node.child[c]
+		}
+		node.isWord = true
+	}
+	words := strings.Fields(sentence)
+	for i, word := range words {
+		words[i] = shortestRoot(root, word)
+	}
+	return strings.Join(words, " ")
 }
 
 // The shortest dictionary root that starts `word`, or `word` itself if there is none.
-private String shortestRoot(Node root, String word) {
-    Node node = root;
-    for (int i = 0; i < word.length(); i++) {
-        node = node.child[word.charAt(i) - 'a'];
-        if (node == null) return word;               // no root continues this way
-        if (node.isWord) return word.substring(0, i + 1);   // the first root we meet is the shortest
-    }
-    return word;
+func shortestRoot(root *trieNode, word string) string {
+	node := root
+	for i := 0; i < len(word); i++ {
+		node = node.child[word[i]-'a']
+		if node == nil { // no root continues this way
+			return word
+		}
+		if node.isWord { // the first root we meet is the shortest
+			return word[:i+1]
+		}
+	}
+	return word
 }
 ```
 
@@ -733,43 +791,49 @@ private String shortestRoot(Node root, String word) {
 
 **Idea.** A plain trie (S5a), with one change in `search`. A normal letter follows its one child. A `.` can be any letter, so it tries **every** existing child and succeeds if any branch matches the rest of the word. That is backtracking (Ch 6) over the trie's branches.
 
-```java
-class WordDictionary {
-    private static final class Node {
-        final Node[] child = new Node[26];
-        boolean isWord;
-    }
-    private final Node root = new Node();
+```go
+type trieNode struct {
+	child  [26]*trieNode
+	isWord bool
+}
 
-    public WordDictionary() {}
+type WordDictionary struct {
+	root *trieNode
+}
 
-    public void addWord(String word) {               // ordinary trie insert (S5a)
-        Node node = root;
-        for (char ch : word.toCharArray()) {
-            int c = ch - 'a';
-            if (node.child[c] == null) node.child[c] = new Node();
-            node = node.child[c];
-        }
-        node.isWord = true;
-    }
+func Constructor() WordDictionary { return WordDictionary{&trieNode{}} }
 
-    public boolean search(String word) {
-        return search(word, 0, root);
-    }
+func (d *WordDictionary) AddWord(word string) { // ordinary trie insert (S5a)
+	node := d.root
+	for i := 0; i < len(word); i++ {
+		c := word[i] - 'a'
+		if node.child[c] == nil {
+			node.child[c] = &trieNode{}
+		}
+		node = node.child[c]
+	}
+	node.isWord = true
+}
 
-    // Can word[i..] be matched starting from `node`?
-    private boolean search(String word, int i, Node node) {
-        if (i == word.length()) return node.isWord;
-        char ch = word.charAt(i);
-        if (ch == '.') {                             // wildcard: try every child (backtracking)
-            for (Node next : node.child) {
-                if (next != null && search(word, i + 1, next)) return true;
-            }
-            return false;
-        }
-        Node next = node.child[ch - 'a'];
-        return next != null && search(word, i + 1, next);
-    }
+func (d *WordDictionary) Search(word string) bool { return matches(d.root, word) }
+
+// Can `word` be matched starting from `node`?
+func matches(node *trieNode, word string) bool {
+	if node == nil {
+		return false
+	}
+	if word == "" {
+		return node.isWord
+	}
+	if word[0] != '.' {
+		return matches(node.child[word[0]-'a'], word[1:])
+	}
+	for _, next := range node.child { // wildcard: try every child (backtracking)
+		if matches(next, word[1:]) {
+			return true
+		}
+	}
+	return false
 }
 ```
 
@@ -783,32 +847,23 @@ class WordDictionary {
 
 **Idea.** After sorting, all products that start with a given prefix sit in one block, and the prefix itself would be inserted at the start of that block. So for each prefix, binary-search the first product `>= prefix` (a lower bound, Ch 10) and take up to three products from there while they still start with the prefix. They come out in lexicographic order for free.
 
-```java
-public List<List<String>> suggestedProducts(String[] products, String searchWord) {
-    Arrays.sort(products);                           // words sharing a prefix are now side by side
-    List<List<String>> result = new ArrayList<>();
-    for (int len = 1; len <= searchWord.length(); len++) {
-        String prefix = searchWord.substring(0, len);
-        int start = lowerBound(products, prefix);    // the first product >= prefix
-        List<String> three = new ArrayList<>();
-        for (int i = start; i < products.length && three.size() < 3; i++) {
-            if (!products[i].startsWith(prefix)) break;   // past the block of matches
-            three.add(products[i]);
-        }
-        result.add(three);
-    }
-    return result;
-}
-
-// The first index whose product is >= key (products.length if none), Ch 10.
-private int lowerBound(String[] products, String key) {
-    int lo = 0, hi = products.length;
-    while (lo < hi) {
-        int mid = lo + (hi - lo) / 2;
-        if (products[mid].compareTo(key) < 0) lo = mid + 1;
-        else hi = mid;
-    }
-    return lo;
+```go
+func suggestedProducts(products []string, searchWord string) [][]string {
+	sorted := slices.Clone(products)
+	slices.Sort(sorted) // words sharing a prefix are now side by side
+	result := [][]string{}
+	for size := 1; size <= len(searchWord); size++ {
+		prefix := searchWord[:size]
+		start, _ := slices.BinarySearch(sorted, prefix) // the first product >= prefix (Ch 10)
+		three := []string{}
+		for _, p := range sorted[start:min(start+3, len(sorted))] {
+			if strings.HasPrefix(p, prefix) {
+				three = append(three, p)
+			}
+		}
+		result = append(result, three)
+	}
+	return result
 }
 ```
 
@@ -822,44 +877,48 @@ private int lowerBound(String[] products, String key) {
 
 **Idea.** The limit `m` changes from query to query, so answer the queries **offline**, in order of increasing `m`. Sort the numbers too. Before each query, insert every number `<= m` that is not yet in the binary trie; the trie then holds exactly the allowed numbers, and S6's greedy walk (take the opposite bit whenever it exists) finds the best partner. Store each answer at the query's original index.
 
-```java
-public int[] maximizeXor(int[] nums, int[][] queries) {
-    Arrays.sort(nums);
-    Integer[] order = new Integer[queries.length];   // query indices, sorted by their limit m
-    for (int i = 0; i < order.length; i++) order[i] = i;
-    Arrays.sort(order, (a, b) -> Integer.compare(queries[a][1], queries[b][1]));
-    int[][] child = new int[2][nums.length * 31 + 1];   // array-backed binary trie (S6)
-    int nodes = 1;                                   // node 0 is the root; 0 also means "no child"
-    int[] answer = new int[queries.length];
-    int added = 0;                                   // nums[0..added-1] are in the trie
-    for (int q : order) {
-        int x = queries[q][0], limit = queries[q][1];
-        while (added < nums.length && nums[added] <= limit) {   // insert every number <= limit
-            int node = 0;
-            for (int bit = 30; bit >= 0; bit--) {
-                int b = (nums[added] >> bit) & 1;
-                if (child[b][node] == 0) child[b][node] = nodes++;
-                node = child[b][node];
-            }
-            added++;
-        }
-        if (added == 0) {                            // no number is <= limit
-            answer[q] = -1;
-            continue;
-        }
-        int node = 0, xor = 0;                       // S6 query: take the opposite bit when it exists
-        for (int bit = 30; bit >= 0; bit--) {
-            int b = (x >> bit) & 1;
-            if (child[1 - b][node] != 0) {
-                xor |= 1 << bit;
-                node = child[1 - b][node];
-            } else {
-                node = child[b][node];
-            }
-        }
-        answer[q] = xor;
-    }
-    return answer;
+```go
+func maximizeXor(nums []int, queries [][]int) []int {
+	sorted := slices.Clone(nums)
+	slices.Sort(sorted)
+	order := make([]int, len(queries)) // query indices, sorted by their limit m
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int { return cmp.Compare(queries[a][1], queries[b][1]) })
+	child := make([][2]int32, 1, len(nums)*31+1) // slice-backed binary trie (S6); 0 also means "no child"
+	answer := make([]int, len(queries))
+	added := 0 // sorted[:added] are in the trie
+	for _, q := range order {
+		x, limit := queries[q][0], queries[q][1]
+		for ; added < len(sorted) && sorted[added] <= limit; added++ { // insert every number <= limit
+			node := int32(0)
+			for bit := 30; bit >= 0; bit-- {
+				b := sorted[added] >> bit & 1
+				if child[node][b] == 0 {
+					child[node][b] = int32(len(child))
+					child = append(child, [2]int32{})
+				}
+				node = child[node][b]
+			}
+		}
+		if added == 0 { // no number is <= limit
+			answer[q] = -1
+			continue
+		}
+		node, xor := int32(0), 0 // S6 query: take the opposite bit when it exists
+		for bit := 30; bit >= 0; bit-- {
+			b := x >> bit & 1
+			if child[node][1-b] != 0 {
+				xor |= 1 << bit
+				node = child[node][1-b]
+			} else {
+				node = child[node][b]
+			}
+		}
+		answer[q] = xor
+	}
+	return answer
 }
 ```
 
@@ -873,47 +932,62 @@ public int[] maximizeXor(int[] nums, int[][] queries) {
 
 **Idea.** A concatenated word can only be built from **shorter** words. So process the words from shortest to longest, and keep a trie of the words seen so far. For each word, ask "can `w[start..]` be cut into trie words?": walk the trie from `start`, and at every node that ends a word, try to cut the rest. Remember the answer for each `start` (Ch 6 §0.3), so each position is solved once. Then insert the word into the trie.
 
-```java
-private static final class Node {
-    final Node[] child = new Node[26];
-    boolean isWord;
-}
-private final Node root = new Node();
-
-public List<String> findAllConcatenatedWordsInADict(String[] words) {
-    String[] sorted = words.clone();
-    Arrays.sort(sorted, (a, b) -> Integer.compare(a.length(), b.length()));   // shorter words first
-    List<String> result = new ArrayList<>();
-    for (String w : sorted) {
-        if (w.isEmpty()) continue;
-        // The trie holds only shorter words, so any split uses at least two of them.
-        if (canSplit(w, 0, new Boolean[w.length()])) result.add(w);
-        insert(w);                                   // now w can be a piece of longer words
-    }
-    return result;
+```go
+type trieNode struct {
+	child  [26]*trieNode
+	isWord bool
 }
 
-// Can w[start..] be cut into words from the trie? memo[start] remembers each answer.
-private boolean canSplit(String w, int start, Boolean[] memo) {
-    if (start == w.length()) return true;
-    if (memo[start] != null) return memo[start];
-    Node node = root;
-    for (int i = start; i < w.length(); i++) {      // walk the trie: every word that starts at `start`
-        node = node.child[w.charAt(i) - 'a'];
-        if (node == null) break;                     // no word continues this way
-        if (node.isWord && canSplit(w, i + 1, memo)) return memo[start] = true;
-    }
-    return memo[start] = false;
+func findAllConcatenatedWordsInADict(words []string) []string {
+	sorted := slices.Clone(words)
+	slices.SortFunc(sorted, func(a, b string) int { return cmp.Compare(len(a), len(b)) }) // shorter words first
+	root := &trieNode{}
+	result := []string{}
+	for _, w := range sorted {
+		if w == "" {
+			continue
+		}
+		// The trie holds only shorter words, so any split uses at least two of them.
+		if canSplit(root, w, 0, make([]bool, len(w))) {
+			result = append(result, w)
+		}
+		insert(root, w) // now w can be a piece of longer words
+	}
+	return result
 }
 
-private void insert(String w) {
-    Node node = root;
-    for (char ch : w.toCharArray()) {
-        int c = ch - 'a';
-        if (node.child[c] == null) node.child[c] = new Node();
-        node = node.child[c];
-    }
-    node.isWord = true;
+// Can w[start:] be cut into words from the trie? failed[start] remembers a "no".
+func canSplit(root *trieNode, w string, start int, failed []bool) bool {
+	if start == len(w) {
+		return true
+	}
+	if failed[start] {
+		return false
+	}
+	node := root
+	for i := start; i < len(w); i++ { // walk the trie: every word that starts at `start`
+		node = node.child[w[i]-'a']
+		if node == nil { // no word continues this way
+			break
+		}
+		if node.isWord && canSplit(root, w, i+1, failed) {
+			return true
+		}
+	}
+	failed[start] = true
+	return false
+}
+
+func insert(root *trieNode, w string) {
+	node := root
+	for i := 0; i < len(w); i++ {
+		c := w[i] - 'a'
+		if node.child[c] == nil {
+			node.child[c] = &trieNode{}
+		}
+		node = node.child[c]
+	}
+	node.isWord = true
 }
 ```
 
@@ -927,36 +1001,43 @@ private void insert(String w) {
 
 **Idea.** Look at one word `w` cut into `left + right`. If `left` is a palindrome, then putting `reverse(right)` **in front** of `w` gives `reverse(right) + left + right`, a palindrome. If `right` is a palindrome, putting `reverse(left)` **after** `w` gives `left + right + reverse(left)`. So for every cut, look up the reversed other part in a hash map of all words (the hashing version of a trie of reversed words).
 
-```java
-public List<List<Integer>> palindromePairs(String[] words) {
-    Map<String, Integer> indexOf = new HashMap<>();
-    for (int i = 0; i < words.length; i++) indexOf.put(words[i], i);
-    List<List<Integer>> pairs = new ArrayList<>();
-    for (int i = 0; i < words.length; i++) {
-        String w = words[i];
-        for (int cut = 0; cut <= w.length(); cut++) {
-            String left = w.substring(0, cut), right = w.substring(cut);
-            // Case 1: left is a palindrome. reverse(right) + w = reverse(right) + left + right.
-            if (isPalindrome(left)) {
-                Integer j = indexOf.get(new StringBuilder(right).reverse().toString());
-                if (j != null && j != i) pairs.add(List.of(j, i));
-            }
-            // Case 2: right is a palindrome. w + reverse(left) = left + right + reverse(left).
-            // right must be non-empty, or the whole-word match is counted twice (case 1 has it).
-            if (!right.isEmpty() && isPalindrome(right)) {
-                Integer j = indexOf.get(new StringBuilder(left).reverse().toString());
-                if (j != null && j != i) pairs.add(List.of(i, j));
-            }
-        }
-    }
-    return pairs;
+```go
+func palindromePairs(words []string) [][]int {
+	indexOf := map[string]int{} // REVERSED word -> its index
+	for i, w := range words {
+		b := []byte(w)
+		slices.Reverse(b)
+		indexOf[string(b)] = i
+	}
+	pairs := [][]int{}
+	for i, w := range words {
+		for cut := 0; cut <= len(w); cut++ {
+			left, right := w[:cut], w[cut:]
+			// Case 1: left is a palindrome. reverse(right) + w = reverse(right) + left + right.
+			if isPalindrome(left) {
+				if j, ok := indexOf[right]; ok && j != i {
+					pairs = append(pairs, []int{j, i})
+				}
+			}
+			// Case 2: right is a palindrome. w + reverse(left) = left + right + reverse(left).
+			// right must be non-empty, or the whole-word match is counted twice (case 1 has it).
+			if right != "" && isPalindrome(right) {
+				if j, ok := indexOf[left]; ok && j != i {
+					pairs = append(pairs, []int{i, j})
+				}
+			}
+		}
+	}
+	return pairs
 }
 
-private boolean isPalindrome(String s) {
-    for (int lo = 0, hi = s.length() - 1; lo < hi; lo++, hi--) {
-        if (s.charAt(lo) != s.charAt(hi)) return false;
-    }
-    return true;
+func isPalindrome(s string) bool {
+	for lo, hi := 0, len(s)-1; lo < hi; lo, hi = lo+1, hi-1 {
+		if s[lo] != s[hi] {
+			return false
+		}
+	}
+	return true
 }
 ```
 
@@ -985,7 +1066,7 @@ Root 5, right child 6, and 6's left child 3. Every parent–child pair looks fin
 The successor comes from the right subtree, so it's larger than everything on the left. It's the minimum of the right subtree, so it's smaller than everything else there. It fits exactly where the deleted value was.
 </details>
 
-<details><summary>4. What can a trie do that a HashSet of strings can't do efficiently?</summary>
+<details><summary>4. What can a trie do that a hash set of strings can't do efficiently?</summary>
 
 Prefix queries: "does any word start with p?", "list the words with prefix p", "find the shortest stored prefix of this word". All of them take O(|p|).
 </details>

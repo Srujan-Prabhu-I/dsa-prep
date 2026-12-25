@@ -40,68 +40,70 @@ So: **the map stores key → list node, and the list orders the nodes by recency
 
 **Step 4, the invariant:** *the list (between two sentinels) contains exactly the nodes in the map, most recently used first.* The sentinel `head` and `tail` nodes are Ch 13's dummy-node habit applied at both ends. With them, insertion and removal never have to handle an empty list or a missing neighbour.
 
-```java
-class LRUCache {
-    private static final class Node {
-        final int key;                 // stored so eviction can delete the key from the map
-        int value;
-        Node prev, next;
-        Node(int key, int value) { this.key = key; this.value = value; }
-    }
+```go
+type node struct {
+	key, value int // key is stored so eviction can delete it from the map
+	prev, next *node
+}
 
-    private final int capacity;
-    private final Map<Integer, Node> byKey = new HashMap<>();
-    private final Node head = new Node(0, 0), tail = new Node(0, 0);   // sentinels; head.next is the most recent
+type LRUCache struct {
+	capacity   int
+	byKey      map[int]*node
+	head, tail *node // sentinels; head.next is the most recent
+}
 
-    public LRUCache(int capacity) {
-        this.capacity = capacity;
-        head.next = tail;
-        tail.prev = head;
-    }
+func Constructor(capacity int) LRUCache {
+	head, tail := &node{}, &node{}
+	head.next, tail.prev = tail, head
+	return LRUCache{capacity, map[int]*node{}, head, tail}
+}
 
-    public int get(int key) {
-        Node node = byKey.get(key);
-        if (node == null) return -1;
-        moveToFront(node);                       // it has just been used
-        return node.value;
-    }
+func (c *LRUCache) Get(key int) int {
+	n := c.byKey[key]
+	if n == nil {
+		return -1
+	}
+	c.moveToFront(n) // it has just been used
+	return n.value
+}
 
-    public void put(int key, int value) {
-        Node node = byKey.get(key);
-        if (node != null) {                      // update: change the value, refresh recency
-            node.value = value;
-            moveToFront(node);
-            return;
-        }
-        if (byKey.size() == capacity) {          // full: evict the least recently used, just before tail
-            Node lru = tail.prev;
-            unlink(lru);
-            byKey.remove(lru.key);
-        }
-        node = new Node(key, value);
-        byKey.put(key, node);
-        insertAfterHead(node);
-    }
+func (c *LRUCache) Put(key int, value int) {
+	if n := c.byKey[key]; n != nil { // update: change the value, refresh recency
+		n.value = value
+		c.moveToFront(n)
+		return
+	}
+	if len(c.byKey) == c.capacity { // full: evict the least recently used, just before tail
+		lru := c.tail.prev
+		unlink(lru)
+		delete(c.byKey, lru.key)
+	}
+	n := &node{key: key, value: value}
+	c.byKey[key] = n
+	c.insertAfterHead(n)
+}
 
-    private void moveToFront(Node node) { unlink(node); insertAfterHead(node); }
+func (c *LRUCache) moveToFront(n *node) {
+	unlink(n)
+	c.insertAfterHead(n)
+}
 
-    private void unlink(Node node) {
-        node.prev.next = node.next;
-        node.next.prev = node.prev;
-    }
+func unlink(n *node) {
+	n.prev.next = n.next
+	n.next.prev = n.prev
+}
 
-    private void insertAfterHead(Node node) {
-        node.next = head.next;
-        node.prev = head;
-        head.next.prev = node;
-        head.next = node;
-    }
+func (c *LRUCache) insertAfterHead(n *node) {
+	n.next = c.head.next
+	n.prev = c.head
+	c.head.next.prev = n
+	c.head.next = n
 }
 ```
 
 Every operation does O(1) map work plus O(1) pointer changes. **Why each node stores its key:** eviction finds the victim through the *list*, but must also delete it from the *map*, and only the key can do that. Forgetting this is the most common LRU bug.
 
-Java's `LinkedHashMap` in access order (Ch 4 §7) is this exact design, built in. Mention it, but expect to be asked to write the real thing.
+Go's `container/list` is a ready-made doubly linked list with `MoveToFront`, so `map[int]*list.Element` plus a `list.List` gives the same cache in fewer lines (Ch 4 §7). Mention it, but expect to be asked to write the real thing.
 
 ---
 
@@ -111,42 +113,49 @@ Java's `LinkedHashMap` in access order (Ch 4 §7) is this exact design, built in
 
 > A set supporting `insert(val)`, `remove(val)` and `getRandom()` (every element equally likely), each in O(1) on average.
 
-* `getRandom` needs **index access** to choose uniformly: an array (`ArrayList`) plus a random index.
+* `getRandom` needs **index access** to choose uniformly: a slice plus a random index.
 * `remove(val)` needs to find `val` (a hash map from value → index) and delete it from the array without O(n) shifting.
 
 **The trick: order inside the array doesn't matter.** To delete the element at position i, **move the last element into position i** and drop the last slot. That's the swap-remove you used inside hash buckets in Ch 7. Then update the moved element's index in the map.
 
-> **Invariant:** `values` holds exactly the set's elements, and `indexOf.get(v)` is v's position in `values`, for every element v.
+> **Invariant:** `values` holds exactly the set's elements, and `indexOf[v]` is v's position in `values`, for every element v.
 
-```java
-class RandomizedSet {
-    private final List<Integer> values = new ArrayList<>();          // the elements, in no particular order
-    private final Map<Integer, Integer> indexOf = new HashMap<>();   // value -> its position in values
-    private final Random rng = new Random();
-
-    public boolean insert(int val) {
-        if (indexOf.containsKey(val)) return false;
-        indexOf.put(val, values.size());
-        values.add(val);
-        return true;
-    }
-
-    public boolean remove(int val) {
-        Integer i = indexOf.remove(val);
-        if (i == null) return false;
-        int last = values.remove(values.size() - 1);    // O(1): removing from the end
-        if (i < values.size()) {                         // val wasn't the last element:
-            values.set(i, last);                         // move the last one into its slot
-            indexOf.put(last, i);
-        }
-        return true;
-    }
-
-    public int getRandom() { return values.get(rng.nextInt(values.size())); }
+```go
+type RandomizedSet struct {
+	values  []int       // the elements, in no particular order
+	indexOf map[int]int // value -> its position in values
 }
+
+func Constructor() RandomizedSet { return RandomizedSet{indexOf: map[int]int{}} }
+
+func (s *RandomizedSet) Insert(val int) bool {
+	if _, ok := s.indexOf[val]; ok {
+		return false
+	}
+	s.indexOf[val] = len(s.values)
+	s.values = append(s.values, val)
+	return true
+}
+
+func (s *RandomizedSet) Remove(val int) bool {
+	i, ok := s.indexOf[val]
+	if !ok {
+		return false
+	}
+	delete(s.indexOf, val)
+	last := s.values[len(s.values)-1]
+	s.values = s.values[:len(s.values)-1] // O(1): removing from the end
+	if i < len(s.values) {                // val wasn't the last element:
+		s.values[i] = last // move the last one into its slot
+		s.indexOf[last] = i
+	}
+	return true
+}
+
+func (s *RandomizedSet) GetRandom() int { return s.values[rand.Intn(len(s.values))] }
 ```
 
-**The edge case that breaks most first attempts:** removing the element that is *already last*. The code handles it by removing the last slot first, then moving the old last element only if a gap remains (`i < values.size()`). Trace `insert(1); remove(1)` to see why the order matters. Allowing duplicates (RandomizedCollection, stretch) changes the map to value → **set of positions**.
+**The edge case that breaks most first attempts:** removing the element that is *already last*. The code handles it by removing the last slot first, then moving the old last element only if a gap remains (`i < len(s.values)`). Trace `insert(1); remove(1)` to see why the order matters. Allowing duplicates (RandomizedCollection, stretch) changes the map to value → **set of positions**.
 
 ---
 
@@ -160,55 +169,69 @@ A heap ordered by (count, last use) gives O(log n). For O(1), notice that **coun
 * a *new* key has count 1, so `minFreq` becomes 1;
 * a use empties bucket f only if f was the minimum, and then the new minimum is f + 1.
 
-Each bucket needs O(1) add, O(1) removal of a specific key, and O(1) access to its oldest key. Java's `LinkedHashSet` gives all three: it's a hash set that also remembers insertion order, so iteration starts from the oldest element. (A hand-built doubly linked list per bucket, as in LRU, is the from-scratch version.)
+Each bucket needs O(1) add, O(1) removal of a specific key, and O(1) access to its oldest key. A doubly linked list gives all three, as long as you hold a pointer to the key's node. LRU built one by hand; here we take Go's ready-made `container/list` (Ch 4 §7), where `PushBack` returns that pointer, an `*list.Element`.
 
 > **Invariants:** each key is in exactly one bucket, the one for its current count, and buckets are ordered from oldest use to newest. `minFreq` is the smallest count with a non-empty bucket, whenever the cache isn't empty.
 
-```java
-class LFUCache {
-    private final int capacity;
-    private final Map<Integer, Integer> valueOf = new HashMap<>();
-    private final Map<Integer, Integer> countOf = new HashMap<>();
-    private final Map<Integer, LinkedHashSet<Integer>> keysWithCount = new HashMap<>();   // oldest use first
-    private int minFreq = 0;
+```go
+type entry struct{ key, value, count int }
 
-    public LFUCache(int capacity) { this.capacity = capacity; }
+type LFUCache struct {
+	capacity int
+	at       map[int]*list.Element // key -> its node, whose Value is an *entry
+	buckets  map[int]*list.List    // count -> the entries with that count, oldest use first
+	minFreq  int
+}
 
-    public int get(int key) {
-        if (!valueOf.containsKey(key)) return -1;
-        touch(key);
-        return valueOf.get(key);
-    }
+func Constructor(capacity int) LFUCache {
+	return LFUCache{capacity: capacity, at: map[int]*list.Element{}, buckets: map[int]*list.List{}}
+}
 
-    public void put(int key, int value) {
-        if (capacity == 0) return;
-        if (valueOf.containsKey(key)) {
-            valueOf.put(key, value);
-            touch(key);
-            return;
-        }
-        if (valueOf.size() == capacity) {                       // evict: lowest count, then the oldest use
-            LinkedHashSet<Integer> lowest = keysWithCount.get(minFreq);
-            int victim = lowest.iterator().next();
-            lowest.remove(victim);
-            valueOf.remove(victim);
-            countOf.remove(victim);
-        }
-        valueOf.put(key, value);
-        countOf.put(key, 1);
-        keysWithCount.computeIfAbsent(1, c -> new LinkedHashSet<>()).add(key);
-        minFreq = 1;                                            // a new key always has the lowest count
-    }
+func (c *LFUCache) Get(key int) int {
+	node := c.at[key]
+	if node == nil {
+		return -1
+	}
+	e := node.Value.(*entry)
+	c.touch(e)
+	return e.value
+}
 
-    // One more use: move the key from bucket f to bucket f + 1, keeping minFreq right.
-    private void touch(int key) {
-        int f = countOf.get(key);
-        LinkedHashSet<Integer> bucket = keysWithCount.get(f);
-        bucket.remove(key);
-        if (f == minFreq && bucket.isEmpty()) minFreq = f + 1;
-        countOf.put(key, f + 1);
-        keysWithCount.computeIfAbsent(f + 1, c -> new LinkedHashSet<>()).add(key);   // newest in its new bucket
-    }
+func (c *LFUCache) Put(key int, value int) {
+	if c.capacity == 0 {
+		return
+	}
+	if node := c.at[key]; node != nil {
+		e := node.Value.(*entry)
+		e.value = value
+		c.touch(e)
+		return
+	}
+	if len(c.at) == c.capacity { // evict: lowest count, then the oldest use
+		lowest := c.buckets[c.minFreq]
+		victim := lowest.Remove(lowest.Front()).(*entry)
+		delete(c.at, victim.key)
+	}
+	c.addToBucket(&entry{key, value, 1})
+	c.minFreq = 1 // a new key always has the lowest count
+}
+
+// One more use: move the entry from bucket f to bucket f + 1, keeping minFreq right.
+func (c *LFUCache) touch(e *entry) {
+	bucket := c.buckets[e.count]
+	bucket.Remove(c.at[e.key])
+	if e.count == c.minFreq && bucket.Len() == 0 {
+		c.minFreq++
+	}
+	e.count++
+	c.addToBucket(e)
+}
+
+func (c *LFUCache) addToBucket(e *entry) {
+	if c.buckets[e.count] == nil {
+		c.buckets[e.count] = list.New()
+	}
+	c.at[e.key] = c.buckets[e.count].PushBack(e) // newest in its new bucket
 }
 ```
 
@@ -224,29 +247,41 @@ The order of operations in `put` matters. Evict *before* inserting the new key, 
 
 For each key, keep its history as a list of (timestamp, value), appended in order. Because timestamps only increase, **the list is already sorted**, with no sorting needed. `get` is then "the last version with time ≤ t": Ch 10's template, returning `lo`.
 
-```java
-class TimeMap {
-    private record Version(int time, String value) {}
-    private final Map<String, List<Version>> history = new HashMap<>();   // each list sorted by time (appended in order)
+```go
+type version struct {
+	time  int
+	value string
+}
 
-    public void set(String key, String value, int timestamp) {
-        history.computeIfAbsent(key, k -> new ArrayList<>()).add(new Version(timestamp, value));
-    }
+type TimeMap struct {
+	history map[string][]version // each slice sorted by time (appended in order)
+}
 
-    public String get(String key, int timestamp) {
-        List<Version> versions = history.get(key);
-        if (versions == null) return "";
-        int lo = -1, hi = versions.size();          // the last index with time <= timestamp is lo
-        while (hi - lo > 1) {
-            int mid = lo + (hi - lo) / 2;
-            if (versions.get(mid).time() > timestamp) hi = mid; else lo = mid;
-        }
-        return lo < 0 ? "" : versions.get(lo).value();
-    }
+func Constructor() TimeMap { return TimeMap{map[string][]version{}} }
+
+func (m *TimeMap) Set(key string, value string, timestamp int) {
+	m.history[key] = append(m.history[key], version{timestamp, value})
+}
+
+func (m *TimeMap) Get(key string, timestamp int) string {
+	versions := m.history[key]
+	lo, hi := -1, len(versions) // the last index with time <= timestamp is lo
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if versions[mid].time > timestamp {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	if lo < 0 { // no such key, or nothing that old
+		return ""
+	}
+	return versions[lo].value
 }
 ```
 
-O(1) per `set` and O(log v) per `get`. If timestamps could arrive **out of order**, a `TreeMap<Integer, String>` per key with `floorEntry` does the same job in O(log v) for both. Snapshot Array (practice) is the same structure with "snapshot ids" in place of timestamps. This is also exactly how *multi-version* databases answer "what was the value as of time t?".
+O(1) per `Set` and O(log v) per `Get`. If timestamps could arrive **out of order**, a `TreeMap[int, string]` per key (Ch 4 §6) with `Floor` does the same job in O(log v) for both. Snapshot Array (practice) is the same structure with "snapshot ids" in place of timestamps. This is also exactly how *multi-version* databases answer "what was the value as of time t?".
 
 ---
 
@@ -258,24 +293,28 @@ O(1) per `set` and O(log v) per `get`. If timestamps could arrive **out of order
 
 **What has to be remembered:** for each user, the times of their recent allowed requests. Old times expire from the front, and new ones join at the back. That's a **queue per user** (Ch 12). Each timestamp enters the queue once and leaves once, so `allow` is **amortised O(1)**.
 
-```java
-final class SlidingWindowRateLimiter {
-    private final int limit;
-    private final long windowMs;
-    private final Map<String, ArrayDeque<Long>> recent = new HashMap<>();   // per user: allowed request times, oldest first
+```go
+type RateLimiter struct {
+	limit    int
+	windowMs int
+	recent   map[string][]int // per user: allowed request times, oldest first
+}
 
-    SlidingWindowRateLimiter(int limit, long windowMs) {
-        this.limit = limit;
-        this.windowMs = windowMs;
-    }
+func NewRateLimiter(limit, windowMs int) *RateLimiter {
+	return &RateLimiter{limit, windowMs, map[string][]int{}}
+}
 
-    boolean allow(String user, long now) {
-        ArrayDeque<Long> times = recent.computeIfAbsent(user, u -> new ArrayDeque<>());
-        while (!times.isEmpty() && times.peekFirst() <= now - windowMs) times.pollFirst();   // expired
-        if (times.size() >= limit) return false;
-        times.offerLast(now);
-        return true;
-    }
+func (r *RateLimiter) Allow(user string, now int) bool {
+	times := r.recent[user]
+	for len(times) > 0 && times[0] <= now-r.windowMs { // expired
+		times = times[1:]
+	}
+	allowed := len(times) < r.limit
+	if allowed {
+		times = append(times, now)
+	}
+	r.recent[user] = times
+	return allowed
 }
 ```
 
@@ -286,7 +325,7 @@ final class SlidingWindowRateLimiter {
 | Memory per user is O(limit). Can it be O(1)? | The **sliding-window counter**: keep counts for the current and previous fixed windows, and weight the previous one by how much of it still overlaps. It's approximate, but O(1) |
 | Bursts should be allowed up to a cap, with a steady refill | **Token bucket** (stretch): store `tokens` and `lastRefill`; on each request, refill lazily by `(now − lastRefill) × rate`, capped at the capacity |
 | Users who stop sending requests stay in memory forever | Remove a user's entry when their queue empties, or expire idle users periodically |
-| Many threads call `allow` at once | Thread-safe maps (`ConcurrentHashMap`) plus per-user locking. At scale, the state lives in a shared store (e.g. Redis) with atomic operations |
+| Many threads call `allow` at once | A Go map isn't safe for concurrent use: guard it with a `sync.Mutex`, or give each user their own lock. At scale, the state lives in a shared store (e.g. Redis) with atomic operations |
 
 The algorithmic core stays the same; these are the trade-offs a backend interviewer is looking for.
 
@@ -297,10 +336,10 @@ The algorithmic core stays the same; these are the trade-offs a backend intervie
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |
 | Correct alone, wrong in sequence | One operation leaves the cross-structure invariant broken | Write the invariant first; check every operation restores it |
-| An O(n) step hiding in an "O(1)" design | `list.remove(Object)`, `pq.remove(x)`, scanning a bucket | Store a direct reference or index instead |
+| An O(n) step hiding in an "O(1)" design | `slices.Delete` in the middle, searching a heap for x, scanning a bucket | Store a direct reference or index instead |
 | "O(1)" that relies on hashing | Expected, not worst case | Say "O(1) expected" (Ch 7 §0.2) |
 | Unbounded memory growth | Entries never expire (rate limiters, caches without eviction) | An eviction or expiry policy is part of the design |
-| `LinkedHashMap` / library shortcut | Often not accepted as "the design" | Know both versions; lead with the explicit one |
+| `container/list` or another library shortcut | Often not accepted as "the design" | Know both versions; lead with the explicit one |
 
 ---
 
@@ -316,10 +355,10 @@ The algorithmic core stays the same; these are the trade-offs a backend intervie
 | Order by recency, with O(1) moves | Doubly linked list (+ the map pointing at its nodes) |
 | Uniform random element with O(1) removal | Array + swap-remove + a value → index map |
 | Counts that change by ±1, with an O(1) min/max count | Buckets per count |
-| The latest version ≤ t | Sorted history + binary search, or a `TreeMap` |
+| The latest version ≤ t | Sorted history + binary search, or a `TreeMap` (Ch 4 §6) |
 | The smallest or largest under arbitrary updates | Heap with lazy deletion, or an ordered set |
 | Events in a recent time window | Queue / deque per key |
-| A sorted view by a changing score | `TreeSet` with a tie-breaking comparator; remove, update, re-add |
+| A sorted view by a changing score | Heap with lazy deletion, or a `TreeMap` with a tie-breaking comparator (remove, update, re-add) |
 
 ---
 
@@ -339,9 +378,9 @@ The algorithmic core stays the same; these are the trade-offs a backend intervie
 1. Browser History: an array of pages, a `current` index and a `last` index. Visiting overwrites from `current + 1` and resets `last`.
 2. Underground: map id → (station, time) for check-ins; map "from→to" → (total time, trip count) for averages.
 3. Snapshot Array: for each index, a list of (snapId, value) with only the changes. `get` is the last entry with snapId ≤ the query (D4).
-4. Nested Iterator: a stack of iterators. Let `hasNext()` do the work: expand nested lists until the top holds an integer.
+4. Nested Iterator: a stack of the lists you're inside. Let `HasNext()` do the work: expand nested lists until the top holds an integer.
 5. Twitter: per user, a list of (globalTime, tweetId); per user, the set of followees. The feed is a k-way merge (Ch 15 §3) of the followees' latest tweets, stopping at 10.
-6. Food Ratings: map food → (cuisine, rating); map cuisine → `TreeSet` ordered by (rating descending, name ascending). To change a rating: remove, update, re-add.
+6. Food Ratings: map food → (cuisine, rating); map cuisine → heap ordered by (rating descending, name ascending). To change a rating: push a new entry, and skip stale ones at the top.
 7. Stretch, AllOne: a doubly linked list of buckets ordered by count, each holding a set of keys, plus a map key → its bucket. inc/dec moves a key to the neighbouring bucket, creating or deleting buckets as needed.
 8. Stretch, RandomizedCollection: map value → set of indices. Swap-remove still works; update the moved element's index set.
 9. Stretch, Token Bucket: `tokens = min(capacity, tokens + (now − last) × rate)`; allow if `tokens ≥ 1`, then subtract 1. Use `double`, or scale to integers.
@@ -349,47 +388,48 @@ The algorithmic core stays the same; these are the trade-offs a backend intervie
 
 <details><summary>Key</summary>
 
-Browser History → array + pointer · Underground → two maps · Snapshot → D4 (versions + binary search) · Nested Iterator → stack of iterators · Twitter → k-way merge (Ch 15) · Food Ratings → map → TreeSet with a tie-break · AllOne → D3 buckets · RandomizedCollection → D2 with index sets · Token Bucket → lazy refill arithmetic
+Browser History → array + pointer · Underground → two maps · Snapshot → D4 (versions + binary search) · Nested Iterator → stack of lists · Twitter → k-way merge (Ch 15) · Food Ratings → heap per cuisine with lazy deletion · AllOne → D3 buckets · RandomizedCollection → D2 with index sets · Token Bucket → lazy refill arithmetic
 </details>
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode design problems are given as the full class (paste it over LeetCode's class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode design problems are given as the full class (paste it over LeetCode's class). Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Design Browser History</summary>
 
-**Idea.** An array of pages and two pointers: `current`, the page that is open, and `last`, the end of the live history. `back` and `forward` only move `current`, clamped to `[0, last]`. `visit` writes the new page right after `current` and makes it the new `last`, which cuts off the old forward history in O(1).
+**Idea.** An array of pages and two pointers: `current`, the page that is open, and `last`, the end of the live history. `Back` and `Forward` only move `current`, clamped to `[0, last]`. `Visit` writes the new page right after `current` and makes it the new `last`, which cuts off the old forward history in O(1).
 
-```java
-class BrowserHistory {
-    private final List<String> pages = new ArrayList<>();
-    private int current = 0;   // the page that is open now
-    private int last = 0;      // pages[0..last] are reachable; anything after last is dead forward history
+```go
+type BrowserHistory struct {
+	pages   []string
+	current int // the page that is open now
+	last    int // pages[0..last] are reachable; anything after last is dead forward history
+}
 
-    public BrowserHistory(String homepage) { pages.add(homepage); }
+func Constructor(homepage string) BrowserHistory {
+	return BrowserHistory{pages: []string{homepage}}
+}
 
-    public void visit(String url) {
-        current++;
-        if (current < pages.size()) pages.set(current, url);   // reuse the slot of an old forward page
-        else pages.add(url);
-        last = current;                                         // the forward history is gone
-    }
+func (b *BrowserHistory) Visit(url string) {
+	b.current++
+	b.pages = append(b.pages[:b.current], url) // overwrites the old forward page, if there is one
+	b.last = b.current                         // the forward history is gone
+}
 
-    public String back(int steps) {
-        current = Math.max(0, current - steps);                 // can't go before the homepage
-        return pages.get(current);
-    }
+func (b *BrowserHistory) Back(steps int) string {
+	b.current = max(0, b.current-steps) // can't go before the homepage
+	return b.pages[b.current]
+}
 
-    public String forward(int steps) {
-        current = Math.min(last, current + steps);              // can't go past the last live page
-        return pages.get(current);
-    }
+func (b *BrowserHistory) Forward(steps int) string {
+	b.current = min(b.last, b.current+steps) // can't go past the last live page
+	return b.pages[b.current]
 }
 ```
 
 **Complexity:** O(1) per operation.
 
-**Trap:** After a `visit`, the old forward pages may still sit in the list. `forward` must stop at `last`, not at `pages.size() − 1`. Test `back(7)` past the homepage and `forward` right after a `visit`.
+**Trap:** A `Visit` must cut off the old forward pages. `append(b.pages[:b.current], url)` does it in one step, so `last` is always the final index. Test `Back(7)` past the homepage and `Forward` right after a `Visit`.
 
 </details>
 
@@ -397,35 +437,46 @@ class BrowserHistory {
 
 **Idea.** Two maps. One holds the open trips: card id → (station, time) at check-in. The other holds the finished trips per route: `"from->to"` → (total time, number of trips). Check-out moves a trip from the first map into the second. The average is the total divided by the count.
 
-```java
-class UndergroundSystem {
-    private record CheckIn(String station, int time) {}
-    private final Map<Integer, CheckIn> checkedIn = new HashMap<>();   // card id -> where and when it entered
-    private final Map<String, long[]> trips = new HashMap<>();         // "from->to" -> {total time, trip count}
+```go
+type checkIn struct {
+	station string
+	time    int
+}
 
-    public UndergroundSystem() {}
+type route struct{ from, to string }
 
-    public void checkIn(int id, String stationName, int t) {
-        checkedIn.put(id, new CheckIn(stationName, t));
-    }
+type stats struct{ total, count int }
 
-    public void checkOut(int id, String stationName, int t) {
-        CheckIn in = checkedIn.remove(id);                             // the trip is finished: forget the check-in
-        long[] stats = trips.computeIfAbsent(in.station() + "->" + stationName, k -> new long[2]);
-        stats[0] += t - in.time();
-        stats[1]++;
-    }
+type UndergroundSystem struct {
+	checkedIn map[int]checkIn // card id -> where and when it entered
+	trips     map[route]stats
+}
 
-    public double getAverageTime(String startStation, String endStation) {
-        long[] stats = trips.get(startStation + "->" + endStation);
-        return (double) stats[0] / stats[1];
-    }
+func Constructor() UndergroundSystem {
+	return UndergroundSystem{map[int]checkIn{}, map[route]stats{}}
+}
+
+func (u *UndergroundSystem) CheckIn(id int, stationName string, t int) {
+	u.checkedIn[id] = checkIn{stationName, t}
+}
+
+func (u *UndergroundSystem) CheckOut(id int, stationName string, t int) {
+	in := u.checkedIn[id]
+	delete(u.checkedIn, id) // the trip is finished: forget the check-in
+	r := route{in.station, stationName}
+	s := u.trips[r]
+	u.trips[r] = stats{s.total + t - in.time, s.count + 1}
+}
+
+func (u *UndergroundSystem) GetAverageTime(startStation string, endStation string) float64 {
+	s := u.trips[route{startStation, endStation}]
+	return float64(s.total) / float64(s.count)
 }
 ```
 
 **Complexity:** O(1) per operation (plus the length of the station names for hashing).
 
-**Trap:** Put a separator in the route key. Without it, `"A" + "BC"` and `"AB" + "C"` are the same key. Divide as `double`, not `int`. Test the same card id checking in again after a finished trip.
+**Trap:** Use a struct as the route key. If you join the names into one string instead, put a separator between them, or `"A" + "BC"` and `"AB" + "C"` are the same key. Convert to `float64` before dividing. Test the same card id checking in again after a finished trip.
 
 </details>
 
@@ -433,36 +484,47 @@ class UndergroundSystem {
 
 **Idea.** Copying the array at every `snap` is too slow. Instead, each index keeps only its **changes**, as (snapId, value), in the order they happened, so they're already sorted by snapId. `get(index, id)` is the last change with snapId ≤ id: the D4 binary search returning `lo`.
 
-```java
-class SnapshotArray {
-    private record Change(int snapId, int value) {}
-    private final List<List<Change>> history = new ArrayList<>();   // per index: its changes, sorted by snapId
-    private int snapId = 0;                                         // the id the next snap() will return
+```go
+type change struct{ snapID, value int }
 
-    public SnapshotArray(int length) {
-        for (int i = 0; i < length; i++) history.add(new ArrayList<>());
-    }
+type SnapshotArray struct {
+	history [][]change // per index: its changes, sorted by snapID
+	snapID  int        // the id the next Snap() will return
+}
 
-    public void set(int index, int val) {
-        List<Change> changes = history.get(index);
-        if (!changes.isEmpty() && changes.get(changes.size() - 1).snapId() == snapId) {
-            changes.set(changes.size() - 1, new Change(snapId, val));   // set again before a snap: overwrite
-        } else {
-            changes.add(new Change(snapId, val));
-        }
-    }
+func Constructor(length int) SnapshotArray {
+	return SnapshotArray{history: make([][]change, length)}
+}
 
-    public int snap() { return snapId++; }
+func (a *SnapshotArray) Set(index int, val int) {
+	changes := a.history[index]
+	if n := len(changes); n > 0 && changes[n-1].snapID == a.snapID {
+		changes[n-1].value = val // set again before a snap: overwrite
+		return
+	}
+	a.history[index] = append(changes, change{a.snapID, val})
+}
 
-    public int get(int index, int snap_id) {
-        List<Change> changes = history.get(index);
-        int lo = -1, hi = changes.size();             // the last change with snapId <= snap_id is lo
-        while (hi - lo > 1) {
-            int mid = lo + (hi - lo) / 2;
-            if (changes.get(mid).snapId() > snap_id) hi = mid; else lo = mid;
-        }
-        return lo < 0 ? 0 : changes.get(lo).value();  // never set by then: still 0
-    }
+func (a *SnapshotArray) Snap() int {
+	a.snapID++
+	return a.snapID - 1
+}
+
+func (a *SnapshotArray) Get(index int, snap_id int) int {
+	changes := a.history[index]
+	lo, hi := -1, len(changes) // the last change with snapID <= snap_id is lo
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if changes[mid].snapID > snap_id {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	if lo < 0 { // never set by then: still 0
+		return 0
+	}
+	return changes[lo].value
 }
 ```
 
@@ -474,46 +536,48 @@ class SnapshotArray {
 
 <details><summary>Solution 4 · Flatten Nested List Iterator</summary>
 
-**Idea.** A stack of iterators, one for each list we are inside. `hasNext` does the work: while the top iterator is used up, pop it; if its next item is a list, push that list's iterator; stop when it is an integer, and keep that integer in `pending`. `next` just hands `pending` over.
+**Idea.** A stack of the lists we are inside, each entry holding the items of that list **not visited yet** (a slice). `HasNext` does the work: while the top list is used up, pop it; if its next item is a list, push that list; stop when it is an integer, and keep that integer in `pending`. `Next` just hands `pending` over.
 
-```java
-// LeetCode provides the NestedInteger interface
-public class NestedIterator implements Iterator<Integer> {
-    private final Deque<Iterator<NestedInteger>> stack = new ArrayDeque<>();   // top = the innermost open list
-    private Integer pending = null;              // the next integer, found by hasNext() but not yet returned
+```go
+// LeetCode provides NestedInteger
+type NestedIterator struct {
+	stack   [][]*NestedInteger // top = what's left of the innermost open list
+	pending []int              // the next integer, found by HasNext() but not yet returned (0 or 1 values)
+}
 
-    public NestedIterator(List<NestedInteger> nestedList) {
-        stack.push(nestedList.iterator());
-    }
+func Constructor(nestedList []*NestedInteger) *NestedIterator {
+	return &NestedIterator{stack: [][]*NestedInteger{nestedList}}
+}
 
-    @Override
-    public Integer next() {
-        if (!hasNext()) throw new NoSuchElementException();
-        Integer value = pending;
-        pending = null;
-        return value;
-    }
+func (it *NestedIterator) Next() int {
+	it.HasNext()
+	value := it.pending[0]
+	it.pending = nil
+	return value
+}
 
-    @Override
-    public boolean hasNext() {
-        while (pending == null && !stack.isEmpty()) {
-            Iterator<NestedInteger> top = stack.peek();
-            if (!top.hasNext()) {                // this list is used up: back to the enclosing one
-                stack.pop();
-                continue;
-            }
-            NestedInteger item = top.next();
-            if (item.isInteger()) pending = item.getInteger();
-            else stack.push(item.getList().iterator());   // go inside the nested list
-        }
-        return pending != null;
-    }
+func (it *NestedIterator) HasNext() bool {
+	for len(it.pending) == 0 && len(it.stack) > 0 {
+		top := len(it.stack) - 1
+		if len(it.stack[top]) == 0 { // this list is used up: back to the enclosing one
+			it.stack = it.stack[:top]
+			continue
+		}
+		item := it.stack[top][0]
+		it.stack[top] = it.stack[top][1:]
+		if item.IsInteger() {
+			it.pending = []int{item.GetInteger()}
+		} else {
+			it.stack = append(it.stack, item.GetList()) // go inside the nested list
+		}
+	}
+	return len(it.pending) > 0
 }
 ```
 
 **Complexity:** O(1) amortised per call; O(depth) space.
 
-**Trap:** Empty lists, like `[[]]` or `[[], [[]], 3]`, are why `hasNext` must look ahead. If it only checked whether the top iterator has items, it would say `true` and then find no integer. Calling `hasNext` twice in a row must not skip a value, which `pending` takes care of.
+**Trap:** Empty lists, like `[[]]` or `[[], [[]], 3]`, are why `HasNext` must look ahead. If it only checked whether the top list has items, it would say `true` and then find no integer. Calling `HasNext` twice in a row must not skip a value, which `pending` takes care of.
 
 </details>
 
@@ -521,47 +585,59 @@ public class NestedIterator implements Iterator<Integer> {
 
 **Idea.** Each user keeps their tweets as a list, oldest first, stamped with a global clock. A news feed is a k-way merge (Ch 15 §3) of the lists of the user and everyone they follow. The frontier holds each source's newest unused tweet. Pop the newest overall, then push that user's next older tweet, and stop at 10.
 
-```java
-class Twitter {
-    private record Tweet(int time, int id) {}
-    private final Map<Integer, List<Tweet>> tweetsOf = new HashMap<>();      // per user, oldest first
-    private final Map<Integer, Set<Integer>> followeesOf = new HashMap<>();
-    private int clock = 0;                                                   // a global time for ordering tweets
+```go
+// uses Heap (Ch 4 §4)
+type tweet struct{ time, id int }
 
-    public Twitter() {}
+type Twitter struct {
+	tweetsOf    map[int][]tweet      // per user, oldest first
+	followeesOf map[int]map[int]bool // per user: the set of users they follow
+	clock       int                  // a global time for ordering tweets
+}
 
-    public void postTweet(int userId, int tweetId) {
-        tweetsOf.computeIfAbsent(userId, u -> new ArrayList<>()).add(new Tweet(clock++, tweetId));
-    }
+func Constructor() Twitter {
+	return Twitter{tweetsOf: map[int][]tweet{}, followeesOf: map[int]map[int]bool{}}
+}
 
-    public List<Integer> getNewsFeed(int userId) {
-        Set<Integer> sources = new HashSet<>(followeesOf.getOrDefault(userId, Set.of()));
-        sources.add(userId);                                  // your own tweets are in your feed too
-        // The frontier holds each source's newest unused tweet: {time, user, position in their list}.
-        PriorityQueue<int[]> frontier = new PriorityQueue<>((p, q) -> Integer.compare(q[0], p[0]));   // newest first
-        for (int u : sources) {
-            List<Tweet> list = tweetsOf.get(u);
-            if (list != null) frontier.offer(new int[] {list.get(list.size() - 1).time(), u, list.size() - 1});
-        }
-        List<Integer> feed = new ArrayList<>();
-        while (feed.size() < 10 && !frontier.isEmpty()) {
-            int[] top = frontier.poll();
-            List<Tweet> list = tweetsOf.get(top[1]);
-            feed.add(list.get(top[2]).id());
-            int pos = top[2] - 1;                             // that user's next older tweet joins the frontier
-            if (pos >= 0) frontier.offer(new int[] {list.get(pos).time(), top[1], pos});
-        }
-        return feed;
-    }
+func (t *Twitter) PostTweet(userId int, tweetId int) {
+	t.tweetsOf[userId] = append(t.tweetsOf[userId], tweet{t.clock, tweetId})
+	t.clock++
+}
 
-    public void follow(int followerId, int followeeId) {
-        followeesOf.computeIfAbsent(followerId, u -> new HashSet<>()).add(followeeId);
-    }
+func (t *Twitter) GetNewsFeed(userId int) []int {
+	// The frontier holds, for each source, their tweets not used yet; the newest is the last one.
+	newest := func(tweets []tweet) int { return tweets[len(tweets)-1].time }
+	frontier := &Heap[[]tweet]{less: func(a, b []tweet) bool { return newest(a) > newest(b) }}
+	addSource := func(tweets []tweet) {
+		if len(tweets) > 0 {
+			heap.Push(frontier, tweets)
+		}
+	}
+	addSource(t.tweetsOf[userId]) // your own tweets are in your feed too
+	for u := range t.followeesOf[userId] {
+		if u != userId {
+			addSource(t.tweetsOf[u])
+		}
+	}
+	feed := []int{}
+	for len(feed) < 10 && frontier.Len() > 0 {
+		tweets := heap.Pop(frontier).([]tweet)
+		last := len(tweets) - 1
+		feed = append(feed, tweets[last].id)
+		addSource(tweets[:last]) // that user's next older tweet joins the frontier
+	}
+	return feed
+}
 
-    public void unfollow(int followerId, int followeeId) {
-        Set<Integer> followees = followeesOf.get(followerId);
-        if (followees != null) followees.remove(followeeId);
-    }
+func (t *Twitter) Follow(followerId int, followeeId int) {
+	if t.followeesOf[followerId] == nil {
+		t.followeesOf[followerId] = map[int]bool{}
+	}
+	t.followeesOf[followerId][followeeId] = true
+}
+
+func (t *Twitter) Unfollow(followerId int, followeeId int) {
+	delete(t.followeesOf[followerId], followeeId) // deleting from a nil map is fine
 }
 ```
 
@@ -573,42 +649,55 @@ class Twitter {
 
 <details><summary>Solution 6 · Design a Food Rating System</summary>
 
-**Idea.** For each cuisine, a `TreeSet` ordered by (rating descending, name ascending), so `first()` is the answer. Two maps give each food's cuisine and current rating. To change a rating: remove the old entry, update the rating, and add the new entry.
+**Idea.** For each cuisine, a heap ordered by (rating descending, name ascending), so the top is the answer. Two maps give each food's cuisine and current rating. To change a rating, update the map and push a new entry. The old entry stays in the heap, and is thrown away if it ever reaches the top, because its rating no longer matches the map (lazy deletion, Ch 15 §4).
 
-```java
-class FoodRatings {
-    private record Entry(int rating, String food) {}
-    private static final Comparator<Entry> BEST_FIRST = (x, y) ->           // rating descending, then name ascending
-            x.rating() != y.rating() ? Integer.compare(y.rating(), x.rating()) : x.food().compareTo(y.food());
+```go
+// uses Heap (Ch 4 §4)
+type entry struct {
+	rating int
+	food   string
+}
 
-    private final Map<String, Integer> ratingOf = new HashMap<>();
-    private final Map<String, String> cuisineOf = new HashMap<>();
-    private final Map<String, TreeSet<Entry>> byCuisine = new HashMap<>();
+type FoodRatings struct {
+	ratingOf  map[string]int
+	cuisineOf map[string]string
+	byCuisine map[string]*Heap[entry] // best first; may hold stale entries
+}
 
-    public FoodRatings(String[] foods, String[] cuisines, int[] ratings) {
-        for (int i = 0; i < foods.length; i++) {
-            ratingOf.put(foods[i], ratings[i]);
-            cuisineOf.put(foods[i], cuisines[i]);
-            byCuisine.computeIfAbsent(cuisines[i], c -> new TreeSet<>(BEST_FIRST)).add(new Entry(ratings[i], foods[i]));
-        }
-    }
+func Constructor(foods []string, cuisines []string, ratings []int) FoodRatings {
+	f := FoodRatings{map[string]int{}, map[string]string{}, map[string]*Heap[entry]{}}
+	for i, food := range foods {
+		f.cuisineOf[food] = cuisines[i]
+		if f.byCuisine[cuisines[i]] == nil {
+			f.byCuisine[cuisines[i]] = &Heap[entry]{less: func(a, b entry) bool {
+				if a.rating != b.rating {
+					return a.rating > b.rating // rating descending,
+				}
+				return a.food < b.food // then name ascending
+			}}
+		}
+		f.ChangeRating(food, ratings[i])
+	}
+	return f
+}
 
-    public void changeRating(String food, int newRating) {
-        TreeSet<Entry> set = byCuisine.get(cuisineOf.get(food));
-        set.remove(new Entry(ratingOf.get(food), food));   // remove with the OLD rating, or it isn't found
-        ratingOf.put(food, newRating);
-        set.add(new Entry(newRating, food));               // re-add with the new one
-    }
+func (f *FoodRatings) ChangeRating(food string, newRating int) {
+	f.ratingOf[food] = newRating // from now on, the old entry is stale
+	heap.Push(f.byCuisine[f.cuisineOf[food]], entry{newRating, food})
+}
 
-    public String highestRated(String cuisine) {
-        return byCuisine.get(cuisine).first().food();
-    }
+func (f *FoodRatings) HighestRated(cuisine string) string {
+	pq := f.byCuisine[cuisine]
+	for pq.items[0].rating != f.ratingOf[pq.items[0].food] { // stale: its rating has changed since
+		heap.Pop(pq)
+	}
+	return pq.items[0].food
 }
 ```
 
 **Complexity:** O(log n) per change and per query.
 
-**Trap:** Remove the entry **with the old rating** before changing the map. A `TreeSet` finds an element by comparing, so an entry with the new rating isn't found and the stale one stays. Without the name tie-break, two foods with the same rating would count as equal and one would vanish (Ch 4 §6).
+**Trap:** Don't change a rating inside the heap: the heap wouldn't notice, and its order would break. Always push a fresh entry. Changing a rating back to an old value leaves two equal entries for the same food, which is harmless. Without the name tie-break, foods with the same rating come out in the wrong order.
 
 </details>
 
@@ -616,71 +705,86 @@ class FoodRatings {
 
 **Idea.** D3's buckets, but counts move **up and down**. A doubly linked list of buckets, ordered by count, each holding the keys with that count, plus a map from key to its bucket. `inc` moves a key into the next bucket, creating it if the next one doesn't have count + 1; `dec` does the same downwards. An empty bucket is unlinked at once, so the minimum key is in `head.next` and the maximum in `tail.prev`.
 
-```java
-class AllOne {
-    private static final class Bucket {
-        final int count;
-        final Set<String> keys = new LinkedHashSet<>();   // the keys with this count; O(1) to reach any one
-        Bucket prev, next;
-        Bucket(int count) { this.count = count; }
-    }
+```go
+type bucket struct {
+	count      int
+	keys       map[string]bool // the keys with this count
+	prev, next *bucket
+}
 
-    private final Bucket head = new Bucket(0), tail = new Bucket(0);   // sentinels; counts rise from head to tail
-    private final Map<String, Bucket> bucketOf = new HashMap<>();
+type AllOne struct {
+	head, tail *bucket // sentinels; counts rise from head to tail
+	bucketOf   map[string]*bucket
+}
 
-    public AllOne() {
-        head.next = tail;
-        tail.prev = head;
-    }
+func Constructor() AllOne {
+	head, tail := &bucket{}, &bucket{}
+	head.next, tail.prev = tail, head
+	return AllOne{head, tail, map[string]*bucket{}}
+}
 
-    public void inc(String key) {
-        Bucket cur = bucketOf.get(key);
-        Bucket from = (cur == null) ? head : cur;              // a new key moves up from "count 0", the head
-        Bucket to = from.next;
-        if (to == tail || to.count != from.count + 1) to = insertAfter(from, new Bucket(from.count + 1));
-        to.keys.add(key);
-        bucketOf.put(key, to);
-        if (cur != null) removeKey(cur, key);
-    }
+func (a *AllOne) Inc(key string) {
+	cur := a.bucketOf[key]
+	from := cur
+	if cur == nil { // a new key moves up from "count 0", the head
+		from = a.head
+	}
+	to := from.next
+	if to == a.tail || to.count != from.count+1 {
+		to = insertAfter(from, from.count+1)
+	}
+	to.keys[key] = true
+	a.bucketOf[key] = to
+	if cur != nil {
+		removeKey(cur, key)
+	}
+}
 
-    public void dec(String key) {
-        Bucket cur = bucketOf.get(key);                       // LeetCode guarantees the key exists
-        if (cur.count == 1) {
-            bucketOf.remove(key);                             // count 0: the key leaves completely
-        } else {
-            Bucket to = cur.prev;
-            if (to == head || to.count != cur.count - 1) to = insertAfter(cur.prev, new Bucket(cur.count - 1));
-            to.keys.add(key);
-            bucketOf.put(key, to);
-        }
-        removeKey(cur, key);
-    }
+func (a *AllOne) Dec(key string) {
+	cur := a.bucketOf[key] // LeetCode guarantees the key exists
+	if cur.count == 1 {
+		delete(a.bucketOf, key) // count 0: the key leaves completely
+	} else {
+		to := cur.prev
+		if to == a.head || to.count != cur.count-1 {
+			to = insertAfter(cur.prev, cur.count-1)
+		}
+		to.keys[key] = true
+		a.bucketOf[key] = to
+	}
+	removeKey(cur, key)
+}
 
-    public String getMaxKey() { return tail.prev == head ? "" : tail.prev.keys.iterator().next(); }
+func (a *AllOne) GetMaxKey() string { return anyKey(a.tail.prev) }
 
-    public String getMinKey() { return head.next == tail ? "" : head.next.keys.iterator().next(); }
+func (a *AllOne) GetMinKey() string { return anyKey(a.head.next) }
 
-    private void removeKey(Bucket bucket, String key) {
-        bucket.keys.remove(key);
-        if (bucket.keys.isEmpty()) {                          // an empty bucket would break getMin/getMax: unlink it
-            bucket.prev.next = bucket.next;
-            bucket.next.prev = bucket.prev;
-        }
-    }
+func anyKey(b *bucket) string {
+	for key := range b.keys {
+		return key
+	}
+	return "" // a sentinel has no keys: the structure is empty
+}
 
-    private Bucket insertAfter(Bucket at, Bucket bucket) {
-        bucket.prev = at;
-        bucket.next = at.next;
-        at.next.prev = bucket;
-        at.next = bucket;
-        return bucket;
-    }
+func removeKey(b *bucket, key string) {
+	delete(b.keys, key)
+	if len(b.keys) == 0 { // an empty bucket would break GetMinKey/GetMaxKey: unlink it
+		b.prev.next = b.next
+		b.next.prev = b.prev
+	}
+}
+
+func insertAfter(at *bucket, count int) *bucket {
+	b := &bucket{count: count, keys: map[string]bool{}, prev: at, next: at.next}
+	at.next.prev = b
+	at.next = b
+	return b
 }
 ```
 
 **Complexity:** O(1) per operation (expected, through hashing).
 
-**Trap:** Create the new bucket **before** removing the key from the old one: the old bucket is where the new one gets linked. A key whose count drops to 0 leaves the map completely. The sets are `LinkedHashSet`s because a plain `HashSet`'s `iterator().next()` may scan many empty slots.
+**Trap:** Create the new bucket **before** removing the key from the old one: the old bucket is where the new one gets linked. A key whose count drops to 0 leaves the map completely. One honest caveat: taking "any key" from a Go map with `range` may skip over empty slots after many deletions. LeetCode doesn't notice; for a strict O(1), keep each bucket's keys in a slice with an index map (D2).
 
 </details>
 
@@ -688,40 +792,47 @@ class AllOne {
 
 **Idea.** D2 with duplicates: the map now goes from a value to the **set of its positions** in the array. To remove a value, take any of its positions, swap-remove there, and update the moved element's set: its old last position becomes `i`. `getRandom` is still a random index, so each value comes up in proportion to its number of copies.
 
-```java
-class RandomizedCollection {
-    private final List<Integer> values = new ArrayList<>();                 // every copy, in no particular order
-    private final Map<Integer, Set<Integer>> positionsOf = new HashMap<>(); // value -> all its positions in values
-    private final Random rng = new Random();
-
-    public RandomizedCollection() {}
-
-    public boolean insert(int val) {
-        Set<Integer> positions = positionsOf.computeIfAbsent(val, v -> new LinkedHashSet<>());   // O(1) to reach any one
-        positions.add(values.size());
-        values.add(val);
-        return positions.size() == 1;                      // true if this is the only copy
-    }
-
-    public boolean remove(int val) {
-        Set<Integer> positions = positionsOf.get(val);
-        if (positions == null) return false;
-        int i = positions.iterator().next();               // any copy of val will do
-        positions.remove(i);
-        int lastIndex = values.size() - 1;
-        int last = values.remove(lastIndex);               // O(1): removing from the end
-        if (i < lastIndex) {                               // a gap remains: move the old last element into it
-            values.set(i, last);
-            Set<Integer> lastPositions = positionsOf.get(last);
-            lastPositions.remove(lastIndex);
-            lastPositions.add(i);
-        }
-        if (positions.isEmpty()) positionsOf.remove(val);  // no copies left
-        return true;
-    }
-
-    public int getRandom() { return values.get(rng.nextInt(values.size())); }
+```go
+type RandomizedCollection struct {
+	values      []int                // every copy, in no particular order
+	positionsOf map[int]map[int]bool // value -> all its positions in values
 }
+
+func Constructor() RandomizedCollection {
+	return RandomizedCollection{positionsOf: map[int]map[int]bool{}}
+}
+
+func (c *RandomizedCollection) Insert(val int) bool {
+	if c.positionsOf[val] == nil {
+		c.positionsOf[val] = map[int]bool{}
+	}
+	c.positionsOf[val][len(c.values)] = true
+	c.values = append(c.values, val)
+	return len(c.positionsOf[val]) == 1 // true if this is the only copy
+}
+
+func (c *RandomizedCollection) Remove(val int) bool {
+	positions := c.positionsOf[val]
+	if len(positions) == 0 {
+		return false
+	}
+	var i int
+	for i = range positions { // any copy of val will do
+		break
+	}
+	delete(positions, i)
+	lastIndex := len(c.values) - 1
+	last := c.values[lastIndex]
+	c.values = c.values[:lastIndex] // O(1): removing from the end
+	if i < lastIndex {              // a gap remains: move the old last element into it
+		c.values[i] = last
+		delete(c.positionsOf[last], lastIndex)
+		c.positionsOf[last][i] = true
+	}
+	return true
+}
+
+func (c *RandomizedCollection) GetRandom() int { return c.values[rand.Intn(len(c.values))] }
 ```
 
 **Complexity:** O(1) average per operation.
@@ -734,34 +845,34 @@ class RandomizedCollection {
 
 **Idea.** Don't refill on a timer. Refill **lazily** when a request arrives: add `(now − lastRefill) × rate`, capped at the capacity, then allow the request if at least one whole token is left. Counting in milli-tokens keeps everything an exact integer, because r tokens per second is r milli-tokens per millisecond. It was checked against a brute force that refills one millisecond at a time.
 
-```java
+```go
 // Work in milli-tokens so everything stays an exact integer:
 // `rate` tokens per second = `rate` milli-tokens per millisecond.
-final class TokenBucketRateLimiter {
-    private final long capacity;     // in milli-tokens
-    private final long rate;         // milli-tokens added per millisecond
-    private long milliTokens;        // the bucket's content at time lastRefill
-    private long lastRefill = 0;     // timestamps start at 0 and never decrease
+type TokenBucket struct {
+	capacity    int // in milli-tokens
+	rate        int // milli-tokens added per millisecond
+	milliTokens int // the bucket's content at time lastRefill
+	lastRefill  int // timestamps start at 0 and never decrease
+}
 
-    TokenBucketRateLimiter(int capacity, int ratePerSecond) {
-        this.capacity = capacity * 1000L;
-        this.rate = ratePerSecond;
-        this.milliTokens = this.capacity;                     // the bucket starts full
-    }
+func NewTokenBucket(capacity, ratePerSecond int) *TokenBucket {
+	return &TokenBucket{capacity: capacity * 1000, rate: ratePerSecond, milliTokens: capacity * 1000} // starts full
+}
 
-    boolean allow(long now) {
-        milliTokens = Math.min(capacity, milliTokens + (now - lastRefill) * rate);   // lazy refill, capped
-        lastRefill = now;
-        if (milliTokens < 1000) return false;                 // less than one whole token
-        milliTokens -= 1000;                                  // spend one token
-        return true;
-    }
+func (b *TokenBucket) Allow(now int) bool {
+	b.milliTokens = min(b.capacity, b.milliTokens+(now-b.lastRefill)*b.rate) // lazy refill, capped
+	b.lastRefill = now
+	if b.milliTokens < 1000 { // less than one whole token
+		return false
+	}
+	b.milliTokens -= 1000 // spend one token
+	return true
 }
 ```
 
 **Complexity:** O(1) time and O(1) space per limiter.
 
-**Trap:** Cap **after** adding, so a long idle period can't save up more than `capacity` tokens. With `double` tokens, rounding can make 0.999… tokens fail where 1 should pass; integer milli-tokens avoid that. Use `long`: a long idle gap times the rate can pass 2·10⁹. Test a burst at time 0, a request just before a token is ready, and capacity 0.
+**Trap:** Cap **after** adding, so a long idle period can't save up more than `capacity` tokens. With `float64` tokens, rounding can make 0.999… tokens fail where 1 should pass; integer milli-tokens avoid that. Test a burst at time 0, a request just before a token is ready, and capacity 0.
 
 </details>
 
@@ -781,7 +892,7 @@ Eviction finds the victim through the list, but must also remove it from the map
 
 <details><summary>3. In RandomizedSet.remove, why remove the last element before moving it into the gap?</summary>
 
-If the removed value *was* the last element, there's no gap to fill. Removing the last slot first and checking `i < values.size()` handles that case without writing back a deleted value.
+If the removed value *was* the last element, there's no gap to fill. Removing the last slot first and checking `i < len(s.values)` handles that case without writing back a deleted value.
 </details>
 
 <details><summary>4. How does the LFU cache keep minFreq correct in O(1)?</summary>

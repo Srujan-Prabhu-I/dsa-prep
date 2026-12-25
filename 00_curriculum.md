@@ -3,7 +3,7 @@
 > **Goal.** Clear any DSA round, from college placement filters to the hardest FAANG and startup rounds, by building three capabilities:
 >
 > 1. **Derivation.** Invent a solution to an unseen problem: isolate the brute-force bottleneck, find the structural property that removes it (monotonicity, invariant, dominance, exchange), and prove it or kill it with a counterexample.
-> 2. **Execution.** Write correct, overflow-safe Java from a blank editor inside the complexity budget, and verify it with your own stress-testing harness.
+> 2. **Execution.** Write correct, overflow-safe Go from a blank editor inside the complexity budget, and verify it with your own stress-testing harness.
 > 3. **Selection.** Pick the right technique for a problem with no topic tag, by reading constraints and structure rather than keywords.
 >
 > **Scope.** Absolute mastery of interview DSA, *not* competitive programming. Everything a strong interviewer or a hard OA can reasonably ask is in scope. Things like max-flow, HLD, suffix automata and FFT are covered only well enough to recognise that a problem is out of scope (Ch 37).
@@ -39,7 +39,7 @@ Codeforces ratings are deliberately not a target. A CF 1600–1800 level of *rea
 
 **Recognition comes from interleaving, not keyword tables.** Labeled chapter problems teach the tool. The **Mixed Sets** (one per Part, unlabeled, drawn from *every* chapter so far) teach you to choose. Ch 38 is the final recognition map, built from *structural signals* (e.g. "feasibility is monotone in the answer"), not from words in the statement.
 
-**Java is treated as an instrument.** Overflow, comparator contracts, boxing, collection costs, and recursion depth are drilled up front (Ch 3–4), and a stress-testing harness (Ch 5) is used in every chapter afterwards.
+**Go is treated as an instrument.** Overflow, comparator contracts, slice aliasing, collection costs, and recursion depth are drilled up front (Ch 3–4), and a stress-testing harness (Ch 5) is used in every chapter afterwards.
 
 ---
 
@@ -51,16 +51,16 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 
 | Ch | Title | Tier | Core content |
 | :-- | :--- | :-: | :--- |
-| 01 | [Introduction: Data Structures, Algorithms and ADTs](01_introduction.md) | M | What a data structure and an algorithm are; ADTs versus implementations (Java interfaces versus classes); classifying structures; the design techniques of the book; what a DSA problem looks like |
-| 02 | [Complexity](02_complexity.md) | M | Big-O, Ω, Θ; counting loops, harmonic sums, amortisation, recursion trees, 3ⁿ submasks, hidden Java costs, memory budgets; turning constraints into a budget; the doubling experiment |
-| 03 | [Java for DSA: Essentials and Traps](03_java_for_dsa.md) | M | LeetCode vs OA program shapes, fast input/output (all common input formats), types, arrays, strings, methods, generics, lambdas, records; then where Java silently goes wrong (overflow, division/mod, floating point, boxing, equality, comparators, hash keys, recursion depth) |
-| 04 | [Java Collections for DSA](04_java_collections.md) | M | What each collection costs; lists, deques, priority queues, hash maps and sets, `TreeMap`/`TreeSet`; idioms and traps |
+| 01 | [Introduction: Data Structures, Algorithms and ADTs](01_introduction.md) | M | What a data structure and an algorithm are; ADTs versus implementations (Go interfaces versus types); classifying structures; the design techniques of the book; what a DSA problem looks like |
+| 02 | [Complexity](02_complexity.md) | M | Big-O, Ω, Θ; counting loops, harmonic sums, amortisation, recursion trees, 3ⁿ submasks, hidden Go costs, memory budgets; turning constraints into a budget; the doubling experiment |
+| 03 | [Go for DSA: Essentials and Traps](03_go_for_dsa.md) | M | LeetCode vs OA program shapes, fast input/output (all common input formats), types, slices, strings, functions, generics, closures, structs; then where Go silently goes wrong (overflow, division/mod, floating point, slice aliasing, equality, comparators, hash keys, recursion depth) |
+| 04 | [Go Collections for DSA](04_go_collections.md) | M | What each collection costs; slices, stacks and queues, `container/heap`, maps and sets, an ordered `TreeMap`; idioms and traps |
 
 ### Part I — Building Blocks: Arrays & Strings, Recursion
 
 | Ch | Title | Tier | Core content |
 | :-- | :--- | :-: | :--- |
-| 05 | [Arrays, Strings & Implementation](05_arrays_strings_implementation.md) | M | **From zero:** how arrays and dynamic arrays work (build one); handling fluency: traversal, building/parsing strings, `char` arithmetic, in-place writes, matrix transforms, simulation; the stress harness (brute + generator + checker); I/O drills on CSES |
+| 05 | [Arrays, Strings & Implementation](05_arrays_strings_implementation.md) | M | **From zero:** how arrays and dynamic arrays work (build one); handling fluency: traversal, building/parsing strings, `byte` arithmetic, in-place writes, matrix transforms, simulation; the stress harness (brute + generator + checker); I/O drills on CSES |
 | 06 | [Recursion & Backtracking](06_recursion_and_backtracking.md) | M | **From zero:** base case, call stack, recursion trees; recursion as induction; subsets/permutations/combinations with duplicates; constraint search (N-Queens, Sudoku, word search); pruning; search-tree size estimates |
 
 ### Part II — Linear Structures: the interview core
@@ -75,7 +75,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 | 12 | [Stacks, Queues & Dominance](12_stacks_queues_dominance.md) | M | **From zero:** stack, queue, circular buffer, deque (build them); monotonic stack (next greater, histogram, contribution of minimums), monotonic deque (window max), expression parsing, greedy stack |
 | 13 | [Linked Lists: Pointer Surgery](13_linked_lists.md) | M | **From zero:** singly/doubly linked lists (build one); dummy nodes, reversal (whole/k-group), fast/slow with Floyd's proof, merge/split, copy with random pointer |
 | 14 | [Intervals & Sweep Line](14_intervals_and_sweep.md) | M | Sort by start vs by end and why; merge/insert/intersect; event sweep; min rooms; TreeMap sweeps |
-| 15 | [Heaps & Ordered Sets](15_heaps_and_ordered_sets.md) | M | **From zero:** binary heap (build one, O(n) heapify, heap sort), balanced BSTs behind TreeMap; top-k, k-way merge, two-heap median, lazy deletion, heap-driven simulation |
+| 15 | [Heaps & Ordered Sets](15_heaps_and_ordered_sets.md) | M | **From zero:** binary heap (build one, O(n) heapify, heap sort), balanced BSTs behind ordered maps; top-k, k-way merge, two-heap median, lazy deletion, heap-driven simulation |
 | 16 | [Designing Data Structures](16_designing_data_structures.md) | M | LRU, LFU, AllOne, time-based KV, snapshot array, rate limiter, randomised set, iterators |
 | — | **[Mixed Set II](16b_mixed_set_2.md)** | — | 30 unlabeled problems from Ch 1–16 |
 
@@ -83,7 +83,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 
 | Ch | Title | Tier | Core content |
 | :-- | :--- | :-: | :--- |
-| 17 | [Bit Manipulation](17_bit_manipulation.md) | M | Binary representation and two's complement from zero; XOR algebra, masks as sets, submask enumeration, per-bit contribution, Gray code, bitwise tricks Java gets wrong |
+| 17 | [Bit Manipulation](17_bit_manipulation.md) | M | Binary representation and two's complement from zero; XOR algebra, masks as sets, submask enumeration, per-bit contribution, Gray code, bitwise traps |
 | 18 | [Math for Coding Rounds](18_math.md) | M/S | GCD/LCM, modular arithmetic, fast power, inverse, nCr tables, sieve + SPF, counting (stars & bars, inclusion–exclusion, Catalan), expectation by linearity, minimax games |
 | — | **[Mixed Set III](18b_mixed_set_3.md)** | — | 25 unlabeled, Ch 1–18 |
 
@@ -142,7 +142,7 @@ Tier legend: **M** = must (every interview loop), **S** = should (hard OAs, Goog
 
 | | Title |
 | :-- | :--- |
-| A | [Java Template Library](appendix_a_templates.md): every rebuild target in one file |
+| A | [Go Template Library](appendix_a_templates.md): every rebuild target in one file |
 | B | [Practice Log & Re-solve Schedule](appendix_b_practice_log.md) |
 | C | [The Problem-Solving Method](appendix_c_problem_solving_method.md): read after Ch 16, before Mixed Set II |
 | D | [Proving and Breaking Ideas](appendix_d_proofs_and_counterexamples.md): read before Ch 26 |
@@ -151,19 +151,19 @@ Links point to each chapter's file name; chapters are written in order, to the t
 
 ### 3.1 Starting from zero: the data-structure coverage map
 
-**Prerequisite:** basic Java programming (variables, loops, `if`, methods, arrays, simple classes). **No DSA knowledge is assumed.** Every data structure is introduced from zero before a technique relies on it (Ch 4 shows the Java collection APIs early, as tools): what it is, how it works inside, the cost of each operation and *why*, and then **you implement it yourself** and check it against Java's version with the stress harness. Only after that does the chapter move on to techniques.
+**Prerequisite:** basic Go programming (variables, loops, `if`, functions, slices, simple structs). **No DSA knowledge is assumed.** Every data structure is introduced from zero before a technique relies on it (Ch 4 shows the Go collection tools early, as tools): what it is, how it works inside, the cost of each operation and *why*, and then **you implement it yourself** and check it against Go's version with the stress harness. Only after that does the chapter move on to techniques.
 
-| Structure | Introduced from zero in | You build it yourself | Java's version you then use |
+| Structure | Introduced from zero in | You build it yourself | Go's version you then use |
 | :--- | :--- | :--- | :--- |
-| Array, dynamic array | Ch 5 | Growable `IntList` | `int[]`, `ArrayList` |
-| String, string builder | Ch 3–5 | Manual `char[]` building | `String`, `StringBuilder` |
+| Array, dynamic array | Ch 5 | Growable `IntList` | `[]int`, `append` |
+| String, string builder | Ch 3–5 | Manual `[]byte` building | `string`, `strings.Builder` |
 | Recursion / call stack | Ch 6 | Recursion trees by hand | — |
-| Hash table (set/map) | Ch 7 | Chaining hash map with resizing | `HashMap`, `HashSet` |
-| Sorting algorithms | Ch 9 | Insertion, merge, quick, counting sort | `Arrays.sort`, `Collections.sort` |
-| Stack, queue, deque, circular buffer | Ch 12 | Array-backed stack, circular queue | `ArrayDeque` |
-| Linked list (singly, doubly) | Ch 13 | Full linked list | (rarely `LinkedList`) |
-| Binary heap / priority queue | Ch 15 | Min-heap with sift-up/down, heapify | `PriorityQueue` |
-| Balanced BST / ordered set | Ch 15 (concept), Ch 20 (BST ops) | Plain BST insert/search/delete | `TreeMap`, `TreeSet` |
+| Hash table (set/map) | Ch 7 | Chaining hash map with resizing | `map[K]V`, `map[K]bool` |
+| Sorting algorithms | Ch 9 | Insertion, merge, quick, counting sort | `slices.Sort`, `slices.SortFunc` |
+| Stack, queue, deque, circular buffer | Ch 12 | Array-backed stack, circular queue | slices |
+| Linked list (singly, doubly) | Ch 13 | Full linked list | (rarely `container/list`) |
+| Binary heap / priority queue | Ch 15 | Min-heap with sift-up/down, heapify | `container/heap` |
+| Balanced BST / ordered set | Ch 15 (concept), Ch 20 (BST ops) | Plain BST insert/search/delete | none built in: the `TreeMap` of Ch 4 §6 |
 | Composite designs (LRU, LFU…) | Ch 16 | All of them | — |
 | Binary tree | Ch 19 | Tree from array + all traversals | — |
 | Trie, binary trie | Ch 20 | Both | — |
@@ -225,11 +225,11 @@ Move on only when you can:
 
 | § | Section | Purpose |
 | :-- | :--- | :--- |
-| 0 | **From zero** *(chapters that introduce a structure)* | What the structure is, how it works inside, the cost of each operation and why; you implement it, then compare with Java's version. |
+| 0 | **From zero** *(chapters that introduce a structure)* | What the structure is, how it works inside, the cost of each operation and why; you implement it, then compare with Go's version. |
 | 1 | **Attempt first** | A problem you try *before* reading on (timeboxed). |
 | 2 | **Brute force → bottleneck** | The naive search space, its cost, and the precise repeated or wasted work. |
 | 3 | **The key property** | The structural fact that removes the bottleneck, stated precisely and **proved**. |
-| 4 | **Algorithm & Java** | Clean, overflow-safe code with invariants as comments and complexity stated. |
+| 4 | **Algorithm & Go** | Clean, overflow-safe code with invariants as comments and complexity stated. |
 | 5 | **Where it breaks** | Concrete inputs that kill the technique, and what replaces it. |
 | 6 | **Variations** | Constraint mutations an interviewer will throw (bigger n, online, reconstruct, count instead of optimise…). |
 | 7 | **Recognition** | Structural signals that suggest the property, plus false friends that look similar but aren't. |
@@ -241,7 +241,7 @@ Move on only when you can:
 
 ## 6. Conventions
 
-* **Java 17+** (LeetCode and most OA platforms support it; records need 16+). Where an OA platform is stuck on Java 8, the chapter says so.
+* **Go 1.22+** (range over an integer needs 1.22; `slices`, `maps`, `min` and `max` need 1.21). Ch 3 §18 lists what to check when an OA platform has an older version. CSES has no Go judge: test those programs on your machine.
 * **Intervals are half-open `[l, r)`** unless stated otherwise. Prefix arrays have length `n + 1` with `pre[0] = 0`.
 * **Complexities** are stated as worst-case unless marked *amortised* or *expected*.
 * **Problem references** are LeetCode titles unless marked `CSES` (cses.fi/problemset). Search the exact title on the site; titles are unique.

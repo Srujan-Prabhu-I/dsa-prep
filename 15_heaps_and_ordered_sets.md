@@ -3,7 +3,7 @@
 > **Part II** · Prerequisites: Ch 2, Ch 4 §4–6, Ch 9, Ch 13 (for merging lists)
 > **Problems:** 7 worked (1 ★) · 8 practice · 3 stretch
 
-Many problems repeatedly ask the same question of a changing collection: *what is the smallest (or largest) right now?* Sorting answers it once, but the collection keeps changing: new tasks arrive, finished ones leave, the window slides. Re-sorting every time is O(n log n) per question. A **heap** answers "the smallest" in O(1) and absorbs each change in O(log n). An **ordered set** (`TreeMap`/`TreeSet`) does more, adding arbitrary deletion and nearest-value queries, for a larger constant.
+Many problems repeatedly ask the same question of a changing collection: *what is the smallest (or largest) right now?* Sorting answers it once, but the collection keeps changing: new tasks arrive, finished ones leave, the window slides. Re-sorting every time is O(n log n) per question. A **heap** answers "the smallest" in O(1) and absorbs each change in O(log n). An **ordered set** (the `TreeMap` of Ch 4 §6) does more, adding arbitrary deletion and nearest-value queries, for a larger constant.
 
 This chapter builds a heap from scratch, then covers the five patterns where interviews use heaps: the top-k, merging sorted sources, two heaps for a median, deletions in a sliding window, and greedy scheduling.
 
@@ -74,70 +74,72 @@ Building a heap from n elements with n inserts costs O(n log n). Faster: put eve
 
 ### Worked P0 *(custom)* · Build a binary min-heap
 
-```java
-final class MinHeap {
-    private int[] a = new int[16];
-    private int size = 0;                      // the heap is a[0, size)
+```go
+type MinHeap struct {
+	a []int
+}
 
-    void push(int x) {
-        if (size == a.length) a = Arrays.copyOf(a, size * 2);
-        a[size] = x;
-        siftUp(size++);
-    }
+func (h *MinHeap) Push(x int) {
+	h.a = append(h.a, x)
+	h.siftUp(len(h.a) - 1)
+}
 
-    int peek() {
-        if (size == 0) throw new NoSuchElementException();
-        return a[0];
-    }
+func (h *MinHeap) Peek() int { return h.a[0] } // panics if the heap is empty
 
-    int pop() {
-        if (size == 0) throw new NoSuchElementException();
-        int min = a[0];
-        a[0] = a[--size];                      // move the last element to the root,
-        siftDown(0);                           // and let it sink to its place
-        return min;
-    }
+func (h *MinHeap) Pop() int {
+	smallest := h.a[0]
+	last := len(h.a) - 1
+	h.a[0] = h.a[last] // move the last element to the root,
+	h.a = h.a[:last]
+	h.siftDown(0) // and let it sink to its place
+	return smallest
+}
 
-    int size() { return size; }
+func (h *MinHeap) Size() int { return len(h.a) }
 
-    private void siftUp(int i) {
-        while (i > 0) {
-            int parent = (i - 1) / 2;
-            if (a[parent] <= a[i]) break;      // the heap property holds: done
-            swap(i, parent);
-            i = parent;
-        }
-    }
+func (h *MinHeap) siftUp(i int) {
+	for i > 0 {
+		parent := (i - 1) / 2
+		if h.a[parent] <= h.a[i] { // the heap property holds: done
+			return
+		}
+		h.a[i], h.a[parent] = h.a[parent], h.a[i]
+		i = parent
+	}
+}
 
-    private void siftDown(int i) {
-        while (true) {
-            int left = 2 * i + 1, right = left + 1, smallest = i;
-            if (left < size && a[left] < a[smallest]) smallest = left;
-            if (right < size && a[right] < a[smallest]) smallest = right;
-            if (smallest == i) break;          // both children are larger: done
-            swap(i, smallest);
-            i = smallest;
-        }
-    }
+func (h *MinHeap) siftDown(i int) {
+	for {
+		left, right, smallest := 2*i+1, 2*i+2, i
+		if left < len(h.a) && h.a[left] < h.a[smallest] {
+			smallest = left
+		}
+		if right < len(h.a) && h.a[right] < h.a[smallest] {
+			smallest = right
+		}
+		if smallest == i { // both children are larger: done
+			return
+		}
+		h.a[i], h.a[smallest] = h.a[smallest], h.a[i]
+		i = smallest
+	}
+}
 
-    private void swap(int i, int j) { int t = a[i]; a[i] = a[j]; a[j] = t; }
-
-    static MinHeap heapify(int[] values) {     // O(n)
-        MinHeap h = new MinHeap();
-        h.a = Arrays.copyOf(values, Math.max(16, values.length));
-        h.size = values.length;
-        for (int i = h.size / 2 - 1; i >= 0; i--) h.siftDown(i);   // every parent, bottom-up
-        return h;
-    }
+func heapify(values []int) *MinHeap { // O(n)
+	h := &MinHeap{a: slices.Clone(values)}
+	for i := len(h.a)/2 - 1; i >= 0; i-- { // every parent, bottom-up
+		h.siftDown(i)
+	}
+	return h
 }
 ```
 
-Verify it against `PriorityQueue<Integer>` with 100 000 random push/pop/peek operations, using the Ch 5 harness pattern.
+Verify it against the `Heap[int]` of Ch 4 §4 with 100 000 random push/pop/peek operations, using the Ch 5 harness pattern.
 
 **Heap sort** falls out for free: heapify (O(n)), then pop n times (O(n log n)). Done in place with a max-heap, it sorts in O(n log n) worst case with O(1) extra space. That's merge sort's guarantee without its buffer, at the cost of stability and cache-friendliness.
 
-**Java's `PriorityQueue`** is exactly this structure, generic over a comparator (Ch 4 §4). Remember its limits:
-* `remove(x)` and `contains(x)` are O(n) scans;
+**Go's `container/heap`** is exactly this algorithm. You supply the storage and the comparison, which is what the book's `Heap[T]` template does (Ch 4 §4). Remember its limits:
+* finding or removing an arbitrary element x is an O(n) scan;
 * iteration order isn't sorted;
 * it has no "decrease the priority of x" operation. Insert a new entry and ignore the stale one (lazy deletion, §4).
 
@@ -146,16 +148,16 @@ Verify it against `PriorityQueue<Integer>` with 100 000 random push/pop/peek ope
 | Belief | Reality |
 | :--- | :--- |
 | "A heap is a sorted array" | Only the root is guaranteed; siblings and cousins are in no particular order |
-| "Printing a `PriorityQueue` shows its elements in order" | It prints the array order. Pop repeatedly to get sorted order |
-| "`new PriorityQueue<>()` gives the largest first" | It's a **min**-heap. For a max-heap, use `Collections.reverseOrder()` or a comparator |
+| "Looping over `h.items` gives the elements in order" | It gives the array order. Pop repeatedly to get sorted order |
+| "A max-heap needs different code" | Only the comparison changes: `return a > b` in `less` |
 | "Building a heap from n elements is O(n log n)" | n pushes are; heapify (§0.3) is O(n) |
 | "Changing an element's priority in place is fine" | The heap doesn't notice, and its order breaks. Remove and re-insert, or use lazy deletion |
 
-### 0.4 Ordered sets: what `TreeMap` is underneath
+### 0.4 Ordered sets: what a `TreeMap` is underneath
 
-A `TreeMap` / `TreeSet` is a **balanced binary search tree**. Its elements are arranged so that walking the tree in a particular order visits them sorted, and its height is kept at O(log n) by automatic rebalancing. Ch 20 builds binary search trees and explains why balance matters. For now, the contract is what counts:
+An ordered map or set is a **balanced binary search tree**. Go's library doesn't have one, so the book uses its own `TreeMap` (Ch 4 §6); Java and C++ have theirs built in. Its elements are arranged so that walking the tree in a particular order visits them sorted, and its height is kept at O(log n) (automatic rebalancing in the libraries, random priorities in ours). Ch 20 builds binary search trees and explains why balance matters. For now, the contract is what counts:
 
-| Need | Heap (`PriorityQueue`) | Ordered set (`TreeMap` / `TreeSet`) |
+| Need | Heap (`Heap[T]`) | Ordered set (`TreeMap`) |
 | :--- | :--- | :--- |
 | Minimum *or* maximum | O(1) peek (one end only) | O(log n), **both ends** |
 | Insert, remove the min | O(log n) | O(log n) |
@@ -170,7 +172,7 @@ A `TreeMap` / `TreeSet` is a **balanced binary search tree**. Its elements are a
 
 ## 1. Attempt first ★
 
-> **[Kth Largest Element in a Stream](https://leetcode.com/problems/kth-largest-element-in-a-stream/) (15 minutes).** Design a class that receives numbers one at a time and, after each one, returns the k-th largest number seen so far. Sorting everything after every number is too slow.
+> **[Kth Largest Element in a Stream](https://leetcode.com/problems/kth-largest-element-in-a-stream/) (15 minutes).** Design a type that receives numbers one at a time and, after each one, returns the k-th largest number seen so far. Sorting everything after every number is too slow.
 
 ---
 
@@ -180,21 +182,27 @@ A `TreeMap` / `TreeSet` is a **balanced binary search tree**. Its elements are a
 
 The k-th largest of everything seen so far is the **smallest of the k largest**. So keep exactly the k largest values in a **min-heap**. Its root is the answer, and when a new value arrives, the root is the one to evict.
 
-```java
-class KthLargest {
-    private final PriorityQueue<Integer> topK = new PriorityQueue<>();   // min-heap holding the k largest so far
-    private final int k;
+```go
+// uses Heap (Ch 4 §4)
+type KthLargest struct {
+	k    int
+	topK *Heap[int] // min-heap holding the k largest so far
+}
 
-    public KthLargest(int k, int[] nums) {
-        this.k = k;
-        for (int x : nums) add(x);
-    }
+func Constructor(k int, nums []int) KthLargest {
+	h := KthLargest{k, &Heap[int]{less: func(a, b int) bool { return a < b }}}
+	for _, x := range nums {
+		h.Add(x)
+	}
+	return h
+}
 
-    public int add(int val) {
-        topK.offer(val);
-        if (topK.size() > k) topK.poll();     // the smallest of k + 1 values can never be the k-th largest again
-        return topK.peek();
-    }
+func (h *KthLargest) Add(val int) int {
+	heap.Push(h.topK, val)
+	if h.topK.Len() > h.k {
+		heap.Pop(h.topK) // the smallest of k + 1 values can never be the k-th largest again
+	}
+	return h.topK.items[0]
 }
 ```
 
@@ -214,18 +222,26 @@ O(log k) per value and O(k) space. That's far better than sorting when k is much
 
 The next node of the result is **the smallest of the k current heads**. Keep those heads in a heap. Pop the smallest, append it, and push its successor:
 
-```java
-public ListNode mergeKLists(ListNode[] lists) {
-    PriorityQueue<ListNode> heads = new PriorityQueue<>((x, y) -> Integer.compare(x.val, y.val));
-    for (ListNode head : lists) if (head != null) heads.offer(head);
-    ListNode dummy = new ListNode(0), tail = dummy;          // Ch 13's dummy-node habit
-    while (!heads.isEmpty()) {
-        ListNode smallest = heads.poll();                     // the smallest remaining node overall
-        tail.next = smallest;
-        tail = smallest;
-        if (smallest.next != null) heads.offer(smallest.next);   // its successor joins the frontier
-    }
-    return dummy.next;
+```go
+// uses Heap (Ch 4 §4)
+func mergeKLists(lists []*ListNode) *ListNode {
+	heads := &Heap[*ListNode]{less: func(a, b *ListNode) bool { return a.Val < b.Val }}
+	for _, head := range lists {
+		if head != nil {
+			heap.Push(heads, head)
+		}
+	}
+	dummy := &ListNode{} // Ch 13's dummy-node habit
+	tail := dummy
+	for heads.Len() > 0 {
+		smallest := heap.Pop(heads).(*ListNode) // the smallest remaining node overall
+		tail.Next = smallest
+		tail = smallest
+		if smallest.Next != nil {
+			heap.Push(heads, smallest.Next) // its successor joins the frontier
+		}
+	}
+	return dummy.Next
 }
 ```
 
@@ -241,19 +257,24 @@ There are n₁ · n₂ pairs, too many to generate. But look at them as a grid: 
 * Start the frontier with `(i, 0)` for each row. Only the first k rows matter: row k and below sit behind at least k pairs with smaller or equal sums.
 * Pop the smallest pair, output it, and push the next pair in its row, `(i, j + 1)`.
 
-```java
-public List<List<Integer>> kSmallestPairs(int[] nums1, int[] nums2, int k) {
-    // Entries are {i, j}. Sums are within ±2·10^9, which still fits in int.
-    PriorityQueue<int[]> frontier = new PriorityQueue<>((p, q) ->
-            Integer.compare(nums1[p[0]] + nums2[p[1]], nums1[q[0]] + nums2[q[1]]));
-    for (int i = 0; i < Math.min(k, nums1.length); i++) frontier.offer(new int[] {i, 0});
-    List<List<Integer>> result = new ArrayList<>();
-    while (result.size() < k && !frontier.isEmpty()) {
-        int[] p = frontier.poll();
-        result.add(List.of(nums1[p[0]], nums2[p[1]]));
-        if (p[1] + 1 < nums2.length) frontier.offer(new int[] {p[0], p[1] + 1});   // the next pair in this row
-    }
-    return result;
+```go
+// uses Heap (Ch 4 §4)
+func kSmallestPairs(nums1 []int, nums2 []int, k int) [][]int {
+	type pair struct{ i, j int }
+	sum := func(p pair) int { return nums1[p.i] + nums2[p.j] }
+	frontier := &Heap[pair]{less: func(p, q pair) bool { return sum(p) < sum(q) }}
+	for i := 0; i < min(k, len(nums1)); i++ {
+		heap.Push(frontier, pair{i, 0})
+	}
+	result := [][]int{}
+	for len(result) < k && frontier.Len() > 0 {
+		p := heap.Pop(frontier).(pair)
+		result = append(result, []int{nums1[p.i], nums2[p.j]})
+		if p.j+1 < len(nums2) {
+			heap.Push(frontier, pair{p.i, p.j + 1}) // the next pair in this row
+		}
+	}
+	return result
 }
 ```
 
@@ -273,24 +294,37 @@ The median splits the data into a **smaller half** and a **larger half**. Keep e
 
 > **Invariants:** every value in `low` ≤ every value in `high`, and `low` has the same number of elements as `high`, or exactly one more. The median is then `low`'s top (odd count), or the average of the two tops (even count).
 
-```java
-class MedianFinder {
-    private final PriorityQueue<Integer> low = new PriorityQueue<>(Collections.reverseOrder());   // max-heap
-    private final PriorityQueue<Integer> high = new PriorityQueue<>();                            // min-heap
+```go
+// uses Heap (Ch 4 §4)
+type MedianFinder struct {
+	low  *Heap[int] // max-heap
+	high *Heap[int] // min-heap
+}
 
-    public void addNum(int num) {
-        low.offer(num);
-        high.offer(low.poll());               // move low's largest up: restores "low <= high"
-        if (high.size() > low.size()) low.offer(high.poll());   // restore the size rule
-    }
+func Constructor() MedianFinder {
+	return MedianFinder{
+		low:  &Heap[int]{less: func(a, b int) bool { return a > b }},
+		high: &Heap[int]{less: func(a, b int) bool { return a < b }},
+	}
+}
 
-    public double findMedian() {
-        return low.size() > high.size() ? low.peek() : (low.peek() + (double) high.peek()) / 2.0;
-    }
+func (m *MedianFinder) AddNum(num int) {
+	heap.Push(m.low, num)
+	heap.Push(m.high, heap.Pop(m.low)) // move low's largest up: restores "low <= high"
+	if m.high.Len() > m.low.Len() {    // restore the size rule
+		heap.Push(m.low, heap.Pop(m.high))
+	}
+}
+
+func (m *MedianFinder) FindMedian() float64 {
+	if m.low.Len() > m.high.Len() {
+		return float64(m.low.items[0])
+	}
+	return float64(m.low.items[0]+m.high.items[0]) / 2
 }
 ```
 
-O(log n) per insert and O(1) per query. The `(double)` cast keeps the sum of two large `int`s from overflowing.
+O(log n) per insert and O(1) per query. Convert to `float64` **before** dividing, or integer division drops the `.5`.
 
 ### Worked P4 · [Sliding Window Median](https://leetcode.com/problems/sliding-window-median/)
 
@@ -298,58 +332,87 @@ O(log n) per insert and O(1) per query. The `(double)` cast keeps the sum of two
 
 Now elements also **leave**, and they can leave from either half. A heap can't remove an arbitrary element efficiently. There are two standard fixes:
 * **Lazy deletion.** Leave departed elements inside the heaps, record them in a "to delete" count map, and discard them only when they reach a heap's top. Keep separate counts of the *valid* sizes. It's fiddly, but it's the general pattern. Stock Price Fluctuation (practice) and Dijkstra (Ch 23) both use it.
-* **Ordered sets** for the two halves, which support O(log n) arbitrary removal directly. This is simpler to get right in Java.
+* **Ordered sets** for the two halves, which support O(log n) arbitrary removal directly. This is simpler to get right once you have the `TreeMap` of Ch 4 §6.
 
-**Lazy deletion, written out.** A `PriorityQueue` plus a map of "copies still to discard". `remove(x)` only records the debt; `prune()` pays it when a deleted value reaches the top, which is the only place it could ever be noticed:
+**Lazy deletion, written out.** A heap plus a map of "copies still to discard". `Remove(x)` only records the debt; `prune()` pays it when a deleted value reaches the top, which is the only place it could ever be noticed:
 
-```java
-// A min-heap with remove(x), all operations O(log n) amortised.
-final class LazyHeap {
-    private final PriorityQueue<Integer> heap = new PriorityQueue<>();
-    private final Map<Integer, Integer> toDelete = new HashMap<>();   // value -> copies still to discard
-    private int size = 0;                                             // valid elements only
+```go
+// uses Heap (Ch 4 §4)
+// A min-heap with Remove(x), all operations O(log n) amortised.
+type LazyHeap struct {
+	heap     *Heap[int]
+	toDelete map[int]int // value -> copies still to discard
+	size     int         // valid elements only
+}
 
-    void add(int x)    { heap.offer(x); size++; }
-    void remove(int x) { toDelete.merge(x, 1, Integer::sum); size--; } // x must currently be present
-    int peek()         { prune(); return heap.peek(); }
-    int poll()         { prune(); size--; return heap.poll(); }
-    int size()         { return size; }
+func NewLazyHeap() *LazyHeap {
+	return &LazyHeap{heap: &Heap[int]{less: func(a, b int) bool { return a < b }}, toDelete: map[int]int{}}
+}
 
-    private void prune() {                        // discard deleted copies sitting on top
-        while (!heap.isEmpty()) {
-            Integer top = heap.peek(), pending = toDelete.get(top);
-            if (pending == null) return;          // the top is a valid element
-            heap.poll();
-            if (pending == 1) toDelete.remove(top); else toDelete.put(top, pending - 1);
-        }
-    }
+func (h *LazyHeap) Add(x int) {
+	heap.Push(h.heap, x)
+	h.size++
+}
+
+func (h *LazyHeap) Remove(x int) { // x must currently be present
+	h.toDelete[x]++
+	h.size--
+}
+
+func (h *LazyHeap) Peek() int {
+	h.prune()
+	return h.heap.items[0]
+}
+
+func (h *LazyHeap) Poll() int {
+	h.prune()
+	h.size--
+	return heap.Pop(h.heap).(int)
+}
+
+func (h *LazyHeap) Size() int { return h.size }
+
+func (h *LazyHeap) prune() { // discard deleted copies sitting on top
+	for h.heap.Len() > 0 && h.toDelete[h.heap.items[0]] > 0 {
+		h.toDelete[h.heap.items[0]]--
+		heap.Pop(h.heap)
+	}
 }
 ```
 
-**Why it's correct:** a deleted copy that's still buried can't affect `peek` or `poll`; only the top matters, and `prune` cleans the top before anyone reads it. **Why it's fast:** each value enters the heap once and leaves it once (either as a real `poll` or in `prune`), so the total work is O(log n) per operation, amortised. **Keep `size` yourself:** `heap.size()` still counts the buried, deleted copies. Dijkstra's "skip stale entries" (Ch 23) is the same idea without the map: a stale entry is recognised by comparing it with `dist[]`.
+**Why it's correct:** a deleted copy that's still buried can't affect `Peek` or `Poll`; only the top matters, and `prune` cleans the top before anyone reads it. **Why it's fast:** each value enters the heap once and leaves it once (either as a real `Poll` or in `prune`), so the total work is O(log n) per operation, amortised. **Keep `size` yourself:** the inner heap's `Len()` still counts the buried, deleted copies. Dijkstra's "skip stale entries" (Ch 23) is the same idea without the map: a stale entry is recognised by comparing it with `dist[]`.
 
 With ordered sets, store **indices**, and compare them by value, breaking ties by index. Then equal values stay distinct elements (Ch 4 §6's comparator-equality trap).
 
-```java
-public double[] medianSlidingWindow(int[] nums, int k) {
-    Comparator<Integer> byValue = (i, j) -> nums[i] != nums[j] ? Integer.compare(nums[i], nums[j])
-                                                               : Integer.compare(i, j);
-    TreeSet<Integer> low = new TreeSet<>(byValue), high = new TreeSet<>(byValue);   // indices
-    double[] result = new double[nums.length - k + 1];
-    for (int i = 0; i < nums.length; i++) {
-        if (i >= k) {                                         // the element leaving the window
-            int out = i - k;
-            if (!low.remove(out)) high.remove(out);
-        }
-        low.add(i);
-        high.add(low.pollLast());                             // keep every value in low <= every value in high
-        while (high.size() > low.size()) low.add(high.pollFirst());   // low has the same size, or one more
-        if (i >= k - 1) {
-            result[i - k + 1] = (k % 2 == 1) ? nums[low.last()]
-                    : ((double) nums[low.last()] + nums[high.first()]) / 2.0;
-        }
-    }
-    return result;
+```go
+// uses TreeMap (Ch 4 §6)
+func medianSlidingWindow(nums []int, k int) []float64 {
+	byValue := func(i, j int) int { return cmp.Or(cmp.Compare(nums[i], nums[j]), cmp.Compare(i, j)) }
+	low, high := NewTreeMap[int, bool](byValue), NewTreeMap[int, bool](byValue) // used as sets of indices
+	move := func(i int, from, to *TreeMap[int, bool]) {
+		from.Delete(i)
+		to.Put(i, true)
+	}
+	result := []float64{}
+	for i := range nums {
+		if i >= k && !low.Delete(i-k) { // the element leaving the window
+			high.Delete(i - k)
+		}
+		low.Put(i, true)
+		move(low.Max().Key, low, high) // keep every value in low <= every value in high
+		for high.Len() > low.Len() {   // low has the same size, or one more
+			move(high.Min().Key, high, low)
+		}
+		if i < k-1 {
+			continue
+		}
+		median := float64(nums[low.Max().Key])
+		if k%2 == 0 {
+			median = (median + float64(nums[high.Min().Key])) / 2
+		}
+		result = append(result, median)
+	}
+	return result
 }
 ```
 
@@ -369,17 +432,22 @@ Let `f` be the highest frequency and `m` the number of tasks that have it.
 * **Lower bound.** The most frequent task runs f times, with at least n units between consecutive runs. That takes at least `(f − 1)(n + 1) + 1` units. Each of the other m − 1 tasks with frequency f also needs a slot after the last "frame" begins, so the time is at least **`(f − 1)(n + 1) + m`**. It's also at least the **number of tasks**, since each takes a unit.
 * **Achievable.** Lay out f frames of n + 1 slots (the last frame has only m). Put the most frequent tasks first in each frame, then fill the remaining slots *column by column* with the other tasks, most frequent first. Copies of a task in consecutive frames sit at least a frame apart, so the cooldown holds. If there are more tasks than slots, widen the frames. Then no slot is ever idle, and the time is exactly the number of tasks.
 
-```java
-public int leastInterval(char[] tasks, int n) {
-    int[] count = new int[26];
-    for (char t : tasks) count[t - 'A']++;
-    int maxFreq = 0, tasksWithMax = 0;
-    for (int c : count) {
-        if (c > maxFreq) { maxFreq = c; tasksWithMax = 1; }
-        else if (c == maxFreq) tasksWithMax++;
-    }
-    int framed = (maxFreq - 1) * (n + 1) + tasksWithMax;   // forced by the most frequent tasks
-    return Math.max(framed, tasks.length);                  // overflow case: no idling needed at all
+```go
+func leastInterval(tasks []byte, n int) int {
+	var count [26]int
+	for _, t := range tasks {
+		count[t-'A']++
+	}
+	maxFreq, tasksWithMax := 0, 0
+	for _, c := range count {
+		if c > maxFreq {
+			maxFreq, tasksWithMax = c, 1
+		} else if c == maxFreq {
+			tasksWithMax++
+		}
+	}
+	framed := (maxFreq-1)*(n+1) + tasksWithMax // forced by the most frequent tasks
+	return max(framed, len(tasks))             // overflow case: no idling needed at all
 }
 ```
 
@@ -391,9 +459,9 @@ public int leastInterval(char[] tasks, int n) {
 
 | Situation | Problem | Instead |
 | :--- | :--- | :--- |
-| Delete or update an arbitrary element | O(n) in `PriorityQueue` | Lazy deletion (§4), or an ordered set |
+| Delete or update an arbitrary element | O(n) in a heap | Lazy deletion (§4), or an ordered set |
 | Need the **k-th** element, not the top | A heap only exposes its root | Two heaps (median), an ordered set, or a Fenwick tree over values (Ch 34) |
-| Need nearest values (floor / ceiling) | A heap has no order beyond the root | `TreeMap` / `TreeSet` |
+| Need nearest values (floor / ceiling) | A heap has no order beyond the root | A `TreeMap`, or a sorted slice (Ch 4 §6) |
 | Static top-k | The heap costs O(n log k) | Quickselect O(n) (Ch 9), or buckets if the keys are small (Ch 9 §4) |
 | A priority changes after insertion | Corrupts the heap silently (Ch 4 §4) | Reinsert and skip stale entries |
 
@@ -431,12 +499,12 @@ public int leastInterval(char[] tasks, int n) {
 | Trap | Fix |
 | :--- | :--- |
 | A min-heap where a max-heap was needed, or vice versa | Say the eviction rule out loud: "the k largest → evict the smallest → min-heap" |
-| A subtracting comparator (`(a, b) -> a - b`) | `Integer.compare` / `Long.compare` |
+| Calling `h.Push(x)` / `h.Pop()` directly | `heap.Push(h, x)` / `heap.Pop(h)`: the package functions keep the order (Ch 4 §4) |
 | Mutating an element that is already in the heap | Reinsert it; skip stale entries |
-| `int x = pq.poll()` on an empty heap | Check `isEmpty()` first |
-| A `TreeSet` comparator without a tie-break | Equal values vanish. Break ties by index |
-| Overflowing an average of two `int`s | Cast to `double` (or `long`) before adding |
-| Expecting `PriorityQueue` iteration or `toString()` to be sorted | Poll repeatedly |
+| `heap.Pop(pq)` or `pq.items[0]` on an empty heap | Both panic; check `pq.Len() > 0` first |
+| A `TreeMap` comparator without a tie-break | Equal values vanish. Break ties by index |
+| `(a + b) / 2` for a median | Integer division drops the `.5`; convert to `float64` before dividing |
+| Expecting `pq.items` to be sorted | Pop repeatedly |
 
 ---
 
@@ -455,14 +523,14 @@ public int leastInterval(char[] tasks, int n) {
 
 <details><summary>Nudges</summary>
 
-1. Ugly II: every ugly number is 2×, 3× or 5× a smaller one. Use a min-heap of candidates plus a set to skip duplicates (or three pointers into the list built so far). Use `long`.
+1. Ugly II: every ugly number is 2×, 3× or 5× a smaller one. Use a min-heap of candidates plus a set to skip duplicates (or three pointers into the list built so far).
 2. Reorganize: it's impossible if some letter appears more than ⌈n/2⌉ times. Otherwise place the most frequent letter that differs from the previous one; a max-heap of (count, letter).
 3. CPU: sort the tasks by arrival time. When the CPU is free, push every task that has arrived into a heap ordered by (processing time, index). If none has arrived, jump ahead in time.
-4. Servers: two heaps. Free servers ordered by (weight, index); busy servers ordered by (free time, weight, index). Use `long` time.
+4. Servers: two heaps. Free servers ordered by (weight, index); busy servers ordered by (free time, weight, index).
 5. Furthest Building: use ladders on the k largest climbs, bricks on the rest. Keep a min-heap of the climbs given ladders; when there are too many, convert the smallest to bricks.
-6. Subsequence Score: sort the pairs by `nums2` descending. With each `nums2` as the minimum, you want the largest k `nums1` values seen so far: a min-heap of size k plus a running sum (`long`).
+6. Subsequence Score: sort the pairs by `nums2` descending. With each `nums2` as the minimum, you want the largest k `nums1` values seen so far: a min-heap of size k plus a running sum.
 7. Stock Price: a map from timestamp to price (corrections overwrite), plus max and min heaps of (price, timestamp). Discard heap tops whose price no longer matches the map (lazy deletion).
-8. Number Container: a map index → number, plus a map number → `TreeSet` of indices. Changing an index removes it from the old number's set.
+8. Number Container: a map index → number, plus a map number → min-heap of indices. Skip an index at the top if it no longer holds that number.
 9. Stretch, IPO: sort the projects by capital. Push every affordable project's profit into a max-heap and take the largest k times.
 10. Stretch, Smallest Range: a frontier with one element per list, plus the current maximum. The range is [heap min, max]. Advance the list the minimum came from, and stop when any list runs out.
 11. Stretch, Meeting Rooms III: sort the meetings by start. Free rooms by number; busy rooms by (end time, room). A meeting that must wait is delayed until the earliest room frees up, and keeps its duration.
@@ -470,38 +538,40 @@ public int leastInterval(char[] tasks, int n) {
 
 <details><summary>Key</summary>
 
-Ugly II → P2 frontier · Reorganize → P5 · Single-Threaded CPU → heap-driven simulation · Servers → two heaps over time · Furthest Building → a regret heap (keep ladders for the largest climbs) · Subsequence Score → sort + P1 · Stock Price → P4 lazy deletion · Number Container → map of TreeSets (§0.4) · IPO → sort + a heap of the affordable projects · Smallest Range → P2 with max tracking · Meeting Rooms III → two-heap simulation
+Ugly II → P2 frontier · Reorganize → P5 · Single-Threaded CPU → heap-driven simulation · Servers → two heaps over time · Furthest Building → a regret heap (keep ladders for the largest climbs) · Subsequence Score → sort + P1 · Stock Price → P4 lazy deletion · Number Container → map of heaps with lazy deletion (§4) · IPO → sort + a heap of the affordable projects · Smallest Range → P2 with max tracking · Meeting Rooms III → two-heap simulation
 </details>
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); design problems are the full class. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode; design problems are the full type. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Ugly Number II</summary>
 
-**Idea.** Every ugly number except 1 is 2×, 3× or 5× a smaller ugly number. So run a frontier (P2): a min-heap of ugly numbers found but not yet taken. Pop the smallest, which is the next ugly number in order, and push its three multiples. A `HashSet` stops the same number from entering twice.
+**Idea.** Every ugly number except 1 is 2×, 3× or 5× a smaller ugly number. So run a frontier (P2): a min-heap of ugly numbers found but not yet taken. Pop the smallest, which is the next ugly number in order, and push its three multiples. A set stops the same number from entering twice.
 
-```java
-public int nthUglyNumber(int n) {
-    PriorityQueue<Long> frontier = new PriorityQueue<>();   // ugly numbers found but not yet taken
-    Set<Long> seen = new HashSet<>();                       // everything ever put in the frontier
-    frontier.offer(1L);
-    seen.add(1L);
-    long ugly = 1;
-    for (int i = 0; i < n; i++) {
-        ugly = frontier.poll();                             // the (i + 1)-th smallest ugly number
-        for (long factor : new long[] {2, 3, 5}) {
-            long next = ugly * factor;
-            if (seen.add(next)) frontier.offer(next);       // add() is false for a repeat like 6 = 2·3 = 3·2
-        }
-    }
-    return (int) ugly;
+```go
+// uses Heap (Ch 4 §4)
+func nthUglyNumber(n int) int {
+	frontier := &Heap[int]{less: func(a, b int) bool { return a < b }} // ugly numbers found but not yet taken
+	seen := map[int]bool{1: true}                                      // everything ever put in the frontier
+	heap.Push(frontier, 1)
+	ugly := 1
+	for range n {
+		ugly = heap.Pop(frontier).(int) // the next smallest ugly number
+		for _, factor := range []int{2, 3, 5} {
+			if next := ugly * factor; !seen[next] { // a repeat like 6 = 2·3 = 3·2 is skipped
+				seen[next] = true
+				heap.Push(frontier, next)
+			}
+		}
+	}
+	return ugly
 }
 ```
 
 **Complexity:** O(n log n) time, O(n) space.
 
-**Trap:** Without the set, 6 enters as 2·3 and again as 3·2, and you count it twice. The values pushed run past `int` (the 1690th ugly number is 2 123 366 400, and the frontier holds 5× that), so the heap holds `long`. Test `n = 1` → 1 and `n = 1690`.
+**Trap:** Without the set, 6 enters as 2·3 and again as 3·2, and you count it twice. The values pushed run past 32 bits (the 1690th ugly number is 2 123 366 400, and the frontier holds 5× that); Go's `int` is fine. Test `n = 1` → 1 and `n = 1690`.
 
 </details>
 
@@ -509,26 +579,35 @@ public int nthUglyNumber(int n) {
 
 **Idea.** First the impossible case: a letter with more than ⌈n/2⌉ copies can't be spread out. Otherwise place letters one at a time, always the most frequent remaining one that differs from the letter just placed. The just-placed letter is **held out of the heap** for one step, so the heap's top is automatically a different letter.
 
-```java
-public String reorganizeString(String s) {
-    int[] count = new int[26];
-    for (char c : s.toCharArray()) count[c - 'a']++;
-    PriorityQueue<int[]> heap = new PriorityQueue<>((p, q) ->      // {count, letter}, most frequent first
-            p[0] != q[0] ? Integer.compare(q[0], p[0]) : Integer.compare(p[1], q[1]));
-    for (int letter = 0; letter < 26; letter++) {
-        if (count[letter] > (s.length() + 1) / 2) return "";       // more than ⌈n/2⌉ copies: impossible
-        if (count[letter] > 0) heap.offer(new int[] {count[letter], letter});
-    }
-    StringBuilder sb = new StringBuilder();
-    int[] held = null;                       // the letter just placed: kept out of the heap for one step
-    while (!heap.isEmpty()) {
-        int[] top = heap.poll();             // the most frequent letter that differs from the last one
-        sb.append((char) ('a' + top[1]));
-        top[0]--;
-        if (held != null && held[0] > 0) heap.offer(held);   // the previous letter may be used again
-        held = top;
-    }
-    return sb.length() == s.length() ? sb.toString() : "";
+```go
+// uses Heap (Ch 4 §4)
+func reorganizeString(s string) string {
+	var count [26]int
+	for i := 0; i < len(s); i++ {
+		count[s[i]-'a']++
+	}
+	type entry struct{ count, letter int }
+	pq := &Heap[entry]{less: func(a, b entry) bool { return a.count > b.count }} // most frequent first
+	for letter, c := range count {
+		if c > (len(s)+1)/2 { // more than ⌈n/2⌉ copies: impossible
+			return ""
+		}
+		if c > 0 {
+			heap.Push(pq, entry{c, letter})
+		}
+	}
+	result := []byte{}
+	held := entry{} // the letter just placed: kept out of the heap for one step
+	for pq.Len() > 0 {
+		top := heap.Pop(pq).(entry) // the most frequent letter that differs from the last one
+		result = append(result, byte('a'+top.letter))
+		top.count--
+		if held.count > 0 { // the previous letter may be used again
+			heap.Push(pq, held)
+		}
+		held = top
+	}
+	return string(result)
 }
 ```
 
@@ -542,33 +621,42 @@ public String reorganizeString(String s) {
 
 **Idea.** A heap-driven simulation. Sort the task indices by arrival time. Whenever the CPU is free, push every task that has arrived into a heap ordered by (processing time, index), and run the top one to completion. If nothing has arrived yet, jump the clock to the next arrival instead of ticking one second at a time.
 
-```java
-public int[] getOrder(int[][] tasks) {
-    int n = tasks.length;
-    Integer[] byArrival = new Integer[n];                  // task indices, sorted by enqueue time
-    for (int i = 0; i < n; i++) byArrival[i] = i;
-    Arrays.sort(byArrival, (x, y) -> Integer.compare(tasks[x][0], tasks[y][0]));
-    PriorityQueue<Integer> ready = new PriorityQueue<>((x, y) ->   // shortest processing time, then smallest index
-            tasks[x][1] != tasks[y][1] ? Integer.compare(tasks[x][1], tasks[y][1]) : Integer.compare(x, y));
-    int[] order = new int[n];
-    long time = 0;                                         // can reach ~10^5 · 10^9: long
-    int next = 0, done = 0;
-    while (done < n) {
-        if (ready.isEmpty() && time < tasks[byArrival[next]][0]) {
-            time = tasks[byArrival[next]][0];              // CPU idle: jump ahead to the next arrival
-        }
-        while (next < n && tasks[byArrival[next]][0] <= time) ready.offer(byArrival[next++]);
-        int task = ready.poll();
-        order[done++] = task;
-        time += tasks[task][1];                            // run it to completion
-    }
-    return order;
+```go
+// uses Heap (Ch 4 §4)
+func getOrder(tasks [][]int) []int {
+	n := len(tasks)
+	byArrival := make([]int, n) // task indices, sorted by enqueue time
+	for i := range byArrival {
+		byArrival[i] = i
+	}
+	slices.SortFunc(byArrival, func(x, y int) int { return cmp.Compare(tasks[x][0], tasks[y][0]) })
+	ready := &Heap[int]{less: func(x, y int) bool { // shortest processing time, then smallest index
+		if tasks[x][1] != tasks[y][1] {
+			return tasks[x][1] < tasks[y][1]
+		}
+		return x < y
+	}}
+	order := []int{}
+	time, next := 0, 0
+	for len(order) < n {
+		if ready.Len() == 0 { // CPU idle: jump ahead to the next arrival, if it's still to come
+			time = max(time, tasks[byArrival[next]][0])
+		}
+		for next < n && tasks[byArrival[next]][0] <= time {
+			heap.Push(ready, byArrival[next])
+			next++
+		}
+		task := heap.Pop(ready).(int)
+		order = append(order, task)
+		time += tasks[task][1] // run it to completion
+	}
+	return order
 }
 ```
 
 **Complexity:** O(n log n) time, O(n) space.
 
-**Trap:** `time` must be `long`: up to 10⁵ tasks of 10⁹ each. The idle jump is needed: without it, `ready.poll()` returns `null` when the CPU is waiting for the next task. Test all tasks arriving at once (example 2) and a gap between arrivals.
+**Trap:** The idle jump is needed: without it, `heap.Pop(ready)` panics on an empty heap when the CPU is waiting for the next task. Test all tasks arriving at once (example 2) and a gap between arrivals.
 
 </details>
 
@@ -576,29 +664,41 @@ public int[] getOrder(int[][] tasks) {
 
 **Idea.** Two heaps over time. `free` holds the idle servers by (weight, index). `busy` holds the working servers by the time they finish. Task j can't start before second j, nor before the previous task started. If no server is free, the clock jumps to the first finish time. Then every server finished by now moves back to `free`, and the task takes the top one.
 
-```java
-public int[] assignTasks(int[] servers, int[] tasks) {
-    PriorityQueue<Integer> free = new PriorityQueue<>((x, y) ->        // smallest weight, then smallest index
-            servers[x] != servers[y] ? Integer.compare(servers[x], servers[y]) : Integer.compare(x, y));
-    PriorityQueue<long[]> busy = new PriorityQueue<>((p, q) -> Long.compare(p[0], q[0]));   // {free time, server}
-    for (int i = 0; i < servers.length; i++) free.offer(i);
-    int[] assigned = new int[tasks.length];
-    long time = 0;                                     // delays pile up past 2·10^9: long
-    for (int j = 0; j < tasks.length; j++) {
-        time = Math.max(time, j);                      // task j arrives at second j
-        if (free.isEmpty()) time = Math.max(time, busy.peek()[0]);   // nobody free: wait for the first to finish
-        while (!busy.isEmpty() && busy.peek()[0] <= time) free.offer((int) busy.poll()[1]);
-        int server = free.poll();
-        assigned[j] = server;
-        busy.offer(new long[] {time + tasks[j], server});
-    }
-    return assigned;
+```go
+// uses Heap (Ch 4 §4)
+func assignTasks(servers []int, tasks []int) []int {
+	free := &Heap[int]{less: func(x, y int) bool { // smallest weight, then smallest index
+		if servers[x] != servers[y] {
+			return servers[x] < servers[y]
+		}
+		return x < y
+	}}
+	type job struct{ end, server int }
+	busy := &Heap[job]{less: func(p, q job) bool { return p.end < q.end }}
+	for i := range servers {
+		heap.Push(free, i)
+	}
+	assigned := make([]int, len(tasks))
+	time := 0
+	for j, duration := range tasks {
+		time = max(time, j)  // task j arrives at second j
+		if free.Len() == 0 { // nobody free: wait for the first to finish
+			time = max(time, busy.items[0].end)
+		}
+		for busy.Len() > 0 && busy.items[0].end <= time {
+			heap.Push(free, heap.Pop(busy).(job).server)
+		}
+		server := heap.Pop(free).(int)
+		assigned[j] = server
+		heap.Push(busy, job{time + duration, server})
+	}
+	return assigned
 }
 ```
 
 **Complexity:** O((n + m) log n) time.
 
-**Trap:** `time` and the finish times must be `long`: with one server, 2·10⁵ tasks of 2·10⁵ seconds end near 4·10¹⁰. Release **all** servers that are done before picking, so that the free heap (not the busy heap) breaks ties by weight and index.
+**Trap:** Release **all** servers that are done before picking, so that the free heap (not the busy heap) breaks ties by weight and index.
 
 </details>
 
@@ -606,17 +706,24 @@ public int[] assignTasks(int[] servers, int[] tasks) {
 
 **Idea.** A regret heap. Ladders are best spent on the largest climbs, but you don't know them in advance. So give every climb a ladder at first, keeping those climbs in a min-heap. When there are more climbs than ladders, take the smallest one back and pay for it in bricks. Stop as soon as the bricks run out.
 
-```java
-public int furthestBuilding(int[] heights, int bricks, int ladders) {
-    PriorityQueue<Integer> laddered = new PriorityQueue<>();   // min-heap: the climbs that currently get a ladder
-    for (int i = 0; i + 1 < heights.length; i++) {
-        int climb = heights[i + 1] - heights[i];
-        if (climb <= 0) continue;                              // going down or level is free
-        laddered.offer(climb);                                 // give it a ladder for now
-        if (laddered.size() > ladders) bricks -= laddered.poll();   // too many: the smallest climb pays in bricks
-        if (bricks < 0) return i;                              // can't make the step from i to i + 1
-    }
-    return heights.length - 1;
+```go
+// uses Heap (Ch 4 §4)
+func furthestBuilding(heights []int, bricks int, ladders int) int {
+	laddered := &Heap[int]{less: func(a, b int) bool { return a < b }} // min-heap: the climbs that currently get a ladder
+	for i := 0; i+1 < len(heights); i++ {
+		climb := heights[i+1] - heights[i]
+		if climb <= 0 { // going down or level is free
+			continue
+		}
+		heap.Push(laddered, climb) // give it a ladder for now
+		if laddered.Len() > ladders {
+			bricks -= heap.Pop(laddered).(int) // too many: the smallest climb pays in bricks
+		}
+		if bricks < 0 { // can't make the step from i to i + 1
+			return i
+		}
+	}
+	return len(heights) - 1
 }
 ```
 
@@ -630,27 +737,33 @@ public int furthestBuilding(int[] heights, int bricks, int ladders) {
 
 **Idea.** Sort the indices by `nums2`, largest first. When you reach index i, every index seen so far has `nums2 ≥ nums2[i]`, so if i is the minimum, the best choice is the k largest `nums1` values seen so far. That's P1: a min-heap of size k plus a running sum.
 
-```java
-public long maxScore(int[] nums1, int[] nums2, int k) {
-    int n = nums1.length;
-    Integer[] order = new Integer[n];
-    for (int i = 0; i < n; i++) order[i] = i;
-    Arrays.sort(order, (x, y) -> Integer.compare(nums2[y], nums2[x]));   // nums2 descending
-    PriorityQueue<Integer> topK = new PriorityQueue<>();   // min-heap: the k largest nums1 values so far
-    long sum = 0, best = 0;                                // sum up to 10^10, score up to 10^15: long
-    for (int i : order) {
-        topK.offer(nums1[i]);
-        sum += nums1[i];
-        if (topK.size() > k) sum -= topK.poll();           // drop the smallest: keep the k largest
-        if (topK.size() == k) best = Math.max(best, sum * nums2[i]);   // nums2[i] is the smallest nums2 so far
-    }
-    return best;
+```go
+// uses Heap (Ch 4 §4)
+func maxScore(nums1 []int, nums2 []int, k int) int64 {
+	order := make([]int, len(nums1))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(x, y int) int { return cmp.Compare(nums2[y], nums2[x]) }) // nums2 descending
+	topK := &Heap[int]{less: func(a, b int) bool { return a < b }}                        // min-heap: the k largest nums1 values so far
+	sum, best := 0, 0                                                                     // sum up to 10^10, score up to 10^15
+	for _, i := range order {
+		heap.Push(topK, nums1[i])
+		sum += nums1[i]
+		if topK.Len() > k { // drop the smallest: keep the k largest
+			sum -= heap.Pop(topK).(int)
+		}
+		if topK.Len() == k { // nums2[i] is the smallest nums2 so far
+			best = max(best, sum*nums2[i])
+		}
+	}
+	return int64(best)
 }
 ```
 
 **Complexity:** O(n log n) time.
 
-**Trap:** The sum reaches 10¹⁰ and the score 10¹⁵, so both are `long`. Only score once the heap holds exactly k values. If index i itself is evicted, the score `sum · nums2[i]` is too low, never too high, so it does no harm.
+**Trap:** Only score once the heap holds exactly k values. If index i itself is evicted, the score `sum · nums2[i]` is too low, never too high, so it does no harm.
 
 </details>
 
@@ -658,33 +771,44 @@ public long maxScore(int[] nums1, int[] nums2, int k) {
 
 **Idea.** A map from timestamp to its latest price answers `current`. For `maximum` and `minimum`, push every update into a max-heap and a min-heap of (price, timestamp). A correction leaves the old entry in the heaps; it's stale, and we discard it only when it reaches a top (lazy deletion, P4). An entry is stale when its price no longer matches the map.
 
-```java
-class StockPrice {
-    private final Map<Integer, Integer> priceAt = new HashMap<>();   // timestamp -> its latest (corrected) price
-    private final PriorityQueue<int[]> maxHeap = new PriorityQueue<>((p, q) -> Integer.compare(q[0], p[0]));
-    private final PriorityQueue<int[]> minHeap = new PriorityQueue<>((p, q) -> Integer.compare(p[0], q[0]));
-    private int latest = 0;                                          // the largest timestamp seen
+```go
+// uses Heap (Ch 4 §4)
+type entry struct{ price, timestamp int }
 
-    public StockPrice() {}
+type StockPrice struct {
+	priceAt map[int]int // timestamp -> its latest (corrected) price
+	maxHeap *Heap[entry]
+	minHeap *Heap[entry]
+	latest  int // the largest timestamp seen
+}
 
-    public void update(int timestamp, int price) {
-        priceAt.put(timestamp, price);                    // a correction overwrites the old price
-        latest = Math.max(latest, timestamp);
-        maxHeap.offer(new int[] {price, timestamp});      // the old entry stays in the heaps, now stale
-        minHeap.offer(new int[] {price, timestamp});
-    }
+func Constructor() StockPrice {
+	return StockPrice{
+		priceAt: map[int]int{},
+		maxHeap: &Heap[entry]{less: func(a, b entry) bool { return a.price > b.price }},
+		minHeap: &Heap[entry]{less: func(a, b entry) bool { return a.price < b.price }},
+	}
+}
 
-    public int current() { return priceAt.get(latest); }
+func (s *StockPrice) Update(timestamp int, price int) {
+	s.priceAt[timestamp] = price // a correction overwrites the old price
+	s.latest = max(s.latest, timestamp)
+	heap.Push(s.maxHeap, entry{price, timestamp}) // the old entry stays in the heaps, now stale
+	heap.Push(s.minHeap, entry{price, timestamp})
+}
 
-    public int maximum() { return validTop(maxHeap); }
+func (s *StockPrice) Current() int { return s.priceAt[s.latest] }
 
-    public int minimum() { return validTop(minHeap); }
+func (s *StockPrice) Maximum() int { return s.validTop(s.maxHeap) }
 
-    // Lazy deletion: throw away tops whose price was corrected later.
-    private int validTop(PriorityQueue<int[]> heap) {
-        while (heap.peek()[0] != priceAt.get(heap.peek()[1])) heap.poll();
-        return heap.peek()[0];
-    }
+func (s *StockPrice) Minimum() int { return s.validTop(s.minHeap) }
+
+// Lazy deletion: throw away tops whose price was corrected later.
+func (s *StockPrice) validTop(h *Heap[entry]) int {
+	for h.items[0].price != s.priceAt[h.items[0].timestamp] {
+		heap.Pop(h)
+	}
+	return h.items[0].price
 }
 ```
 
@@ -696,25 +820,39 @@ class StockPrice {
 
 <details><summary>Solution 8 · Design a Number Container System</summary>
 
-**Idea.** A map from index to number, and a map from number to a `TreeSet` of its indices. `find` is the smallest index in the set. `change` must first take the index out of its old number's set, which is why the first map exists.
+**Idea.** A map from index to number, and a map from number to a min-heap of the indices it was ever written to. `Find` wants the smallest index in the heap that **still** holds the number. `Change` doesn't clean up the old number's heap; instead `Find` throws away stale tops, which it recognises with the first map (lazy deletion, §4).
 
-```java
-class NumberContainers {
-    private final Map<Integer, Integer> numberAt = new HashMap<>();            // index -> number
-    private final Map<Integer, TreeSet<Integer>> indicesOf = new HashMap<>();  // number -> its indices, sorted
+```go
+// uses Heap (Ch 4 §4)
+type NumberContainers struct {
+	numberAt  map[int]int        // index -> number
+	indicesOf map[int]*Heap[int] // number -> min-heap of indices, some of them stale
+}
 
-    public NumberContainers() {}
+func Constructor() NumberContainers {
+	return NumberContainers{map[int]int{}, map[int]*Heap[int]{}}
+}
 
-    public void change(int index, int number) {
-        Integer old = numberAt.put(index, number);         // put() returns the previous number, or null
-        if (old != null) indicesOf.get(old).remove(index); // the index no longer holds the old number
-        indicesOf.computeIfAbsent(number, x -> new TreeSet<>()).add(index);
-    }
+func (c *NumberContainers) Change(index int, number int) {
+	c.numberAt[index] = number
+	if c.indicesOf[number] == nil {
+		c.indicesOf[number] = &Heap[int]{less: func(a, b int) bool { return a < b }}
+	}
+	heap.Push(c.indicesOf[number], index)
+}
 
-    public int find(int number) {
-        TreeSet<Integer> indices = indicesOf.get(number);
-        return (indices == null || indices.isEmpty()) ? -1 : indices.first();
-    }
+func (c *NumberContainers) Find(number int) int {
+	indices := c.indicesOf[number]
+	if indices == nil { // never written
+		return -1
+	}
+	for indices.Len() > 0 && c.numberAt[indices.items[0]] != number {
+		heap.Pop(indices) // this index was changed to another number since
+	}
+	if indices.Len() == 0 {
+		return -1
+	}
+	return indices.items[0]
 }
 ```
 
@@ -728,28 +866,34 @@ class NumberContainers {
 
 **Idea.** Sort the projects by the capital they need. Each round, move every project you can now afford into a max-heap of profits, then take the largest. Capital never goes down, so a project that became affordable stays affordable, and each project enters the heap once.
 
-```java
-public int findMaximizedCapital(int k, int w, int[] profits, int[] capital) {
-    int n = profits.length;
-    Integer[] byCapital = new Integer[n];
-    for (int i = 0; i < n; i++) byCapital[i] = i;
-    Arrays.sort(byCapital, (x, y) -> Integer.compare(capital[x], capital[y]));
-    PriorityQueue<Integer> affordable = new PriorityQueue<>(Collections.reverseOrder());   // profits, largest first
-    int next = 0;
-    for (int round = 0; round < k; round++) {
-        while (next < n && capital[byCapital[next]] <= w) {
-            affordable.offer(profits[byCapital[next++]]);  // newly affordable: it stays affordable forever
-        }
-        if (affordable.isEmpty()) break;                   // nothing we can start
-        w += affordable.poll();                            // take the most profitable affordable project
-    }
-    return w;
+```go
+// uses Heap (Ch 4 §4)
+func findMaximizedCapital(k int, w int, profits []int, capital []int) int {
+	n := len(profits)
+	byCapital := make([]int, n)
+	for i := range byCapital {
+		byCapital[i] = i
+	}
+	slices.SortFunc(byCapital, func(x, y int) int { return cmp.Compare(capital[x], capital[y]) })
+	affordable := &Heap[int]{less: func(a, b int) bool { return a > b }} // profits, largest first
+	next := 0
+	for range k {
+		for next < n && capital[byCapital[next]] <= w {
+			heap.Push(affordable, profits[byCapital[next]]) // newly affordable: it stays affordable forever
+			next++
+		}
+		if affordable.Len() == 0 { // nothing we can start
+			break
+		}
+		w += heap.Pop(affordable).(int) // take the most profitable affordable project
+	}
+	return w
 }
 ```
 
 **Complexity:** O(n log n + k log n) time.
 
-**Trap:** Stop early when the heap is empty: no project is affordable, and none will become affordable. LeetCode guarantees the answer fits in `int`. Test k larger than the number of projects.
+**Trap:** Stop early when the heap is empty: no project is affordable, and none will become affordable. Test k larger than the number of projects.
 
 </details>
 
@@ -757,26 +901,30 @@ public int findMaximizedCapital(int k, int w, int[] profits, int[] capital) {
 
 **Idea.** A frontier (P2) with one element from each list, plus the largest value in it. The frontier covers every list, so `[heap min, max]` is a valid range. To find a smaller one, the minimum must move up, so advance the list it came from. When that list runs out, no later range can cover it, so stop.
 
-```java
-public int[] smallestRange(List<List<Integer>> nums) {
-    PriorityQueue<int[]> frontier = new PriorityQueue<>((p, q) -> Integer.compare(p[0], q[0]));   // {value, list, position}
-    int max = Integer.MIN_VALUE;                       // the largest value in the frontier
-    for (int i = 0; i < nums.size(); i++) {
-        int v = nums.get(i).get(0);
-        frontier.offer(new int[] {v, i, 0});
-        max = Math.max(max, v);
-    }
-    int bestLo = 0, bestHi = Integer.MAX_VALUE;
-    while (true) {
-        int[] top = frontier.poll();                   // the frontier covers every list: [top[0], max]
-        if (max - top[0] < bestHi - bestLo) { bestLo = top[0]; bestHi = max; }   // strict <: ties keep the smaller start
-        int list = top[1], pos = top[2] + 1;
-        if (pos == nums.get(list).size()) break;       // this list ran out: no later range can cover it
-        int v = nums.get(list).get(pos);
-        frontier.offer(new int[] {v, list, pos});      // advance the list the minimum came from
-        max = Math.max(max, v);
-    }
-    return new int[] {bestLo, bestHi};
+```go
+// uses Heap (Ch 4 §4)
+func smallestRange(nums [][]int) []int {
+	type entry struct{ value, list, pos int }
+	frontier := &Heap[entry]{less: func(a, b entry) bool { return a.value < b.value }}
+	largest := math.MinInt // the largest value in the frontier
+	for i, list := range nums {
+		heap.Push(frontier, entry{list[0], i, 0})
+		largest = max(largest, list[0])
+	}
+	bestLo, bestHi := 0, math.MaxInt
+	for {
+		top := heap.Pop(frontier).(entry)      // the frontier covers every list: [top.value, largest]
+		if largest-top.value < bestHi-bestLo { // strict <: ties keep the smaller start
+			bestLo, bestHi = top.value, largest
+		}
+		pos := top.pos + 1
+		if pos == len(nums[top.list]) { // this list ran out: no later range can cover it
+			return []int{bestLo, bestHi}
+		}
+		v := nums[top.list][pos]
+		heap.Push(frontier, entry{v, top.list, pos}) // advance the list the minimum came from
+		largest = max(largest, v)
+	}
 }
 ```
 
@@ -790,37 +938,52 @@ public int[] smallestRange(List<List<Integer>> nums) {
 
 **Idea.** A two-heap simulation. Sort the meetings by start. `free` holds idle rooms by number; `busy` holds (end time, room). For each meeting, first release every room that has ended by its start. If a room is free, take the lowest one. If not, the meeting waits for the room that frees up first, and starts there with its original duration.
 
-```java
-public int mostBooked(int n, int[][] meetings) {
-    Arrays.sort(meetings, (x, y) -> Integer.compare(x[0], y[0]));   // by start time
-    PriorityQueue<Integer> free = new PriorityQueue<>();            // free rooms, lowest number first
-    for (int room = 0; room < n; room++) free.offer(room);
-    PriorityQueue<long[]> busy = new PriorityQueue<>((p, q) ->      // {end time, room}: earliest end, then lowest room
-            p[0] != q[0] ? Long.compare(p[0], q[0]) : Long.compare(p[1], q[1]));
-    int[] booked = new int[n];
-    for (int[] m : meetings) {
-        long start = m[0], duration = m[1] - m[0];
-        while (!busy.isEmpty() && busy.peek()[0] <= start) free.offer((int) busy.poll()[1]);   // rooms done by now
-        int room;
-        if (!free.isEmpty()) {
-            room = free.poll();
-            busy.offer(new long[] {start + duration, room});
-        } else {
-            long[] first = busy.poll();                // wait for the room that frees up first
-            room = (int) first[1];
-            busy.offer(new long[] {first[0] + duration, room});   // delayed, but keeps its duration
-        }
-        booked[room]++;
-    }
-    int best = 0;
-    for (int room = 1; room < n; room++) if (booked[room] > booked[best]) best = room;   // ties: lowest room
-    return best;
+```go
+// uses Heap (Ch 4 §4)
+func mostBooked(n int, meetings [][]int) int {
+	sorted := slices.Clone(meetings)
+	slices.SortFunc(sorted, func(x, y []int) int { return cmp.Compare(x[0], y[0]) }) // by start time
+	free := &Heap[int]{less: func(a, b int) bool { return a < b }}                   // free rooms, lowest number first
+	for room := range n {
+		heap.Push(free, room)
+	}
+	type booking struct{ end, room int }
+	busy := &Heap[booking]{less: func(p, q booking) bool { // earliest end, then lowest room
+		if p.end != q.end {
+			return p.end < q.end
+		}
+		return p.room < q.room
+	}}
+	booked := make([]int, n)
+	for _, m := range sorted {
+		start, duration := m[0], m[1]-m[0]
+		for busy.Len() > 0 && busy.items[0].end <= start { // rooms done by now
+			heap.Push(free, heap.Pop(busy).(booking).room)
+		}
+		var room int
+		if free.Len() > 0 {
+			room = heap.Pop(free).(int)
+			heap.Push(busy, booking{start + duration, room})
+		} else {
+			first := heap.Pop(busy).(booking) // wait for the room that frees up first
+			room = first.room
+			heap.Push(busy, booking{first.end + duration, room}) // delayed, but keeps its duration
+		}
+		booked[room]++
+	}
+	best := 0
+	for room, times := range booked { // ties: lowest room
+		if times > booked[best] {
+			best = room
+		}
+	}
+	return best
 }
 ```
 
 **Complexity:** O(m log m + m log n) time.
 
-**Trap:** End times must be `long`: delays add up to about 10⁵ × 5·10⁵. The busy heap must break ties by room number, because two rooms can finish at the same time. Test one room, and the examples where meetings get delayed.
+**Trap:** The busy heap must break ties by room number, because two rooms can finish at the same time. Test one room, and the examples where meetings get delayed.
 
 </details>
 
@@ -848,9 +1011,9 @@ A min-heap of size k. Its root is the smallest of the k largest, which is both t
 Every value in the smaller-half max-heap is ≤ every value in the larger-half min-heap, and the max-heap has the same number of elements as the min-heap, or one more.
 </details>
 
-<details><summary>5. Why does the sliding-window median use TreeSets of indices rather than PriorityQueues of values?</summary>
+<details><summary>5. Why does the sliding-window median use ordered sets of indices rather than heaps of values?</summary>
 
-Elements must be removed when they leave the window, and that's O(n) in a `PriorityQueue` but O(log k) in a `TreeSet`. Indices with a value-then-index comparator keep equal values as separate elements.
+Elements must be removed when they leave the window, and that's O(k) in a heap but O(log k) in an ordered set. Indices with a value-then-index comparator keep equal values as separate elements.
 </details>
 
 ---
@@ -859,7 +1022,7 @@ Elements must be removed when they leave the window, and that's O(n) in a `Prior
 
 Move on when you can:
 
-* build `MinHeap` (push, pop, peek, heapify) from a blank file, match `PriorityQueue` on random operations, and prove that heapify is O(n);
+* build `MinHeap` (push, pop, peek, heapify) from a blank file, match the `Heap[int]` template on random operations, and prove that heapify is O(n);
 * choose between a heap and an ordered set for a given need, with a reason (§0.4);
 * write Kth Largest in a Stream, Merge k Sorted Lists, Find Median from Data Stream and Sliding Window Median from blank files, each in under 12 minutes;
 * prove the Task Scheduler formula's lower bound and explain how it's achieved;

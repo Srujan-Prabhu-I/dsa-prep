@@ -1,6 +1,6 @@
 # Data Structures & Algorithms Handbook: The Derivation Protocol
 
-A comprehensive, zero-to-advanced handbook for mastering Data Structures, Algorithms, and Technical Interview Problem Solving in **Modern Java**.
+A comprehensive, zero-to-advanced handbook for mastering Data Structures, Algorithms, and Technical Interview Problem Solving in **Go**.
 
 ---
 
@@ -11,7 +11,7 @@ Most DSA resources show you an algorithm and ask you to practice variations. Thi
 2. **Brute Force Baseline:** Write down the naive solution and compute its exact search space.
 3. **Bottleneck Isolation:** Locate the exact step that wastes time or repeats work.
 4. **Key Structural Invariant & Proof:** Mathematically prove why the optimal insight works (exchange argument, stays-ahead, induction, dominance).
-5. **Algorithm & Modern Java Implementation:** Idiomatic, clean Java code with strict overflow reasoning.
+5. **Algorithm & Go Implementation:** Idiomatic, clean Go code with strict overflow reasoning.
 6. **Where It Breaks:** Counterexamples, false friends, and edge cases where naive adaptations fail.
 7. **Recognition & Traps:** Systematic signals to recognize the pattern in unfamiliar interview problems.
 8. **Practice with Progressive Nudges:** Practice problems from LeetCode and CSES with hidden hints, explanations, and edge cases.
@@ -26,8 +26,8 @@ The handbook is divided into **40 chapters**, plus **6 Mixed Practice Sets** and
   * [00: Curriculum Map](00_curriculum.md) | [Problem Plan](00_problem_plan.md)
   * [01: Introduction: Data Structures, Algorithms and ADTs](01_introduction.md)
   * [02: Complexity](02_complexity.md)
-  * [03: Java for DSA: Essentials and Traps](03_java_for_dsa.md)
-  * [04: Java Collections for DSA](04_java_collections.md)
+  * [03: Go for DSA: Essentials and Traps](03_go_for_dsa.md)
+  * [04: Go Collections for DSA](04_go_collections.md)
 
 * **Part I — Building Blocks: Arrays & Strings, Recursion**
   * [05: Arrays, Strings & Implementation](05_arrays_strings_implementation.md)
@@ -79,7 +79,7 @@ The handbook is divided into **40 chapters**, plus **6 Mixed Practice Sets** and
 
 * **Mixed Sets & Reference**
   * [Mixed Set 2](16b_mixed_set_2.md) | [Mixed Set 3](18b_mixed_set_3.md) | [Mixed Set 4](20b_mixed_set_4.md) | [Mixed Set 5](25b_mixed_set_5.md) | [Mixed Set 6](33b_mixed_set_6.md) | [Mixed Set 7](37b_mixed_set_7.md)
-  * [Appendix A: Production Ready Java Templates](appendix_a_templates.md)
+  * [Appendix A: Production Ready Go Templates](appendix_a_templates.md)
   * [Appendix B: Practice Log](appendix_b_practice_log.md)
   * [Appendix C: The Problem-Solving Method](appendix_c_problem_solving_method.md) (read after Ch 16, before Mixed Set II)
   * [Appendix D: Proving and Breaking Ideas](appendix_d_proofs_and_counterexamples.md) (read before Ch 26)

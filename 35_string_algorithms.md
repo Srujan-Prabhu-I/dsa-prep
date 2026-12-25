@@ -46,17 +46,20 @@ Most interview string problems are Ch 5, 7, 11 and 29 material. This chapter is 
 
 **Extending by one character.** A border of `s[0..i]` of length k + 1 is a border of `s[0..i−1]` of length k, extended by `s[i] == s[k]`. So try the borders of `s[0..i−1]` from the longest, following the chain, and stop at the first k with `s[k] == s[i]`:
 
-```java
-static int[] prefixFunction(String s) {
-    int n = s.length();
-    int[] pi = new int[n];
-    for (int i = 1; i < n; i++) {
-        int k = pi[i - 1];                                  // the longest border of s[0..i-1]
-        while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];   // next shorter border
-        if (s.charAt(i) == s.charAt(k)) k++;
-        pi[i] = k;
-    }
-    return pi;
+```go
+func prefixFunction(s string) []int {
+	pi := make([]int, len(s))
+	for i := 1; i < len(s); i++ {
+		k := pi[i-1] // the longest border of s[:i]
+		for k > 0 && s[i] != s[k] {
+			k = pi[k-1] // next shorter border
+		}
+		if s[i] == s[k] {
+			k++
+		}
+		pi[i] = k
+	}
+	return pi
 }
 ```
 
@@ -78,16 +81,22 @@ The naive search would restart at text index 1 and re-read characters. KMP never
 
 **KMP (Knuth–Morris–Pratt)** runs the same loop over the **text**, with k = how much of the pattern currently matches. On a mismatch, fall back along the pattern's border chain instead of moving back in the text:
 
-```java
-public int strStr(String haystack, String needle) {
-    int[] pi = prefixFunction(needle);
-    int k = 0;                                               // needle[0..k) matches the text ending here
-    for (int i = 0; i < haystack.length(); i++) {
-        while (k > 0 && haystack.charAt(i) != needle.charAt(k)) k = pi[k - 1];
-        if (haystack.charAt(i) == needle.charAt(k)) k++;
-        if (k == needle.length()) return i - k + 1;
-    }
-    return -1;
+```go
+func strStr(haystack string, needle string) int {
+	pi := prefixFunction(needle)
+	k := 0 // needle[:k] matches the text ending here
+	for i := range haystack {
+		for k > 0 && haystack[i] != needle[k] {
+			k = pi[k-1]
+		}
+		if haystack[i] == needle[k] {
+			k++
+		}
+		if k == len(needle) {
+			return i - k + 1
+		}
+	}
+	return -1
 }
 ```
 
@@ -105,10 +114,11 @@ public int strStr(String haystack, String needle) {
 
 s = t repeated n / |t| times exactly when |t| is a period that divides n. **Claim: s is a repetition iff its smallest period p = n − pi[n − 1] divides n and p < n.**
 
-```java
-public boolean repeatedSubstringPattern(String s) {
-    int n = s.length(), p = n - prefixFunction(s)[n - 1];
-    return p < n && n % p == 0;
+```go
+func repeatedSubstringPattern(s string) bool {
+	n := len(s)
+	p := n - prefixFunction(s)[n-1]
+	return p < n && n%p == 0
 }
 ```
 
@@ -117,13 +127,13 @@ public boolean repeatedSubstringPattern(String s) {
 "If" is immediate. For "only if": suppose s = t repeated, with |t| = d, d | n, d ≤ n / 2. Then p ≤ d, so p + d ≤ n. The **periodicity lemma** (Fine and Wilf) says that if p and d are both periods and p + d − gcd(p, d) ≤ n, then gcd(p, d) is a period too. It's ≤ p, and p is the smallest, so gcd(p, d) = p. That means p divides d, which divides n.
 </details>
 
-**Alternative, in prose:** s is a repetition iff s occurs in `(s + s)` at some index in 1..n − 1. Check with `(s + s).indexOf(s, 1) < n`, or with KMP.
+**Alternative, in prose:** s is a repetition iff s occurs in `(s + s)` at some index in 1..n − 1. Check with `strings.Contains((s + s)[1:2*n-1], s)`, or with KMP.
 
 ### Worked K2b · [Longest Happy Prefix](https://leetcode.com/problems/longest-happy-prefix/)
 
 > Return the longest proper prefix of s that is also a suffix.
 
-That's the longest border, by definition: `s.substring(0, prefixFunction(s)[n - 1])`. **All** the borders, in decreasing order, come from following the chain (CSES Finding Borders, practice).
+That's the longest border, by definition: `s[:prefixFunction(s)[n-1]]`. **All** the borders, in decreasing order, come from following the chain (CSES Finding Borders, practice).
 
 ### Worked K3 · [Shortest Palindrome](https://leetcode.com/problems/shortest-palindrome/)
 
@@ -133,12 +143,13 @@ That's the longest border, by definition: `s.substring(0, prefixFunction(s)[n - 
 
 **Finding L with the prefix function.** A prefix of s that equals the suffix of `rev = reverse(s)` of the same length is a prefix equal to its own reverse, which is a palindrome. So L is the longest border of `s + '#' + rev`. The `#` stops a border from running past the middle, so L ≤ n.
 
-```java
-public String shortestPalindrome(String s) {
-    String rev = new StringBuilder(s).reverse().toString();
-    int[] pi = prefixFunction(s + "#" + rev);
-    int keep = pi[pi.length - 1];                       // the longest palindromic prefix
-    return new StringBuilder(s.substring(keep)).reverse() + s;
+```go
+func shortestPalindrome(s string) string {
+	rev := []byte(s)
+	slices.Reverse(rev)
+	pi := prefixFunction(s + "#" + string(rev))
+	keep := pi[len(pi)-1]                // the longest palindromic prefix
+	return string(rev[:len(s)-keep]) + s // the rest of s, reversed, goes in front
 }
 ```
 
@@ -164,17 +175,23 @@ i = 5: inside the box, s[5..7) is a copy of s[1..3), so z[5] ≥ min(r − i, z[
 
 The code:
 
-```java
-static int[] zFunction(String s) {
-    int n = s.length();
-    int[] z = new int[n];
-    z[0] = n;
-    for (int i = 1, l = 0, r = 0; i < n; i++) {
-        if (i < r) z[i] = Math.min(r - i, z[i - l]);         // reuse the copy inside the box
-        while (i + z[i] < n && s.charAt(z[i]) == s.charAt(i + z[i])) z[i]++;
-        if (i + z[i] > r) { l = i; r = i + z[i]; }
-    }
-    return z;
+```go
+func zFunction(s string) []int {
+	n := len(s)
+	z := make([]int, n)
+	z[0] = n
+	for i, l, r := 1, 0, 0; i < n; i++ {
+		if i < r { // reuse the copy inside the box
+			z[i] = min(r-i, z[i-l])
+		}
+		for i+z[i] < n && s[z[i]] == s[i+z[i]] {
+			z[i]++
+		}
+		if i+z[i] > r {
+			l, r = i, i+z[i]
+		}
+	}
+	return z
 }
 ```
 
@@ -186,13 +203,15 @@ static int[] zFunction(String s) {
 
 > s is built by prepending characters one at a time, so the strings built along the way are its **suffixes**. The score of each is its longest common prefix with s. Return the total score. n ≤ 10⁵.
 
-The score of the suffix starting at i is z[i], by definition, so the answer is Σ z[i] with z[0] = n. **Use `long`**: for `"aaa…a"` the sum is n(n + 1) / 2 ≈ 5·10⁹.
+The score of the suffix starting at i is z[i], by definition, so the answer is Σ z[i] with z[0] = n. For `"aaa…a"` the sum is n(n + 1) / 2 ≈ 5·10⁹, which is why the signature returns an `int64`.
 
-```java
-public long sumScores(String s) {
-    long total = 0;
-    for (int v : zFunction(s)) total += v;
-    return total;
+```go
+func sumScores(s string) int64 {
+	total := 0
+	for _, v := range zFunction(s) {
+		total += v
+	}
+	return int64(total)
 }
 ```
 
@@ -216,33 +235,35 @@ public long sumScores(String s) {
 
 When an exact answer is cheap to confirm, also **verify a hash match** by comparing the actual substrings.
 
-```java
-static final class Hasher {
-    static final long M1 = 1_000_000_007L, M2 = 998_244_353L;
-    static final long B = 911 + new Random().nextInt(100_000);       // random base, fixed per run
-    final long[] h1, h2, p1, p2;                                     // prefix hashes and powers of B
+```go
+const m1 = 1_000_000_007
+const m2 = 998_244_353
 
-    Hasher(String s) {
-        int n = s.length();
-        h1 = new long[n + 1]; h2 = new long[n + 1]; p1 = new long[n + 1]; p2 = new long[n + 1];
-        p1[0] = p2[0] = 1;
-        for (int i = 0; i < n; i++) {
-            h1[i + 1] = (h1[i] * B + s.charAt(i)) % M1;
-            h2[i + 1] = (h2[i] * B + s.charAt(i)) % M2;
-            p1[i + 1] = p1[i] * B % M1;
-            p2[i + 1] = p2[i] * B % M2;
-        }
-    }
+var base = 911 + rand.Intn(100_000) // random base, fixed per run
 
-    long get(int l, int r) {                                          // both hashes of s[l, r), packed in one long
-        long a = ((h1[r] - h1[l] * p1[r - l]) % M1 + M1) % M1;
-        long b = ((h2[r] - h2[l] * p2[r - l]) % M2 + M2) % M2;
-        return a * M2 + b;
-    }
+type Hasher struct{ h1, h2, p1, p2 []int } // prefix hashes and powers of the base
+
+func NewHasher(s string) *Hasher {
+	n := len(s)
+	h := &Hasher{make([]int, n+1), make([]int, n+1), make([]int, n+1), make([]int, n+1)}
+	h.p1[0], h.p2[0] = 1, 1
+	for i := range n {
+		h.h1[i+1] = (h.h1[i]*base + int(s[i])) % m1
+		h.h2[i+1] = (h.h2[i]*base + int(s[i])) % m2
+		h.p1[i+1] = h.p1[i] * base % m1
+		h.p2[i+1] = h.p2[i] * base % m2
+	}
+	return h
+}
+
+func (h *Hasher) get(l, r int) int { // both hashes of s[l:r], packed in one int
+	a := ((h.h1[r]-h.h1[l]*h.p1[r-l])%m1 + m1) % m1
+	b := ((h.h2[r]-h.h2[l]*h.p2[r-l])%m2 + m2) % m2
+	return a*m2 + b
 }
 ```
 
-**Overflow check (Ch 18 §4):** every product is of two values below about 10⁹, so it stays below 10¹⁸ < 9.2·10¹⁸. `a * M2 + b` is below 10¹⁸ too, and packs the pair into one `long` key for a `HashSet`.
+**Overflow check (Ch 18 §4):** every product is of two values below about 10⁹, so it stays below 10¹⁸ < 9.2·10¹⁸. `a*m2 + b` is below 10¹⁸ too, and packs the pair into one `int` that can be a map key.
 
 ### Worked K5a · [Repeated DNA Sequences](https://leetcode.com/problems/repeated-dna-sequences/)
 
@@ -250,22 +271,26 @@ static final class Hasher {
 
 The length is fixed and the alphabet has 4 letters, so each window has an **exact** 20-bit code: 2 bits per letter. That's a rolling hash with **no collisions**. Slide the window by shifting in 2 bits and masking off the oldest 2:
 
-```java
-public List<String> findRepeatedDnaSequences(String s) {
-    int[] code = new int[128];
-    code['C'] = 1; code['G'] = 2; code['T'] = 3;                     // 'A' stays 0
-    Set<Integer> seen = new HashSet<>(), reported = new HashSet<>();
-    List<String> answer = new ArrayList<>();
-    int window = 0, mask = (1 << 20) - 1;
-    for (int i = 0; i < s.length(); i++) {
-        window = ((window << 2) | code[s.charAt(i)]) & mask;         // drop the letter that left
-        if (i >= 9 && !seen.add(window) && reported.add(window)) answer.add(s.substring(i - 9, i + 1));
-    }
-    return answer;
+```go
+func findRepeatedDnaSequences(s string) []string {
+	code := map[byte]int{'A': 0, 'C': 1, 'G': 2, 'T': 3}
+	count := map[int]int{} // window -> times seen
+	answer := []string{}
+	window, mask := 0, 1<<20-1
+	for i := range s {
+		window = (window<<2 | code[s[i]]) & mask // drop the letter that left
+		if i >= 9 {
+			count[window]++
+			if count[window] == 2 { // report it once, at the second sighting
+				answer = append(answer, s[i-9:i+1])
+			}
+		}
+	}
+	return answer
 }
 ```
 
-O(n). **Alternative, in prose:** put each `substring(i, i + 10)` in a HashSet. That's O(10·n), and fine here. The rolling version is the one that scales to long windows.
+O(n). **Alternative, in prose:** use each `s[i:i+10]` itself as the map key. That's O(10·n), and fine here. The rolling version is the one that scales to long windows.
 
 ### Worked K5b · [Longest Duplicate Substring](https://leetcode.com/problems/longest-duplicate-substring/)
 
@@ -273,22 +298,32 @@ O(n). **Alternative, in prose:** put each `substring(i, i + 10)` in a HashSet. T
 
 **Monotone in the length** (Ch 10): if some substring of length L occurs twice, so does its prefix of length L − 1. So binary search for the largest L that has a duplicate. **The check** for one L puts the hash of every length-L window in a set: O(n). In total, O(n log n).
 
-```java
-public String longestDupSubstring(String s) {
-    int n = s.length(), lo = 0, hi = n, bestStart = 0;   // Ch 10, mirrored: length lo has a duplicate (0 trivially),
-    Hasher h = new Hasher(s);                             // length hi = n doesn't (the whole string occurs once)
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        int start = duplicateStart(h, n, mid);
-        if (start >= 0) { lo = mid; bestStart = start; } else hi = mid;
-    }
-    return s.substring(bestStart, bestStart + lo);
+```go
+func longestDupSubstring(s string) string {
+	h := NewHasher(s)
+	lo, hi, bestStart := 0, len(s), 0 // Ch 10, mirrored: length lo has a duplicate (0 trivially),
+	for hi-lo > 1 {                   // length hi = n doesn't (the whole string occurs once)
+		mid := lo + (hi-lo)/2
+		if start := duplicateStart(h, len(s), mid); start >= 0 {
+			lo, bestStart = mid, start
+		} else {
+			hi = mid
+		}
+	}
+	return s[bestStart : bestStart+lo]
 }
 
-private int duplicateStart(Hasher h, int n, int len) {      // the start of a repeated window of this length, or -1
-    Set<Long> seen = new HashSet<>();
-    for (int i = 0; i + len <= n; i++) if (!seen.add(h.get(i, i + len))) return i;
-    return -1;
+// The start of a repeated window of this length, or -1.
+func duplicateStart(h *Hasher, n, length int) int {
+	seen := map[int]bool{}
+	for i := 0; i+length <= n; i++ {
+		key := h.get(i, i+length)
+		if seen[key] {
+			return i
+		}
+		seen[key] = true
+	}
+	return -1
 }
 ```
 
@@ -321,7 +356,7 @@ private int duplicateStart(Hasher h, int n, int len) {      // the start of a re
 * Longest common **subsequence**: DP (Ch 29), not string matching.
 * Anagrams and permutations in a window: letter counts (Ch 7, Ch 11).
 * n ≤ 1000: often an O(n²) DP or a direct check is simpler and exact.
-* `String.indexOf` and `contains` are fine for one search in an interview, *if* you can state their worst case (O(n·m)) when asked.
+* `strings.Index` and `strings.Contains` are fine for one search in an interview, *if* you can still explain how to search in O(n + m) when asked.
 
 ---
 
@@ -332,10 +367,10 @@ private int duplicateStart(Hasher h, int n, int len) {      // the start of a re
 | `pi[k]` instead of `pi[k − 1]` when falling back | The border of the matched part `p[0..k)` is `pi[k − 1]` |
 | A separator that can appear in the input | Choose a character outside the alphabet (`#`, `\u0000`) |
 | Negative values after subtracting hashes | `((x % M) + M) % M` |
-| A modulus above about 3·10⁹ | Products overflow `long`; stay near 10⁹ per modulus |
+| A modulus above about 3·10⁹ | Products overflow 64 bits; stay near 10⁹ per modulus |
 | `substring` inside a loop | It copies, O(length) each time (Ch 3): compare hashes or indices instead |
 | Forgetting `z[0]` | Set `z[0] = n` explicitly if the problem counts the whole string |
-| Summing Z values in `int` | Up to n(n + 1) / 2: `long` |
+| Summing Z values in 32 bits | Up to n(n + 1) / 2: use a 64-bit type (Go's `int` is one) |
 
 ---
 
@@ -371,39 +406,33 @@ Rotate → K1 on s + s · Repeated Match → K1 with a bounded repeat count · S
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode; full programs are given where the judge reads input itself. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Rotate String</summary>
 
 **Idea.** Every rotation of `s` is a window of `s + s`: rotating by k means starting to read `s + s` at index k. So `goal` is a rotation exactly when the lengths match and `goal` occurs in `s + s`. Search for it with K1's KMP.
 
-```java
-public boolean rotateString(String s, String goal) {
-    if (s.length() != goal.length()) return false;
-    return occursIn(s + s, goal);                    // every rotation of s is a window of s + s
+```go
+// uses prefixFunction (§2.1)
+func rotateString(s string, goal string) bool {
+	return len(s) == len(goal) && occursIn(s+s, goal) // every rotation of s is a window of s + s
 }
 
-private boolean occursIn(String text, String pattern) {     // K1's KMP search
-    int[] pi = prefixFunction(pattern);
-    int k = 0;                                       // pattern[0..k) matches the text ending here
-    for (int i = 0; i < text.length(); i++) {
-        while (k > 0 && text.charAt(i) != pattern.charAt(k)) k = pi[k - 1];
-        if (text.charAt(i) == pattern.charAt(k)) k++;
-        if (k == pattern.length()) return true;
-    }
-    return false;
-}
-
-static int[] prefixFunction(String s) {
-    int n = s.length();
-    int[] pi = new int[n];
-    for (int i = 1; i < n; i++) {
-        int k = pi[i - 1];                                  // the longest border of s[0..i-1]
-        while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];   // next shorter border
-        if (s.charAt(i) == s.charAt(k)) k++;
-        pi[i] = k;
-    }
-    return pi;
+func occursIn(text, pattern string) bool { // K1's KMP search
+	pi := prefixFunction(pattern)
+	k := 0 // pattern[:k] matches the text ending here
+	for i := range text {
+		for k > 0 && text[i] != pattern[k] {
+			k = pi[k-1]
+		}
+		if text[i] == pattern[k] {
+			k++
+		}
+		if k == len(pattern) {
+			return true
+		}
+	}
+	return false
 }
 ```
 
@@ -417,36 +446,36 @@ static int[] prefixFunction(String s) {
 
 **Idea.** `b` needs at least q = ⌈|b| / |a|⌉ copies of `a`, just to be long enough. A match can start anywhere inside the first copy, so it may spill into one more copy, but never two more. Search once in `a` repeated q + 1 times with KMP. The first match ends earliest, and where it ends says whether q or q + 1 copies were needed.
 
-```java
-public int repeatedStringMatch(String a, String b) {
-    int q = (b.length() + a.length() - 1) / a.length();     // ceil(|b| / |a|): the fewest copies that are long enough
-    String text = a.repeat(q + 1);                          // one extra copy covers any starting offset
-    int end = firstMatchEnd(text, b);                       // index just past the first match, or -1
-    if (end < 0) return -1;
-    return end <= q * a.length() ? q : q + 1;               // did the match spill into the extra copy?
+```go
+// uses prefixFunction (§2.1)
+func repeatedStringMatch(a string, b string) int {
+	q := (len(b) + len(a) - 1) / len(a)             // ceil(|b| / |a|): the fewest copies that are long enough
+	end := firstMatchEnd(strings.Repeat(a, q+1), b) // one extra copy covers any starting offset
+	if end < 0 {
+		return -1
+	}
+	if end <= q*len(a) { // did the match spill into the extra copy?
+		return q
+	}
+	return q + 1
 }
 
-private int firstMatchEnd(String text, String pattern) {    // K1's KMP search
-    int[] pi = prefixFunction(pattern);
-    int k = 0;
-    for (int i = 0; i < text.length(); i++) {
-        while (k > 0 && text.charAt(i) != pattern.charAt(k)) k = pi[k - 1];
-        if (text.charAt(i) == pattern.charAt(k)) k++;
-        if (k == pattern.length()) return i + 1;
-    }
-    return -1;
-}
-
-static int[] prefixFunction(String s) {
-    int n = s.length();
-    int[] pi = new int[n];
-    for (int i = 1; i < n; i++) {
-        int k = pi[i - 1];                                  // the longest border of s[0..i-1]
-        while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];   // next shorter border
-        if (s.charAt(i) == s.charAt(k)) k++;
-        pi[i] = k;
-    }
-    return pi;
+// The index just past the first match, or -1 (K1's KMP search).
+func firstMatchEnd(text, pattern string) int {
+	pi := prefixFunction(pattern)
+	k := 0
+	for i := range text {
+		for k > 0 && text[i] != pattern[k] {
+			k = pi[k-1]
+		}
+		if text[i] == pattern[k] {
+			k++
+		}
+		if k == len(pattern) {
+			return i + 1
+		}
+	}
+	return -1
 }
 ```
 
@@ -460,73 +489,55 @@ static int[] prefixFunction(String s) {
 
 **Idea.** K1's KMP loop, but on a full match it doesn't return. It counts the match, then falls back to `k = pi[k − 1]`, as if the next character had mismatched. That keeps the longest border of the pattern matched, so overlapping matches are found too.
 
-```java
-import java.io.*;
-import java.util.*;
+```go
+package main
 
-public class StringMatching {
-    public static void main(String[] args) throws IOException {
-        FastReader in = new FastReader(System.in);
-        String text = in.next(), pattern = in.next();
-        int[] pi = prefixFunction(pattern);
-        int k = 0, count = 0;
-        for (int i = 0; i < text.length(); i++) {
-            while (k > 0 && text.charAt(i) != pattern.charAt(k)) k = pi[k - 1];
-            if (text.charAt(i) == pattern.charAt(k)) k++;
-            if (k == pattern.length()) {
-                count++;
-                k = pi[k - 1];                          // don't stop: the next match may overlap this one
-            }
-        }
-        System.out.println(count);
-    }
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
 
-    static int[] prefixFunction(String s) {
-        int n = s.length();
-        int[] pi = new int[n];
-        for (int i = 1; i < n; i++) {
-            int k = pi[i - 1];
-            while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];
-            if (s.charAt(i) == s.charAt(k)) k++;
-            pi[i] = k;
-        }
-        return pi;
-    }
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	var text, pattern string
+	fmt.Fscan(in, &text, &pattern)
+	pi := prefixFunction(pattern)
+	k, count := 0, 0
+	for i := range text {
+		for k > 0 && text[i] != pattern[k] {
+			k = pi[k-1]
+		}
+		if text[i] == pattern[k] {
+			k++
+		}
+		if k == len(pattern) {
+			count++
+			k = pi[k-1] // don't stop: the next match may overlap this one
+		}
+	}
+	fmt.Println(count)
+}
 
-    static final class FastReader {
-        private final BufferedReader reader;
-        private StringTokenizer tokens;
-
-        FastReader(InputStream stream) {
-            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
-        }
-
-        /** Next whitespace-separated token, or null at end of input. */
-        String next() throws IOException {
-            while (tokens == null || !tokens.hasMoreTokens()) {
-                String line = reader.readLine();
-                if (line == null) return null;          // end of input
-                tokens = new StringTokenizer(line);
-            }
-            return tokens.nextToken();
-        }
-
-        int nextInt() throws IOException { return Integer.parseInt(next()); }
-        long nextLong() throws IOException { return Long.parseLong(next()); }
-        double nextDouble() throws IOException { return Double.parseDouble(next()); }
-
-        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
-        String nextLine() throws IOException {
-            tokens = null;
-            return reader.readLine();
-        }
-    }
+func prefixFunction(s string) []int {
+	pi := make([]int, len(s))
+	for i := 1; i < len(s); i++ {
+		k := pi[i-1]
+		for k > 0 && s[i] != s[k] {
+			k = pi[k-1]
+		}
+		if s[i] == s[k] {
+			k++
+		}
+		pi[i] = k
+	}
+	return pi
 }
 ```
 
 **Complexity:** O(n + m) time, O(m) space.
 
-**Trap:** After a match, `k` equals the pattern length, and `pattern.charAt(k)` would throw. Fall back to `pi[k − 1]` first. Overlaps count: `"aaaa"` contains `"aa"` 3 times, not 2.
+**Trap:** After a match, `k` equals the pattern length, and `pattern[k]` would panic. Fall back to `pi[k − 1]` first. Overlaps count: `"aaaa"` contains `"aa"` 3 times, not 2.
 
 </details>
 
@@ -534,73 +545,53 @@ public class StringMatching {
 
 **Idea.** All the borders of `s` form the chain `pi[n − 1]`, `pi[pi[n − 1] − 1]`, … down to 0 (§2.1). Walk the chain, which gives the borders from the longest down, and print them in reverse.
 
-```java
-import java.io.*;
-import java.util.*;
+```go
+package main
 
-public class FindingBorders {
-    public static void main(String[] args) throws IOException {
-        FastReader in = new FastReader(System.in);
-        String s = in.next();
-        int n = s.length();
-        int[] pi = prefixFunction(s);
-        int[] borders = new int[n];
-        int count = 0;
-        for (int k = pi[n - 1]; k > 0; k = pi[k - 1]) borders[count++] = k;   // the chain: longest first
-        StringBuilder out = new StringBuilder();
-        for (int i = count - 1; i >= 0; i--) {                                // print it shortest first
-            out.append(borders[i]);
-            if (i > 0) out.append(' ');
-        }
-        System.out.println(out);
-    }
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"slices"
+)
 
-    static int[] prefixFunction(String s) {
-        int n = s.length();
-        int[] pi = new int[n];
-        for (int i = 1; i < n; i++) {
-            int k = pi[i - 1];
-            while (k > 0 && s.charAt(i) != s.charAt(k)) k = pi[k - 1];
-            if (s.charAt(i) == s.charAt(k)) k++;
-            pi[i] = k;
-        }
-        return pi;
-    }
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+	var s string
+	fmt.Fscan(in, &s)
+	pi := prefixFunction(s)
+	borders := []int{}
+	for k := pi[len(s)-1]; k > 0; k = pi[k-1] { // the chain: longest first
+		borders = append(borders, k)
+	}
+	slices.Reverse(borders) // print it shortest first
+	for _, b := range borders {
+		fmt.Fprint(out, b, " ")
+	}
+	fmt.Fprintln(out)
+}
 
-    static final class FastReader {
-        private final BufferedReader reader;
-        private StringTokenizer tokens;
-
-        FastReader(InputStream stream) {
-            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
-        }
-
-        /** Next whitespace-separated token, or null at end of input. */
-        String next() throws IOException {
-            while (tokens == null || !tokens.hasMoreTokens()) {
-                String line = reader.readLine();
-                if (line == null) return null;          // end of input
-                tokens = new StringTokenizer(line);
-            }
-            return tokens.nextToken();
-        }
-
-        int nextInt() throws IOException { return Integer.parseInt(next()); }
-        long nextLong() throws IOException { return Long.parseLong(next()); }
-        double nextDouble() throws IOException { return Double.parseDouble(next()); }
-
-        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
-        String nextLine() throws IOException {
-            tokens = null;
-            return reader.readLine();
-        }
-    }
+func prefixFunction(s string) []int {
+	pi := make([]int, len(s))
+	for i := 1; i < len(s); i++ {
+		k := pi[i-1]
+		for k > 0 && s[i] != s[k] {
+			k = pi[k-1]
+		}
+		if s[i] == s[k] {
+			k++
+		}
+		pi[i] = k
+	}
+	return pi
 }
 ```
 
 **Complexity:** O(n) time and space.
 
-**Trap:** The chain gives the lengths in **decreasing** order, but the output wants them increasing. A string with no border (like `"a"`) prints an empty line. Build one `StringBuilder`: `"aaa…a"` has 10⁶ − 1 borders.
+**Trap:** The chain gives the lengths in **decreasing** order, but the output wants them increasing. A string with no border (like `"a"`) prints an empty line. Buffer the output: `"aaa…a"` has 10⁶ − 1 borders.
 
 </details>
 
@@ -608,63 +599,47 @@ public class FindingBorders {
 
 **Idea.** p is a period when the suffix starting at p agrees with the start of `s` all the way to the end. That's `z[p] == n − p`, or `p + z[p] == n`. Check every p from 1 to n − 1 with the Z-function, then add n, which is always a period.
 
-```java
-import java.io.*;
-import java.util.*;
+```go
+package main
 
-public class FindingPeriods {
-    public static void main(String[] args) throws IOException {
-        FastReader in = new FastReader(System.in);
-        String s = in.next();
-        int n = s.length();
-        int[] z = zFunction(s);
-        StringBuilder out = new StringBuilder();
-        for (int p = 1; p < n; p++)
-            if (p + z[p] == n) out.append(p).append(' ');     // the suffix at p agrees with the start to the end
-        out.append(n);                                         // n is always a period
-        System.out.println(out);
-    }
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
 
-    static int[] zFunction(String s) {
-        int n = s.length();
-        int[] z = new int[n];
-        z[0] = n;
-        for (int i = 1, l = 0, r = 0; i < n; i++) {
-            if (i < r) z[i] = Math.min(r - i, z[i - l]);         // reuse the copy inside the box
-            while (i + z[i] < n && s.charAt(z[i]) == s.charAt(i + z[i])) z[i]++;
-            if (i + z[i] > r) { l = i; r = i + z[i]; }
-        }
-        return z;
-    }
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+	var s string
+	fmt.Fscan(in, &s)
+	n := len(s)
+	z := zFunction(s)
+	for p := 1; p < n; p++ {
+		if p+z[p] == n { // the suffix at p agrees with the start to the end
+			fmt.Fprint(out, p, " ")
+		}
+	}
+	fmt.Fprintln(out, n) // n is always a period
+}
 
-    static final class FastReader {
-        private final BufferedReader reader;
-        private StringTokenizer tokens;
-
-        FastReader(InputStream stream) {
-            reader = new BufferedReader(new InputStreamReader(stream), 1 << 16);
-        }
-
-        /** Next whitespace-separated token, or null at end of input. */
-        String next() throws IOException {
-            while (tokens == null || !tokens.hasMoreTokens()) {
-                String line = reader.readLine();
-                if (line == null) return null;          // end of input
-                tokens = new StringTokenizer(line);
-            }
-            return tokens.nextToken();
-        }
-
-        int nextInt() throws IOException { return Integer.parseInt(next()); }
-        long nextLong() throws IOException { return Long.parseLong(next()); }
-        double nextDouble() throws IOException { return Double.parseDouble(next()); }
-
-        /** A whole raw line, spaces included. Discards any unread tokens on the current line. */
-        String nextLine() throws IOException {
-            tokens = null;
-            return reader.readLine();
-        }
-    }
+func zFunction(s string) []int {
+	n := len(s)
+	z := make([]int, n)
+	z[0] = n
+	for i, l, r := 1, 0, 0; i < n; i++ {
+		if i < r { // reuse the copy inside the box
+			z[i] = min(r-i, z[i-l])
+		}
+		for i+z[i] < n && s[z[i]] == s[i+z[i]] {
+			z[i]++
+		}
+		if i+z[i] > r {
+			l, r = i, i+z[i]
+		}
+	}
+	return z
 }
 ```
 
@@ -678,25 +653,17 @@ public class FindingPeriods {
 
 **Idea.** After t seconds, the original letters still in place are the suffix starting at t·k, now sitting at the front. The added letters can be anything, so the word can be back exactly when that suffix equals a prefix of the word: `z[t·k] ≥ n − t·k`. Try t = 1, 2, … in order. Once t·k ≥ n, no original letter is left and every letter can be chosen, so ⌈n / k⌉ always works.
 
-```java
-public int minimumTimeToInitialState(String word, int k) {
-    int n = word.length();
-    int[] z = zFunction(word);
-    for (int t = 1; t * k < n; t++)
-        if (z[t * k] >= n - t * k) return t;        // the kept suffix is a prefix: fill the rest to match
-    return (n + k - 1) / k;                         // every original letter is gone: always works
-}
-
-static int[] zFunction(String s) {
-    int n = s.length();
-    int[] z = new int[n];
-    z[0] = n;
-    for (int i = 1, l = 0, r = 0; i < n; i++) {
-        if (i < r) z[i] = Math.min(r - i, z[i - l]);         // reuse the copy inside the box
-        while (i + z[i] < n && s.charAt(z[i]) == s.charAt(i + z[i])) z[i]++;
-        if (i + z[i] > r) { l = i; r = i + z[i]; }
-    }
-    return z;
+```go
+// uses zFunction (§3)
+func minimumTimeToInitialState(word string, k int) int {
+	n := len(word)
+	z := zFunction(word)
+	for t := 1; t*k < n; t++ {
+		if z[t*k] >= n-t*k { // the kept suffix is a prefix: fill the rest to match
+			return t
+		}
+	}
+	return (n + k - 1) / k // every original letter is gone: always works
 }
 ```
 
@@ -710,42 +677,21 @@ static int[] zFunction(String s) {
 
 **Idea.** An echo is a string `a + a`. For every half-length and every start, compare the two halves with the double rolling hash in O(1). To count **distinct** echoes, keep a set of the hashes of the whole echo, one set per length, and add up the set sizes.
 
-```java
-public int distinctEchoSubstrings(String text) {
-    int n = text.length(), total = 0;
-    Hasher h = new Hasher(text);
-    for (int half = 1; 2 * half <= n; half++) {
-        Set<Long> echoes = new HashSet<>();                  // distinct echoes of length 2 * half
-        for (int i = 0; i + 2 * half <= n; i++)
-            if (h.get(i, i + half) == h.get(i + half, i + 2 * half))   // the two halves are equal
-                echoes.add(h.get(i, i + 2 * half));
-        total += echoes.size();
-    }
-    return total;
-}
-
-static final class Hasher {
-    static final long M1 = 1_000_000_007L, M2 = 998_244_353L;
-    static final long B = 911 + new Random().nextInt(100_000);       // random base, fixed per run
-    final long[] h1, h2, p1, p2;                                     // prefix hashes and powers of B
-
-    Hasher(String s) {
-        int n = s.length();
-        h1 = new long[n + 1]; h2 = new long[n + 1]; p1 = new long[n + 1]; p2 = new long[n + 1];
-        p1[0] = p2[0] = 1;
-        for (int i = 0; i < n; i++) {
-            h1[i + 1] = (h1[i] * B + s.charAt(i)) % M1;
-            h2[i + 1] = (h2[i] * B + s.charAt(i)) % M2;
-            p1[i + 1] = p1[i] * B % M1;
-            p2[i + 1] = p2[i] * B % M2;
-        }
-    }
-
-    long get(int l, int r) {                                          // both hashes of s[l, r), packed in one long
-        long a = ((h1[r] - h1[l] * p1[r - l]) % M1 + M1) % M1;
-        long b = ((h2[r] - h2[l] * p2[r - l]) % M2 + M2) % M2;
-        return a * M2 + b;
-    }
+```go
+// uses Hasher (§5)
+func distinctEchoSubstrings(text string) int {
+	n, total := len(text), 0
+	h := NewHasher(text)
+	for half := 1; 2*half <= n; half++ {
+		echoes := map[int]bool{} // distinct echoes of length 2 * half
+		for i := 0; i+2*half <= n; i++ {
+			if h.get(i, i+half) == h.get(i+half, i+2*half) { // the two halves are equal
+				echoes[h.get(i, i+2*half)] = true
+			}
+		}
+		total += len(echoes)
+	}
+	return total
 }
 ```
 
@@ -757,61 +703,69 @@ static final class Hasher {
 
 <details><summary>Solution Stretch 1 · Longest Common Subpath</summary>
 
-**Idea.** If a subpath of length L is common to all paths, so is its prefix of length L − 1, so binary search on L (K5b). For one L, put the hashes of path 0's windows in a set, then keep only the hashes that path 1 also has, then path 2, and so on. The values are city numbers, so the `Hasher` reads an `int[]`, with a random base larger than every city number.
+**Idea.** If a subpath of length L is common to all paths, so is its prefix of length L − 1, so binary search on L (K5b). For one L, put the hashes of path 0's windows in a set, then keep only the hashes that path 1 also has, then path 2, and so on. The values are city numbers, so the `Hasher` reads an `[]int`, with a random base larger than every city number.
 
-```java
-public int longestCommonSubpath(int n, int[][] paths) {
-    int shortest = Integer.MAX_VALUE;
-    Hasher[] hashers = new Hasher[paths.length];
-    for (int i = 0; i < paths.length; i++) {
-        shortest = Math.min(shortest, paths[i].length);
-        hashers[i] = new Hasher(paths[i]);
-    }
-    int lo = 0, hi = shortest + 1;          // length lo is common to all (0 trivially), length hi is not
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (commonWindow(paths, hashers, mid)) lo = mid; else hi = mid;
-    }
-    return lo;
+```go
+func longestCommonSubpath(n int, paths [][]int) int {
+	shortest := math.MaxInt
+	hashers := make([]*Hasher, len(paths))
+	for i, path := range paths {
+		shortest = min(shortest, len(path))
+		hashers[i] = NewHasher(path)
+	}
+	lo, hi := 0, shortest+1 // length lo is common to all (0 trivially), length hi is not
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if commonWindow(paths, hashers, mid) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return lo
 }
 
-private boolean commonWindow(int[][] paths, Hasher[] hashers, int len) {   // some length-len window in every path?
-    Set<Long> common = new HashSet<>();
-    for (int s = 0; s + len <= paths[0].length; s++) common.add(hashers[0].get(s, s + len));
-    for (int i = 1; i < paths.length; i++) {
-        Set<Long> kept = new HashSet<>();                    // windows of path i that every earlier path has too
-        for (int s = 0; s + len <= paths[i].length; s++) {
-            long key = hashers[i].get(s, s + len);
-            if (common.contains(key)) kept.add(key);
-        }
-        if (kept.isEmpty()) return false;
-        common = kept;
-    }
-    return true;
+func commonWindow(paths [][]int, hashers []*Hasher, length int) bool { // some window of this length in every path?
+	common := map[int]bool{}
+	for i, path := range paths {
+		kept := map[int]bool{} // windows of path i that every earlier path has too
+		for s := 0; s+length <= len(path); s++ {
+			if key := hashers[i].get(s, s+length); i == 0 || common[key] {
+				kept[key] = true
+			}
+		}
+		if len(kept) == 0 {
+			return false
+		}
+		common = kept
+	}
+	return true
 }
 
-static final class Hasher {                                  // the chapter's Hasher, over an int[] instead of a String
-    static final long M1 = 1_000_000_007L, M2 = 998_244_353L;
-    static final long B = 100_003 + new Random().nextInt(100_000);  // random base above every city number
-    final long[] h1, h2, p1, p2;
+const m1 = 1_000_000_007
+const m2 = 998_244_353
 
-    Hasher(int[] a) {
-        int n = a.length;
-        h1 = new long[n + 1]; h2 = new long[n + 1]; p1 = new long[n + 1]; p2 = new long[n + 1];
-        p1[0] = p2[0] = 1;
-        for (int i = 0; i < n; i++) {
-            h1[i + 1] = (h1[i] * B + a[i] + 1) % M1;         // + 1: city 0 must not hash like "nothing"
-            h2[i + 1] = (h2[i] * B + a[i] + 1) % M2;
-            p1[i + 1] = p1[i] * B % M1;
-            p2[i + 1] = p2[i] * B % M2;
-        }
-    }
+var base = 100_003 + rand.Intn(100_000) // random base above every city number
 
-    long get(int l, int r) {                                 // both hashes of a[l, r), packed in one long
-        long x = ((h1[r] - h1[l] * p1[r - l]) % M1 + M1) % M1;
-        long y = ((h2[r] - h2[l] * p2[r - l]) % M2 + M2) % M2;
-        return x * M2 + y;
-    }
+type Hasher struct{ h1, h2, p1, p2 []int } // the chapter's Hasher, over an []int instead of a string
+
+func NewHasher(a []int) *Hasher {
+	n := len(a)
+	h := &Hasher{make([]int, n+1), make([]int, n+1), make([]int, n+1), make([]int, n+1)}
+	h.p1[0], h.p2[0] = 1, 1
+	for i, x := range a {
+		h.h1[i+1] = (h.h1[i]*base + x + 1) % m1 // + 1: city 0 must not hash like "nothing"
+		h.h2[i+1] = (h.h2[i]*base + x + 1) % m2
+		h.p1[i+1] = h.p1[i] * base % m1
+		h.p2[i+1] = h.p2[i] * base % m2
+	}
+	return h
+}
+
+func (h *Hasher) get(l, r int) int { // both hashes of a[l:r], packed in one int
+	x := ((h.h1[r]-h.h1[l]*h.p1[r-l])%m1 + m1) % m1
+	y := ((h.h2[r]-h.h2[l]*h.p2[r-l])%m2 + m2) % m2
+	return x*m2 + y
 }
 ```
 
@@ -825,33 +779,37 @@ static final class Hasher {                                  // the chapter's Ha
 
 **Idea.** Word i is a prefix **and** a suffix of word j exactly when, for every k below |wᵢ|, the pair (wᵢ[k], wᵢ[|wᵢ| − 1 − k]) equals (wⱼ[k], wⱼ[|wⱼ| − 1 − k]). So build a trie whose letters are these **pairs**. Walking word j's pairs from the root passes through exactly the end nodes of the earlier words that qualify, so add up their counts on the way, then insert word j. (With the Z-function instead: a plain trie of prefixes, where the prefix of length d counts only if `z[n − d] ≥ d`.)
 
-```java
-public long countPrefixSuffixPairs(String[] words) {
-    int maxNodes = 1;
-    for (String w : words) maxNodes += w.length();
-    Map<Long, Integer> child = new HashMap<>();             // (node, pair) -> child node; node 0 is the root
-    int[] endsHere = new int[maxNodes];                     // how many earlier words end at each node
-    int nodes = 1;
-    long pairs = 0;                                         // up to ~5·10^9 pairs: long
-    for (String w : words) {
-        int n = w.length(), node = 0;
-        for (int k = 0; k < n; k++) {
-            int pair = (w.charAt(k) - 'a') * 26 + (w.charAt(n - 1 - k) - 'a');   // k-th letter from the front and from the back
-            long key = (long) node * 676 + pair;
-            Integer next = child.get(key);
-            if (next == null) { next = nodes++; child.put(key, next); }
-            node = next;
-            pairs += endsHere[node];                        // earlier words that are a prefix AND a suffix of w
-        }
-        endsHere[node]++;                                   // insert w only after counting: pairs need i < j
-    }
-    return pairs;
+```go
+func countPrefixSuffixPairs(words []string) int64 {
+	type step struct {
+		node        int
+		front, back byte // the k-th letter from the front and from the back
+	}
+	child := map[step]int{} // one trie for all words; node 0 is the root
+	endsHere := []int{0}    // how many earlier words end at each node
+	pairs := 0
+	for _, w := range words {
+		node := 0
+		for k := range w {
+			s := step{node, w[k], w[len(w)-1-k]}
+			next, ok := child[s]
+			if !ok {
+				next = len(endsHere)
+				child[s] = next
+				endsHere = append(endsHere, 0)
+			}
+			node = next
+			pairs += endsHere[node] // earlier words that are a prefix AND a suffix of w
+		}
+		endsHere[node]++ // insert w only after counting: pairs need i < j
+	}
+	return int64(pairs)
 }
 ```
 
 **Complexity:** O(total length) time and space.
 
-**Trap:** Count before inserting the current word, so that only i < j pairs count, but do count equal words (`["ab", "ab", "ab"]` → 3). The answer can reach 10⁵ · (10⁵ − 1) / 2 ≈ 5·10⁹ (all words `"a"`), so it's `long`. A `HashMap` per node would be too heavy; one map keyed by `node · 676 + pair` is enough.
+**Trap:** Count before inserting the current word, so that only i < j pairs count, but do count equal words (`["ab", "ab", "ab"]` → 3). The answer can reach 10⁵ · (10⁵ − 1) / 2 ≈ 5·10⁹ (all words `"a"`), which is why the signature returns an `int64`. A map per node would be too heavy; one map keyed by (node, pair of letters) is enough.
 
 </details>
 

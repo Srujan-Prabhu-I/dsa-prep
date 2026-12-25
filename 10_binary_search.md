@@ -38,12 +38,16 @@ So the problem is now *find the boundary of a monotone predicate*. With a halvin
 >
 > While `hi − lo > 1`, test `mid` strictly between them and move whichever end has the same answer as `mid`. When `hi − lo = 1`, **`hi` is the first true and `lo` is the last false.**
 
-```java
-long lo = /* a value where ok is false (or a virtual one just outside the range) */;
-long hi = /* a value where ok is true  (or a virtual one just outside the range) */;
-while (hi - lo > 1) {
-    long mid = lo + (hi - lo) / 2;       // lo < mid < hi, always
-    if (ok(mid)) hi = mid; else lo = mid;
+```go
+lo := /* a value where ok is false (or a virtual one just outside the range) */
+hi := /* a value where ok is true  (or a virtual one just outside the range) */
+for hi-lo > 1 {
+	mid := lo + (hi-lo)/2 // lo < mid < hi, always
+	if ok(mid) {
+		hi = mid
+	} else {
+		lo = mid
+	}
 }
 // hi = first value with ok true, lo = last value with ok false
 ```
@@ -60,33 +64,37 @@ Choosing the sentinels is the only real decision, and it's a question about the 
 
 ### Worked P3 · [Capacity To Ship Packages Within D Days](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/)
 
-```java
-public int shipWithinDays(int[] weights, int days) {
-    int lo = 0, hi = 0;
-    for (int w : weights) {
-        lo = Math.max(lo, w);
-        hi += w;                                   // at most 5·10^4 · 500 = 2.5·10^7: fits in int
-    }
-    lo -= 1;                     // max(w) - 1 can't carry the heaviest package: certainly false
-    // Invariant: canShip(lo) is false, canShip(hi) is true (capacity = total ships it all in one day).
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (canShip(weights, days, mid)) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func shipWithinDays(weights []int, days int) int {
+	lo, hi := 0, 0
+	for _, w := range weights {
+		lo = max(lo, w)
+		hi += w
+	}
+	lo-- // max(w) - 1 can't carry the heaviest package: certainly false
+	// Invariant: canShip(lo) is false, canShip(hi) is true (capacity = total ships it all in one day).
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if canShip(weights, days, mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
 // Greedy: fill each day as far as possible. Only called with capacity >= max(w).
-private boolean canShip(int[] weights, int days, int capacity) {
-    int daysUsed = 1, load = 0;
-    for (int w : weights) {
-        if (load + w > capacity) {                 // w doesn't fit today: start a new day
-            daysUsed++;
-            load = 0;
-        }
-        load += w;
-    }
-    return daysUsed <= days;
+func canShip(weights []int, days, capacity int) bool {
+	daysUsed, load := 1, 0
+	for _, w := range weights {
+		if load+w > capacity { // w doesn't fit today: start a new day
+			daysUsed++
+			load = 0
+		}
+		load += w
+	}
+	return daysUsed <= days
 }
 ```
 
@@ -111,27 +119,32 @@ Every "standard" binary search is the template with a particular predicate on a 
 
 > Return `[first, last]`, the positions of `target` in a sorted array, or `[−1, −1]`, in O(log n).
 
-```java
-public int[] searchRange(int[] nums, int target) {
-    int first = firstIndexWhere(nums, target, true);      // first i with nums[i] >= target
-    if (first == nums.length || nums[first] != target) return new int[] {-1, -1};
-    int afterLast = firstIndexWhere(nums, target, false); // first i with nums[i] > target
-    return new int[] {first, afterLast - 1};
+```go
+func searchRange(nums []int, target int) []int {
+	first := firstIndexWhere(nums, func(x int) bool { return x >= target })
+	if first == len(nums) || nums[first] != target {
+		return []int{-1, -1}
+	}
+	afterLast := firstIndexWhere(nums, func(x int) bool { return x > target })
+	return []int{first, afterLast - 1}
 }
 
-// First index i with nums[i] >= target (orEqual) or nums[i] > target (!orEqual); nums.length if none.
-private int firstIndexWhere(int[] nums, int target, boolean orEqual) {
-    int lo = -1, hi = nums.length;                        // virtual sentinels: false at -1, true at n
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        boolean ok = orEqual ? nums[mid] >= target : nums[mid] > target;
-        if (ok) hi = mid; else lo = mid;
-    }
-    return hi;
+// First index i with ok(nums[i]); len(nums) if none.
+func firstIndexWhere(nums []int, ok func(x int) bool) int {
+	lo, hi := -1, len(nums) // virtual sentinels: false at -1, true at n
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if ok(nums[mid]) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 ```
 
-> **Don't use `Arrays.binarySearch` for boundaries.** With duplicates it returns *some* matching index, not the first; when the value is absent it returns `−(insertion point) − 1`. It's fine for "is it present?" on distinct values, and nothing else. `TreeMap.ceilingKey` / `floorKey` (Ch 4 §6) answer lower/upper-bound questions on a dynamic set.
+> **The library versions.** `i, found := slices.BinarySearch(a, x)` returns the lower bound: the *first* index with `a[i] >= x`, plus whether `x` is really there. Check `found` before you trust `a[i]`. `sort.Search(n, ok)` is this chapter's template as a function: the first `i` in `[0, n)` with `ok(i)` true, or `n` if there is none. Use them once you can write the loop yourself. The `TreeMap`'s `Ceiling` / `Floor` (Ch 4 §6) answer lower/upper-bound questions on a dynamic set.
 
 ---
 
@@ -149,14 +162,19 @@ The template needs **some predicate on the index** that is false at `lo` and tru
 
 The first T is where the right run starts, and that's the minimum. (If the array wasn't rotated at all, every index is T and the first is 0. That's still correct.)
 
-```java
-public int findMin(int[] nums) {
-    int n = nums.length, lo = -1, hi = n - 1;      // ok(n - 1) is trivially true
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (nums[mid] <= nums[n - 1]) hi = mid; else lo = mid;
-    }
-    return nums[hi];
+```go
+func findMin(nums []int) int {
+	n := len(nums)
+	lo, hi := -1, n-1 // ok(n - 1) is trivially true
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if nums[mid] <= nums[n-1] {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return nums[hi]
 }
 ```
 
@@ -174,14 +192,18 @@ But look at what the template's invariant actually gives you. At the end, `ok(lo
 
 **So `hi` is a peak.** The invariant holds at the start (`lo = −1` is virtually false, and `hi = n − 1` is virtually true), and each step keeps it.
 
-```java
-public int findPeakElement(int[] nums) {
-    int lo = -1, hi = nums.length - 1;    // false at lo: up into lo + 1; true at hi: down after hi
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;      // mid < hi <= n - 1, so nums[mid + 1] exists
-        if (nums[mid] > nums[mid + 1]) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func findPeakElement(nums []int) int {
+	lo, hi := -1, len(nums)-1 // false at lo: up into lo + 1; true at hi: down after hi
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2 // mid < hi <= n - 1, so nums[mid + 1] exists
+		if nums[mid] > nums[mid+1] {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 ```
 
@@ -221,16 +243,24 @@ The array can't be sorted (no modifying) and can't be hashed (no extra space). S
 
 So the first true is exactly `d`.
 
-```java
-public int findDuplicate(int[] nums) {
-    int lo = 0, hi = nums.length - 1;      // values are in [1, n] with n = nums.length - 1; ok(n) is true
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        int atMost = 0;
-        for (int x : nums) if (x <= mid) atMost++;
-        if (atMost > mid) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func findDuplicate(nums []int) int {
+	lo, hi := 0, len(nums)-1 // values are in [1, n] with n = len(nums) - 1; ok(n) is true
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		atMost := 0
+		for _, x := range nums {
+			if x <= mid {
+				atMost++
+			}
+		}
+		if atMost > mid {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 ```
 
@@ -246,30 +276,34 @@ That's O(n log n) time and O(1) space. (Ch 13 gives an O(n) solution by viewing 
 
 **Counting the cells ≤ v in O(n), without binary-searching every row.** Start at the bottom-left corner. If that cell is ≤ v, then (because columns are sorted) the whole column above it is ≤ v as well: count them all and move right. Otherwise, that row is too big from this column onwards: move up. Each step moves right or up, so there are at most 2n steps.
 
-```java
-public int kthSmallest(int[][] matrix, int k) {
-    int n = matrix.length;
-    // values are in [-1e9, 1e9], so hi - lo <= 2e9 + 1 still fits in int
-    int lo = matrix[0][0] - 1, hi = matrix[n - 1][n - 1];      // ok(lo) false, ok(hi) true
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (countAtMost(matrix, mid) >= k) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func kthSmallest(matrix [][]int, k int) int {
+	n := len(matrix)
+	lo, hi := matrix[0][0]-1, matrix[n-1][n-1] // ok(lo) false, ok(hi) true
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if countAtMost(matrix, mid) >= k {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
 // Cells <= v, counted by walking a staircase from the bottom-left corner.
-private int countAtMost(int[][] matrix, int v) {
-    int n = matrix.length, count = 0, r = n - 1, c = 0;
-    while (r >= 0 && c < n) {
-        if (matrix[r][c] <= v) {
-            count += r + 1;            // all of column c, rows 0..r, are <= v
-            c++;
-        } else {
-            r--;                       // row r is > v from column c onwards
-        }
-    }
-    return count;
+func countAtMost(matrix [][]int, v int) int {
+	n := len(matrix)
+	count, r, c := 0, n-1, 0
+	for r >= 0 && c < n {
+		if matrix[r][c] <= v {
+			count += r + 1 // all of column c, rows 0..r, are <= v
+			c++
+		} else {
+			r-- // row r is > v from column c onwards
+		}
+	}
+	return count
 }
 ```
 
@@ -285,14 +319,18 @@ private int countAtMost(int[][] matrix, int v) {
 
 `ok(m)`: "m³ ≥ x" is monotone in `m`. On reals there is no "adjacent" pair, so instead of looping until `hi − lo` is tiny, **run a fixed number of iterations**:
 
-```java
-static double cubeRoot(double x) {
-    double lo = Math.min(-1.0, x), hi = Math.max(1.0, x);    // the root lies between them
-    for (int iter = 0; iter < 100; iter++) {                  // each step halves the interval
-        double mid = (lo + hi) / 2;
-        if (mid * mid * mid >= x) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func cubeRoot(x float64) float64 {
+	lo, hi := min(-1.0, x), max(1.0, x) // the root lies between them
+	for range 100 {                     // each step halves the interval
+		mid := (lo + hi) / 2
+		if mid*mid*mid >= x {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 ```
 
@@ -311,7 +349,7 @@ static double cubeRoot(double x) {
 | An "**exactly** k" predicate | "Exactly" isn't monotone | Search with "at least k", then check |
 | The check is too slow | log(range) × check must fit the budget | A faster check (counting with a pointer instead of a scan) |
 | A wrong sentinel | If `hi` isn't truly feasible, the answer comes back as `hi` silently | Prove both sentinels; return a "no answer" value when `hi` is virtual |
-| Overflow inside the check | Sums of up to n × 10⁹ | `long` in the check |
+| Overflow inside the check | Products of two large values, past 9·10¹⁸ | Divide instead of multiplying, or cap the value early |
 
 The rotated-with-duplicates row is a common interview follow-up. The expected answer is "it degrades to O(n) in the worst case, and here's the input that shows why."
 
@@ -351,12 +389,12 @@ The rotated-with-duplicates row is a common interview follow-up. The expected an
 | Trap | Fix |
 | :--- | :--- |
 | Mixing loop styles (`lo <= hi`, `lo < hi`, `mid + 1`, …) | One template: `while (hi − lo > 1)`, and move the end that matches |
-| `(lo + hi) / 2` overflowing | `lo + (hi − lo) / 2` when both are ≥ 0. When the range spans negatives and positives, `hi − lo` itself can overflow `int` (and so can the loop test `hi − lo > 1`): use `long lo, hi`, as in the §3 template |
+| `(lo + hi) / 2` overflowing | `lo + (hi − lo) / 2`. Go's 64-bit `int` only overflows here for limits near ±9·10¹⁸, but it's the habit interviewers look for, and in Java or C++ it's a real bug |
 | Evaluating `ok` at a sentinel | Impossible with the template; `mid` is always strictly inside |
 | A sentinel that isn't actually feasible / infeasible | Prove it, or make it virtual and handle "none" |
-| `Arrays.binarySearch` for first/last occurrence | Write the bound search |
+| Trusting the index from `slices.BinarySearch` without checking `found` | It's only where the value *would* go; check `found` first |
 | `while (hi − lo > eps)` on doubles | A fixed number of iterations |
-| `int` overflow in the check (`sum of hours`) | `long` |
+| 32-bit overflow in the check (sum of hours) | Go's `int` is 64-bit; in Java or C++ use a 64-bit type |
 
 ---
 
@@ -381,14 +419,14 @@ The rotated-with-duplicates row is a common interview follow-up. The expected an
 2. 2D Matrix: the rows laid end to end form one sorted array; index `i` is cell `(i / cols, i % cols)`.
 3. Single Element: before the single element, pairs start at even indices; after it, at odd ones. Predicate on even `i`: `nums[i] != nums[i + 1]`.
 4. Rotated: find the minimum's index (§5), then search the run that could contain the target.
-5. Koko: "can she finish at speed s?" Hours per pile is `ceil(p / s)`. Sum the hours in `long`.
+5. Koko: "can she finish at speed s?" Hours per pile is `ceil(p / s)`. The sum of the hours can reach 10¹³.
 6. Bouquets: "can we make m bouquets by day d?" Scan for runs of bloomed flowers. If m · k > n it's impossible: return −1 before searching.
 7. Rotated II: when `nums[mid] == nums[hi]`, you can't decide, so shrink `hi` by one. Explain why the worst case is O(n).
 8. Train speed: the time is a sum of `ceil` values plus the exact last leg. Compare against `hour` exactly, e.g. scale by 100. What upper bound on the speed is safe?
 9. Split Array: Ship Packages in disguise. The parts must be contiguous and there must be exactly k of them; why is "at most k" equivalent?
 10. Multiplication Table: count the entries ≤ v row by row: `min(v / i, n)` in row i.
 11. Stretch, Pair Distance: sort, then count the pairs with distance ≤ d using a pointer that only moves forward (Ch 2 §3).
-12. Stretch, Running Time: "can all n computers run for T minutes?" Each battery contributes `min(battery, T)`. Feasible iff the sum ≥ n · T. Use `long`.
+12. Stretch, Running Time: "can all n computers run for T minutes?" Each battery contributes `min(battery, T)`. Feasible iff the sum ≥ n · T.
 13. Stretch, Median: binary-search on how many elements `i` to take from the shorter array, so that the left halves of both arrays together hold half the elements, and every left element is ≤ every right element.
 </details>
 
@@ -399,20 +437,24 @@ Insert Position → P1 · 2D Matrix → P1 on a flattened index · Single Elemen
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Search Insert Position</summary>
 
 **Idea.** The insert position is the lower bound from §4: the first index with `nums[i] >= target`. If the target is present, that's its index; if not, it's where it would go. Use the virtual sentinels `lo = −1` (false) and `hi = n` (true).
 
-```java
-public int searchInsert(int[] nums, int target) {
-    int lo = -1, hi = nums.length;               // virtual sentinels: false at -1, true at n
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (nums[mid] >= target) hi = mid; else lo = mid;
-    }
-    return hi;                                   // first index with nums[i] >= target
+```go
+func searchInsert(nums []int, target int) int {
+	lo, hi := -1, len(nums) // virtual sentinels: false at -1, true at n
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if nums[mid] >= target {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi // first index with nums[i] >= target
 }
 ```
 
@@ -426,15 +468,19 @@ public int searchInsert(int[] nums, int target) {
 
 **Idea.** Each row starts above the end of the row before it, so the rows laid end to end form one sorted array of `rows · cols` cells. Run P1's lower bound on that imaginary array: index `i` is the cell `(i / cols, i % cols)`. Then check whether the cell found holds the target.
 
-```java
-public boolean searchMatrix(int[][] matrix, int target) {
-    int rows = matrix.length, cols = matrix[0].length;
-    int lo = -1, hi = rows * cols;               // one sorted array of rows * cols cells
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (matrix[mid / cols][mid % cols] >= target) hi = mid; else lo = mid;   // index -> (row, col)
-    }
-    return hi < rows * cols && matrix[hi / cols][hi % cols] == target;
+```go
+func searchMatrix(matrix [][]int, target int) bool {
+	rows, cols := len(matrix), len(matrix[0])
+	lo, hi := -1, rows*cols // one sorted array of rows * cols cells
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if matrix[mid/cols][mid%cols] >= target { // index -> (row, col)
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi < rows*cols && matrix[hi/cols][hi%cols] == target
 }
 ```
 
@@ -448,15 +494,19 @@ public boolean searchMatrix(int[][] matrix, int target) {
 
 **Idea.** Look at the array as pairs: pair `p` is the cells `(2p, 2p + 1)`. Before the single element, every pair holds two equal values. The single element sits at an even index and shifts everything after it by one, so from its pair onwards the two cells of a pair always differ: **F F F T T T**. The first T pair starts with the single element. The last pair is just the last cell; treat it as a virtual true.
 
-```java
-public int singleNonDuplicate(int[] nums) {
-    // Pair p = cells (2p, 2p + 1). Before the single element they match; from its pair on, they differ.
-    int lo = -1, hi = nums.length / 2;           // pair n / 2 is only the last cell: a virtual true
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;            // mid < hi, so cell 2 * mid + 1 exists
-        if (nums[2 * mid] != nums[2 * mid + 1]) hi = mid; else lo = mid;
-    }
-    return nums[2 * hi];
+```go
+func singleNonDuplicate(nums []int) int {
+	// Pair p = cells (2p, 2p + 1). Before the single element they match; from its pair on, they differ.
+	lo, hi := -1, len(nums)/2 // pair n / 2 is only the last cell: a virtual true
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2 // mid < hi, so cell 2 * mid + 1 exists
+		if nums[2*mid] != nums[2*mid+1] {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return nums[2*hi]
 }
 ```
 
@@ -470,31 +520,44 @@ public int singleNonDuplicate(int[] nums) {
 
 **Idea.** Two searches with the same template. First find where the minimum is (P2a): it splits the array into two sorted runs, `[0, start)` and `[start, n)`. Every value in the right run is `<= nums[n − 1]`, and every value in the left run is bigger. So a target `<= nums[n − 1]` can only be in the right run, and any other target only in the left run. Then run P1's lower bound on that one run.
 
-```java
-public int search(int[] nums, int target) {
-    int n = nums.length;
-    // 1. Where the minimum is (P2a): the first i with nums[i] <= nums[n - 1].
-    int lo = -1, hi = n - 1;
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (nums[mid] <= nums[n - 1]) hi = mid; else lo = mid;
-    }
-    int start = hi;
-    // 2. The target can only be in the right run [start, n) if it's <= nums[n - 1], else in the left run [0, start).
-    boolean right = target <= nums[n - 1];
-    int from = right ? start : 0, to = right ? n : start;
-    int i = lowerBound(nums, from, to, target);
-    return (i < to && nums[i] == target) ? i : -1;
+```go
+func search(nums []int, target int) int {
+	n := len(nums)
+	// 1. Where the minimum is (P2a): the first i with nums[i] <= nums[n - 1].
+	lo, hi := -1, n-1
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if nums[mid] <= nums[n-1] {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	start := hi
+	// 2. The target can only be in the right run [start, n) if it's <= nums[n - 1], else in the left run [0, start).
+	from, to := 0, start
+	if target <= nums[n-1] {
+		from, to = start, n
+	}
+	i := lowerBound(nums, from, to, target)
+	if i < to && nums[i] == target {
+		return i
+	}
+	return -1
 }
 
 // First index in [from, to) with nums[i] >= target; `to` if there is none.
-private int lowerBound(int[] nums, int from, int to, int target) {
-    int lo = from - 1, hi = to;
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (nums[mid] >= target) hi = mid; else lo = mid;
-    }
-    return hi;
+func lowerBound(nums []int, from, to, target int) int {
+	lo, hi := from-1, to
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if nums[mid] >= target {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 ```
 
@@ -508,27 +571,32 @@ private int lowerBound(int[] nums, int from, int to, int target) {
 
 **Idea.** P3's method. Predicate: "can she finish within `h` hours at speed `s`?" A pile of `p` takes `ceil(p / s)` hours, and a faster speed never takes more hours, so the answers look like F…F T…T and we want the first T. Speed 0 is certainly too slow (`lo`), and speed `max(piles)` certainly works (`hi`): one hour per pile, and `h ≥ n`.
 
-```java
-public int minEatingSpeed(int[] piles, int h) {
-    int lo = 0, hi = 0;                          // speed 0: certainly too slow
-    for (int p : piles) hi = Math.max(hi, p);    // speed max(p): one hour per pile, and h >= n
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (canFinish(piles, h, mid)) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func minEatingSpeed(piles []int, h int) int {
+	lo, hi := 0, slices.Max(piles) // speed 0: certainly too slow; speed max(p): one hour per pile, and h >= n
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if canFinish(piles, h, mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
-private boolean canFinish(int[] piles, int h, int speed) {
-    long hours = 0;                              // up to 10^4 piles × 10^9 hours: long
-    for (int p : piles) hours += (p - 1) / speed + 1;   // ceil(p / speed), for p >= 1
-    return hours <= h;
+func canFinish(piles []int, h, speed int) bool {
+	hours := 0 // up to 10^4 piles × 10^9 hours
+	for _, p := range piles {
+		hours += (p-1)/speed + 1 // ceil(p / speed), for p >= 1
+	}
+	return hours <= h
 }
 ```
 
 **Complexity:** O(n log(max pile)) time, O(1) space.
 
-**Trap:** The total hours can reach 10⁴ piles × 10⁹ hours, so add them up in `long`. Write `ceil(p / s)` as `(p − 1) / s + 1`: the usual `(p + s − 1) / s` gets close to `int` overflow when both are near 10⁹. Test one pile `[10⁹]` with `h = 2` → 5·10⁸.
+**Trap:** The total hours can reach 10⁴ piles × 10⁹ hours = 10¹³, past 32 bits (fine for Go's `int`). Round **up**: `p / s` alone gives a pile of 7 at speed 3 only 2 hours. Use `(p − 1) / s + 1` or `(p + s − 1) / s`. Test one pile `[10⁹]` with `h = 2` → 5·10⁸.
 
 </details>
 
@@ -536,36 +604,44 @@ private boolean canFinish(int[] piles, int h, int speed) {
 
 **Idea.** Predicate: "by day `d`, can we make `m` bouquets?" Waiting longer only opens more flowers, so it's monotone, and we want the first T. The check is a greedy scan: count runs of open flowers and cut a bouquet as soon as a run reaches `k`. Cutting early never hurts, because the flowers left over can only help later bouquets. Day 0 is certainly false (nothing has bloomed), and the last bloom day is certainly true **if** `m · k ≤ n`. So test that first.
 
-```java
-public int minDays(int[] bloomDay, int m, int k) {
-    if ((long) m * k > bloomDay.length) return -1;   // not enough flowers, whatever the day
-    int lo = 0, hi = 0;                          // day 0: nothing has bloomed (bloomDay >= 1)
-    for (int d : bloomDay) hi = Math.max(hi, d); // by the last bloom, every flower is open
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (canMake(bloomDay, m, k, mid)) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func minDays(bloomDay []int, m int, k int) int {
+	if m*k > len(bloomDay) { // not enough flowers, whatever the day
+		return -1
+	}
+	lo, hi := 0, slices.Max(bloomDay) // day 0: nothing has bloomed (bloomDay >= 1); last bloom: every flower is open
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if canMake(bloomDay, m, k, mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
 // Greedy: cut a bouquet as soon as k adjacent flowers are open.
-private boolean canMake(int[] bloomDay, int m, int k, int day) {
-    int bouquets = 0, run = 0;
-    for (int d : bloomDay) {
-        if (d <= day) {
-            run++;
-            if (run == k) { bouquets++; run = 0; }
-        } else {
-            run = 0;                             // a closed flower breaks the run
-        }
-    }
-    return bouquets >= m;
+func canMake(bloomDay []int, m, k, day int) bool {
+	bouquets, run := 0, 0
+	for _, d := range bloomDay {
+		if d > day { // a closed flower breaks the run
+			run = 0
+			continue
+		}
+		run++
+		if run == k {
+			bouquets++
+			run = 0
+		}
+	}
+	return bouquets >= m
 }
 ```
 
 **Complexity:** O(n log(max day)) time, O(1) space.
 
-**Trap:** `m · k` can reach 10⁶ × 10⁶ = 10¹², so compute it in `long` before comparing with `n`. If it's more than `n`, return −1 before searching; otherwise `hi` would not really be true and the search would return a wrong day.
+**Trap:** `m · k` can reach 10⁶ × 10⁶ = 10¹², past 32 bits (fine for Go's `int`). If it's more than `n`, return −1 before searching; otherwise `hi` would not really be true and the search would return a wrong day.
 
 </details>
 
@@ -573,33 +649,45 @@ private boolean canMake(int[] bloomDay, int m, int k, int day) {
 
 **Idea.** With duplicates, P2a's predicate `nums[i] <= nums[n − 1]` can lie: a value equal to `nums[n − 1]` may also sit at the start of the left run, as in `[1, 1, 1, 0, 1, 1]`. The ambiguity comes only from tail values equal to `nums[0]`, so drop them one at a time (this is "shrink by one when you can't decide", §9). Afterwards every left-run value is bigger than the new last value, the predicate is monotone again, and Problem 4's two searches work on `nums[0, n)`.
 
-```java
-public boolean search(int[] nums, int target) {
-    int n = nums.length;
-    // 1. Drop tail values equal to nums[0]: they make "which run is mid in?" undecidable. O(n) worst case.
-    while (n > 1 && nums[n - 1] == nums[0]) n--;
-    // 2. Now every left-run value is > nums[n - 1], so Problem 4 works on nums[0, n).
-    int last = nums[n - 1];
-    int lo = -1, hi = n - 1;
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (nums[mid] <= last) hi = mid; else lo = mid;
-    }
-    int start = hi;                              // where the right run (the minimum) begins
-    boolean right = target <= last;
-    int from = right ? start : 0, to = right ? n : start;
-    int i = lowerBound(nums, from, to, target);
-    return i < to && nums[i] == target;
+```go
+func search(nums []int, target int) bool {
+	n := len(nums)
+	// 1. Drop tail values equal to nums[0]: they make "which run is mid in?" undecidable. O(n) worst case.
+	for n > 1 && nums[n-1] == nums[0] {
+		n--
+	}
+	// 2. Now every left-run value is > nums[n - 1], so Problem 4 works on nums[:n].
+	last := nums[n-1]
+	lo, hi := -1, n-1
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if nums[mid] <= last {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	start := hi // where the right run (the minimum) begins
+	from, to := 0, start
+	if target <= last {
+		from, to = start, n
+	}
+	i := lowerBound(nums, from, to, target)
+	return i < to && nums[i] == target
 }
 
 // First index in [from, to) with nums[i] >= target; `to` if there is none.
-private int lowerBound(int[] nums, int from, int to, int target) {
-    int lo = from - 1, hi = to;
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (nums[mid] >= target) hi = mid; else lo = mid;
-    }
-    return hi;
+func lowerBound(nums []int, from, to, target int) int {
+	lo, hi := from-1, to
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if nums[mid] >= target {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 ```
 
@@ -613,30 +701,38 @@ private int lowerBound(int[] nums, int from, int to, int target) {
 
 **Idea.** Predicate: "at speed `s`, do we arrive within `hour`?" A faster train never arrives later, so it's monotone; we want the first T. Every train except the last takes `ceil(d / s)` whole hours (you wait for the next departure), and the last takes exactly `d / s`. To avoid `double` trouble (§8), `hour` has at most two decimals, so work in hundredths: multiply both sides of `whole + last / s ≤ hour` by `100 · s` and everything is an integer. The problem promises the answer is at most 10⁷, so if speed 10⁷ fails there is no answer.
 
-```java
-public int minSpeedOnTime(int[] dist, double hour) {
-    long hundredths = Math.round(hour * 100);            // exact: hour has at most two decimals
-    int lo = 0, hi = 10_000_000;                         // speed 0: never arrives; 10^7: the promised bound
-    if (!canArrive(dist, hundredths, hi)) return -1;     // even the fastest allowed speed is too slow
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (canArrive(dist, hundredths, mid)) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func minSpeedOnTime(dist []int, hour float64) int {
+	hundredths := int(math.Round(hour * 100)) // exact: hour has at most two decimals
+	lo, hi := 0, 10_000_000                   // speed 0: never arrives; 10^7: the promised bound
+	if !canArrive(dist, hundredths, hi) {     // even the fastest allowed speed is too slow
+		return -1
+	}
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if canArrive(dist, hundredths, mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
 // Is wholeHours + last / speed <= hundredths / 100? Multiply both sides by 100 · speed: all integers.
-private boolean canArrive(int[] dist, long hundredths, int speed) {
-    long wholeHours = 0;
-    for (int i = 0; i < dist.length - 1; i++) wholeHours += (dist[i] - 1) / speed + 1;   // ceil: wait for the next hour
-    long lhs = 100 * (wholeHours * speed + dist[dist.length - 1]);
-    return lhs <= hundredths * speed;                    // up to ~10^18: long
+func canArrive(dist []int, hundredths, speed int) bool {
+	last := len(dist) - 1
+	wholeHours := 0
+	for _, d := range dist[:last] {
+		wholeHours += (d-1)/speed + 1 // ceil: wait for the next hour
+	}
+	return 100*(wholeHours*speed+dist[last]) <= hundredths*speed // up to ~10^18: just fits
 }
 ```
 
 **Complexity:** O(n log(10⁷)) time, O(1) space.
 
-**Trap:** `hour * 100` is not exact in `double` (2.7 × 100 = 270.00000000000003), so round it with `Math.round` before using it. The products reach about 10¹⁸ (`hundredths · speed`), so use `long`. Test `hour = 1.9` with 3 trains (−1: the first two trains alone take 2 hours) and `[1, 1, 100000]` with `hour = 2.01` (answer 10⁷).
+**Trap:** `hour * 100` is not exact in `float64` (2.7 × 100 = 270.00000000000003), so round it with `math.Round` before using it. The products reach about 10¹⁸ (`hundredths · speed`), which just fits in a 64-bit `int`. Test `hour = 1.9` with 3 trains (−1: the first two trains alone take 2 hours) and `[1, 1, 100000]` with `hour = 2.01` (answer 10⁷).
 
 </details>
 
@@ -644,29 +740,36 @@ private boolean canArrive(int[] dist, long hundredths, int speed) {
 
 **Idea.** This is Ship Packages (P3) in disguise: the parts are the days and the largest part sum is the capacity. Predicate: "can we split into **at most** k parts with every part sum ≤ `limit`?", checked by the same greedy fill. "At most k" is the same as "exactly k", because any part with two or more elements can be split again without making any sum bigger (and k ≤ n). `max − 1` is certainly too small, and the total is certainly enough.
 
-```java
-public int splitArray(int[] nums, int k) {
-    int lo = 0, hi = 0;
-    for (int x : nums) { lo = Math.max(lo, x); hi += x; }   // sum <= 1000 · 10^6: fits in int
-    lo -= 1;                                     // below the largest element: certainly false
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (partsNeeded(nums, mid) <= k) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func splitArray(nums []int, k int) int {
+	lo, hi := 0, 0
+	for _, x := range nums {
+		lo = max(lo, x)
+		hi += x
+	}
+	lo-- // below the largest element: certainly false
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if partsNeeded(nums, mid) <= k {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
 // Greedy: the fewest contiguous parts with every part sum <= limit (limit >= the largest element).
-private int partsNeeded(int[] nums, int limit) {
-    int parts = 1, sum = 0;
-    for (int x : nums) {
-        if (sum + x > limit) {                   // x doesn't fit: start a new part
-            parts++;
-            sum = 0;
-        }
-        sum += x;
-    }
-    return parts;
+func partsNeeded(nums []int, limit int) int {
+	parts, sum := 1, 0
+	for _, x := range nums {
+		if sum+x > limit { // x doesn't fit: start a new part
+			parts++
+			sum = 0
+		}
+		sum += x
+	}
+	return parts
 }
 ```
 
@@ -680,27 +783,33 @@ private int partsNeeded(int[] nums, int limit) {
 
 **Idea.** P4b's shape: search over the **value** `v` with the predicate "at least k entries are ≤ v". Raising `v` only adds entries, so it's monotone, and the first T is the answer (it's always a real table entry, for the same reason as in P4b). Counting is easy row by row: row `i` holds `i, 2i, …, n·i`, so `min(v / i, n)` of its entries are ≤ v.
 
-```java
-public int findKthNumber(int m, int n, int k) {
-    int lo = 0, hi = m * n;                      // count(0) = 0 < k; count(m·n) = m·n >= k
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (countAtMost(m, n, mid) >= k) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func findKthNumber(m int, n int, k int) int {
+	lo, hi := 0, m*n // count(0) = 0 < k; count(m·n) = m·n >= k
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if countAtMost(m, n, mid) >= k {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
 // Entries <= v: row i holds i, 2i, ..., n·i, so min(v / i, n) of them.
-private int countAtMost(int m, int n, int v) {
-    int count = 0;
-    for (int i = 1; i <= m; i++) count += Math.min(v / i, n);
-    return count;
+func countAtMost(m, n, v int) int {
+	count := 0
+	for i := 1; i <= m; i++ {
+		count += min(v/i, n)
+	}
+	return count
 }
 ```
 
 **Complexity:** O(m log(m·n)) time, O(1) space.
 
-**Trap:** Cap each row's count at `n` with `min(v / i, n)`: without the cap, the small rows count entries that aren't in the table. `m · n` ≤ 9·10⁸ fits in `int`, and so does the count. Test `k = 1` (answer 1) and `k = m · n` (answer `m · n`).
+**Trap:** Cap each row's count at `n` with `min(v / i, n)`: without the cap, the small rows count entries that aren't in the table. Test `k = 1` (answer 1) and `k = m · n` (answer `m · n`).
 
 </details>
 
@@ -708,32 +817,38 @@ private int countAtMost(int m, int n, int v) {
 
 **Idea.** Search over the distance `d` with the predicate "at least k pairs have distance ≤ d" (P4b again). After sorting, count those pairs with a pointer that only moves forward: for each right end `j`, the partners within `d` are `a[l..j−1]`, and as `j` grows, `l` never has to move back (Ch 2 §3). So each check is O(n).
 
-```java
-public int smallestDistancePair(int[] nums, int k) {
-    int[] a = nums.clone();
-    Arrays.sort(a);
-    int lo = -1, hi = a[a.length - 1] - a[0];    // no pair is <= -1 apart; every pair is <= max - min apart
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;
-        if (pairsAtMost(a, mid) >= k) hi = mid; else lo = mid;
-    }
-    return hi;
+```go
+func smallestDistancePair(nums []int, k int) int {
+	a := slices.Clone(nums)
+	slices.Sort(a)
+	lo, hi := -1, a[len(a)-1]-a[0] // no pair is <= -1 apart; every pair is <= max - min apart
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if pairsAtMost(a, mid) >= k {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
 // Pairs i < j with a[j] - a[i] <= d. As j grows, l only moves right.
-private int pairsAtMost(int[] a, int d) {
-    int count = 0;
-    for (int l = 0, j = 0; j < a.length; j++) {
-        while (a[j] - a[l] > d) l++;
-        count += j - l;                          // partners a[l..j-1] are all within d of a[j]
-    }
-    return count;
+func pairsAtMost(a []int, d int) int {
+	count, l := 0, 0
+	for j := range a {
+		for a[j]-a[l] > d {
+			l++
+		}
+		count += j - l // partners a[l..j-1] are all within d of a[j]
+	}
+	return count
 }
 ```
 
 **Complexity:** O(n log n + n log(max − min)) time, O(n) for the sorted copy.
 
-**Trap:** `lo = −1` is the certainly-false end: distance 0 can be a real answer (equal values), so `lo` can't be 0. The pair count is at most n(n − 1)/2 ≈ 5·10⁷ for n = 10⁴, so `int` is fine. Test `[1, 1, 1]` (answer 0).
+**Trap:** `lo = −1` is the certainly-false end: distance 0 can be a real answer (equal values), so `lo` can't be 0. Test `[1, 1, 1]` (answer 0).
 
 </details>
 
@@ -741,30 +856,38 @@ private int pairsAtMost(int[] a, int d) {
 
 **Idea.** We want the **largest** `T` that works, so use the mirror orientation: `canRun(lo)` true, `canRun(hi)` false, return `lo`. Check: one battery can never give more than `T` minutes, because it can't power two computers at the same moment. So a battery is worth `min(battery, T)`, and `T` works exactly when those add up to at least `n · T` (swapping batteries is free, so the minutes can be shared out). `T = 0` always works, and `T = total / n + 1` never does.
 
-```java
-public long maxRunTime(int n, int[] batteries) {
-    long total = 0;
-    for (int b : batteries) total += b;          // up to 10^5 · 10^9: long
-    long lo = 0, hi = total / n + 1;             // T = 0 always works; T > total / n never does
-    // Mirror orientation: canRun(lo) is true, canRun(hi) is false. We want the LAST true.
-    while (hi - lo > 1) {
-        long mid = lo + (hi - lo) / 2;
-        if (canRun(n, batteries, mid)) lo = mid; else hi = mid;
-    }
-    return lo;
+```go
+func maxRunTime(n int, batteries []int) int64 {
+	total := 0
+	for _, b := range batteries { // up to 10^5 · 10^9
+		total += b
+	}
+	lo, hi := 0, total/n+1 // T = 0 always works; T > total / n never does
+	// Mirror orientation: canRun(lo) is true, canRun(hi) is false. We want the LAST true.
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if canRun(n, batteries, mid) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return int64(lo)
 }
 
 // One battery can't power two computers at once, so it gives at most T minutes.
-private boolean canRun(int n, int[] batteries, long T) {
-    long usable = 0;
-    for (int b : batteries) usable += Math.min(b, T);
-    return usable >= n * T;
+func canRun(n int, batteries []int, T int) bool {
+	usable := 0
+	for _, b := range batteries {
+		usable += min(b, T)
+	}
+	return usable >= n*T
 }
 ```
 
 **Complexity:** O(m log(total / n)) time for m batteries, O(1) space.
 
-**Trap:** The total can reach 10⁵ × 10⁹ = 10¹⁴, so `total`, `T`, `usable` and `n * T` are all `long`. Without the `min(battery, T)` cap, one huge battery looks like it could run every computer, as in `n = 2`, `[1000, 1]` → 1, not 500.
+**Trap:** The total can reach 10⁵ × 10⁹ = 10¹⁴, past 32 bits, which is why LeetCode asks for an `int64`. Without the `min(battery, T)` cap, one huge battery looks like it could run every computer, as in `n = 2`, `[1000, 1]` → 1, not 500.
 
 </details>
 
@@ -772,28 +895,48 @@ private boolean canRun(int n, int[] batteries, long T) {
 
 **Idea.** The median splits all the values into a left half and a right half. Take `i` elements from the shorter array `a` and `half − i` from `b` for the left half. The split is right when every left element is ≤ every right element. Predicate on `i` (P2-style, on a partition index): `ok(i)` = "`a[i] >= b[half − i − 1]`", meaning we've taken enough from `a`. As `i` grows, `a[i]` grows and `b[half − i − 1]` shrinks, so it's F…F T…T. At the first T, `ok(i)` gives `b`'s left ≤ `a`'s right, and `ok(i − 1)` being false gives `a`'s left < `b`'s right: the split is valid.
 
-```java
-public double findMedianSortedArrays(int[] nums1, int[] nums2) {
-    if (nums1.length > nums2.length) return findMedianSortedArrays(nums2, nums1);   // search the shorter one
-    int[] a = nums1, b = nums2;
-    int m = a.length, n = b.length, half = (m + n + 1) / 2;   // the left half gets the extra one when odd
-    // Take i from a and half - i from b. ok(i): a[i] >= b[half - i - 1], "taken enough from a". F..F T..T
-    int lo = -1, hi = m;                         // ok(m) is true: nothing left in a to take
-    while (hi - lo > 1) {
-        int mid = lo + (hi - lo) / 2;            // mid < m and half - mid >= 1, so both cells exist
-        if (a[mid] >= b[half - mid - 1]) hi = mid; else lo = mid;
-    }
-    int i = hi, j = half - i;
-    int leftMax = Math.max(i > 0 ? a[i - 1] : Integer.MIN_VALUE, j > 0 ? b[j - 1] : Integer.MIN_VALUE);
-    if ((m + n) % 2 == 1) return leftMax;
-    int rightMin = Math.min(i < m ? a[i] : Integer.MAX_VALUE, j < n ? b[j] : Integer.MAX_VALUE);
-    return (leftMax + rightMin) / 2.0;
+```go
+func findMedianSortedArrays(nums1 []int, nums2 []int) float64 {
+	a, b := nums1, nums2
+	if len(a) > len(b) { // search the shorter one
+		a, b = b, a
+	}
+	m, n := len(a), len(b)
+	half := (m + n + 1) / 2 // the left half gets the extra one when odd
+	// Take i from a and half - i from b. ok(i): a[i] >= b[half - i - 1], "taken enough from a". F..F T..T
+	lo, hi := -1, m // ok(m) is true: nothing left in a to take
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2 // mid < m and half - mid >= 1, so both cells exist
+		if a[mid] >= b[half-mid-1] {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	i, j := hi, half-hi
+	leftMax, rightMin := math.MinInt, math.MaxInt
+	if i > 0 {
+		leftMax = max(leftMax, a[i-1])
+	}
+	if j > 0 {
+		leftMax = max(leftMax, b[j-1])
+	}
+	if (m+n)%2 == 1 {
+		return float64(leftMax)
+	}
+	if i < m {
+		rightMin = min(rightMin, a[i])
+	}
+	if j < n {
+		rightMin = min(rightMin, b[j])
+	}
+	return float64(leftMax+rightMin) / 2
 }
 ```
 
 **Complexity:** O(log(min(m, n))) time, O(1) space.
 
-**Trap:** Search the **shorter** array, so that `j = half − i` is always between 0 and `n`. Empty sides of the split use `MIN_VALUE` / `MAX_VALUE` stand-ins. Divide by `2.0`, not `2`. Test one empty array (`[]`, `[1]` → 1.0) and arrays that don't overlap (`[1, 2]`, `[3, 4]` → 2.5).
+**Trap:** Search the **shorter** array, so that `j = half − i` is always between 0 and `n`. Empty sides of the split use `math.MinInt` / `math.MaxInt` stand-ins. Convert to `float64` before dividing by 2, not after. Test one empty array (`[]`, `[1]` → 1.0) and arrays that don't overlap (`[1, 2]`, `[3, 4]` → 2.5).
 
 </details>
 

@@ -56,11 +56,11 @@ A tree with n nodes has height between about log₂ n and n − 1. Every algorit
 
 The defining fact: **a binary tree is either empty, or a root plus a left binary tree plus a right binary tree.** That recursive definition is why recursion fits trees so naturally. The recursive contract from Ch 6 (§1) is the main tool of this whole chapter.
 
-```java
-public class TreeNode {             // LeetCode's definition
-    int val;
-    TreeNode left, right;
-    TreeNode(int val) { this.val = val; }
+```go
+type TreeNode struct { // LeetCode's definition
+	Val   int
+	Left  *TreeNode
+	Right *TreeNode
 }
 ```
 
@@ -80,34 +80,69 @@ tree:        3
              15   7
 ```
 
-Each non-null value consumes the next two array slots for its own children. That's why 9's two `null`s come before 20's children. In memory, every node is a separate `TreeNode` object holding its value and two references, `left` and `right`, which are `null` where there's no child, exactly like a linked list with two `next` references. To test locally, you need a builder. It's a small BFS: each node waits in a queue to receive its two children from the array.
+Each non-null value consumes the next two array slots for its own children. That's why 9's two `null`s come before 20's children. In memory, every node is a separate `TreeNode` holding its value and two pointers, `Left` and `Right`, which are `nil` where there's no child, exactly like a linked list with two `Next` pointers. To test locally, you need a builder. It's a small BFS: each node waits in a queue to receive its two children from the array.
 
 ### Worked T0a *(custom)* · Build a tree, and print all four traversals
 
-```java
-static TreeNode build(Integer[] values) {
-    if (values.length == 0 || values[0] == null) return null;
-    TreeNode root = new TreeNode(values[0]);
-    Deque<TreeNode> waiting = new ArrayDeque<>();      // nodes whose children haven't been attached yet
-    waiting.offer(root);
-    int i = 1;
-    while (i < values.length) {
-        TreeNode parent = waiting.poll();
-        if (values[i] != null) { parent.left = new TreeNode(values[i]); waiting.offer(parent.left); }
-        i++;
-        if (i < values.length && values[i] != null) { parent.right = new TreeNode(values[i]); waiting.offer(parent.right); }
-        i++;
-    }
-    return root;
+```go
+const null = math.MinInt // marks a missing child in the input
+
+func build(values ...int) *TreeNode { // build(3, 9, 20, null, null, 15, 7)
+	if len(values) == 0 || values[0] == null {
+		return nil
+	}
+	root := &TreeNode{Val: values[0]}
+	waiting := []*TreeNode{root} // nodes whose children haven't been attached yet
+	i := 1
+	next := func() *TreeNode { // the node for values[i], or nil if it's missing
+		if i >= len(values) || values[i] == null {
+			i++
+			return nil
+		}
+		node := &TreeNode{Val: values[i]}
+		waiting = append(waiting, node)
+		i++
+		return node
+	}
+	for i < len(values) {
+		parent := waiting[0]
+		waiting = waiting[1:]
+		parent.Left = next()
+		parent.Right = next()
+	}
+	return root
 }
 ```
 
 The **depth-first traversals** differ only in *when* the node itself is visited relative to its subtrees:
 
-```java
-static void preorder(TreeNode n, List<Integer> out)  { if (n == null) return; out.add(n.val); preorder(n.left, out);  preorder(n.right, out); }
-static void inorder(TreeNode n, List<Integer> out)   { if (n == null) return; inorder(n.left, out);  out.add(n.val); inorder(n.right, out); }
-static void postorder(TreeNode n, List<Integer> out) { if (n == null) return; postorder(n.left, out); postorder(n.right, out); out.add(n.val); }
+```go
+func preorder(n *TreeNode, visit func(int)) {
+	if n == nil {
+		return
+	}
+	visit(n.Val) // the node first
+	preorder(n.Left, visit)
+	preorder(n.Right, visit)
+}
+
+func inorder(n *TreeNode, visit func(int)) {
+	if n == nil {
+		return
+	}
+	inorder(n.Left, visit)
+	visit(n.Val) // the node in the middle
+	inorder(n.Right, visit)
+}
+
+func postorder(n *TreeNode, visit func(int)) {
+	if n == nil {
+		return
+	}
+	postorder(n.Left, visit)
+	postorder(n.Right, visit)
+	visit(n.Val) // the node last
+}
 ```
 
 | Order | Node visited | Natural use |
@@ -136,22 +171,24 @@ A way to check them by hand: walk round the outside of the tree, starting left o
 | "Inorder of any binary tree is sorted" | Only for a binary **search** tree (Ch 20) |
 | "One traversal determines the tree" | Not in general: you need two, e.g. preorder + inorder (Construct Binary Tree, §4), or a format with nulls marked |
 | "Depth and height are the same thing" | Depth is measured from the root down to the node; height from the node down to its deepest leaf |
-| "Recursion on trees is always safe" | Depth = height, so a path-shaped tree of 10⁵ nodes overflows Java's stack (Ch 3 §16) |
+| "Recursion on trees is always safe" | Depth = height, so a path-shaped tree of 10⁵ nodes crashes Java or Python. Go's growing stack copes, using O(height) memory (Ch 3 §16) |
 
-**Iteratively,** with an explicit stack (Ch 6 §5 warned that deep recursion can overflow; a path-shaped tree of 10⁵ nodes does exactly that):
+**Iteratively,** with an explicit stack (interviewers ask for this version directly, and languages with a small fixed stack need it for a path-shaped tree of 10⁵ nodes):
 
-```java
-static List<Integer> preorderIterative(TreeNode root) {
-    List<Integer> out = new ArrayList<>();
-    Deque<TreeNode> stack = new ArrayDeque<>();
-    if (root != null) stack.push(root);
-    while (!stack.isEmpty()) {
-        TreeNode node = stack.pop();
-        out.add(node.val);
-        if (node.right != null) stack.push(node.right);   // pushed first, so popped after the whole left subtree
-        if (node.left != null) stack.push(node.left);
-    }
-    return out;
+```go
+func preorderIterative(root *TreeNode) []int {
+	out := []int{}
+	stack := []*TreeNode{root}
+	for len(stack) > 0 {
+		node := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if node == nil {
+			continue
+		}
+		out = append(out, node.Val)
+		stack = append(stack, node.Right, node.Left) // Right goes in first, so it's popped after the whole left subtree
+	}
+	return out
 }
 ```
 
@@ -161,25 +198,31 @@ Inorder done iteratively is a practice problem: walk left, pushing each node; po
 
 > Return the node values level by level, as a list of lists.
 
-A queue processes nodes in the order they were discovered: first the root, then its children, then theirs. The one trick is knowing where each level ends: **at the start of a level, the queue holds exactly that level's nodes**, so record the queue's size and process exactly that many.
+A queue processes nodes in the order they were discovered: first the root, then its children, then theirs. The one trick is knowing where each level ends: **at the start of a level, the queue holds exactly that level's nodes**, so take the whole queue as one level, and collect the children in a new one.
 
-```java
-public List<List<Integer>> levelOrder(TreeNode root) {
-    List<List<Integer>> levels = new ArrayList<>();
-    Deque<TreeNode> queue = new ArrayDeque<>();
-    if (root != null) queue.offer(root);
-    while (!queue.isEmpty()) {
-        int size = queue.size();                    // the number of nodes in the current level
-        List<Integer> level = new ArrayList<>(size);
-        for (int i = 0; i < size; i++) {
-            TreeNode node = queue.poll();
-            level.add(node.val);
-            if (node.left != null) queue.offer(node.left);
-            if (node.right != null) queue.offer(node.right);
-        }
-        levels.add(level);
-    }
-    return levels;
+```go
+func levelOrder(root *TreeNode) [][]int {
+	levels := [][]int{}
+	queue := []*TreeNode{}
+	if root != nil {
+		queue = append(queue, root)
+	}
+	for len(queue) > 0 {
+		level := []int{}
+		next := []*TreeNode{}        // the nodes of the next level
+		for _, node := range queue { // queue holds exactly the current level
+			level = append(level, node.Val)
+			if node.Left != nil {
+				next = append(next, node.Left)
+			}
+			if node.Right != nil {
+				next = append(next, node.Right)
+			}
+		}
+		levels = append(levels, level)
+		queue = next
+	}
+	return levels
 }
 ```
 
@@ -191,24 +234,32 @@ public List<List<Integer>> levelOrder(TreeNode root) {
 
 **Bottom-up** (information flows **up**). Contract: *"`depth(node)` returns the number of nodes on the longest path from node down to a leaf"*. A node needs its children's answers, so it's a postorder computation.
 
-```java
-public int maxDepth(TreeNode node) {
-    if (node == null) return 0;
-    return 1 + Math.max(maxDepth(node.left), maxDepth(node.right));
+```go
+func maxDepth(node *TreeNode) int {
+	if node == nil {
+		return 0
+	}
+	return 1 + max(maxDepth(node.Left), maxDepth(node.Right))
 }
 ```
 
 **Top-down** (information flows **down**). Pass each node its own depth as a parameter, and record the best depth seen at any node:
 
-```java
-private int deepest = 0;
-private void visit(TreeNode node, int depth) {       // depth = number of nodes from the root to here
-    if (node == null) return;
-    deepest = Math.max(deepest, depth);
-    visit(node.left, depth + 1);
-    visit(node.right, depth + 1);
+```go
+func maxDepth(root *TreeNode) int {
+	deepest := 0
+	var visit func(node *TreeNode, depth int) // depth = number of nodes from the root to here
+	visit = func(node *TreeNode, depth int) {
+		if node == nil {
+			return
+		}
+		deepest = max(deepest, depth)
+		visit(node.Left, depth+1)
+		visit(node.Right, depth+1)
+	}
+	visit(root, 1)
+	return deepest
 }
-// maxDepth(root): deepest = 0; visit(root, 1); return deepest;
 ```
 
 **How to choose.** Ask what each node needs:
@@ -232,19 +283,22 @@ Every path has a single **highest node** (the one closest to the root). At that 
 * the longest path whose highest node is v has `height(v.left) + height(v.right)` edges, counting each side as "nodes on the way down";
 * **return** each node's height (the parent needs it); **record** the best left + right seen anywhere.
 
-```java
-private int diameter = 0;
-public int diameterOfBinaryTree(TreeNode root) {
-    diameter = 0;
-    height(root);
-    return diameter;
-}
-// Returns the number of nodes on the longest downward path starting at node.
-private int height(TreeNode node) {
-    if (node == null) return 0;
-    int left = height(node.left), right = height(node.right);
-    diameter = Math.max(diameter, left + right);     // edges in the longest path whose highest node is this one
-    return 1 + Math.max(left, right);
+```go
+func diameterOfBinaryTree(root *TreeNode) int {
+	diameter := 0
+
+	// Returns the number of nodes on the longest downward path starting at node.
+	var height func(node *TreeNode) int
+	height = func(node *TreeNode) int {
+		if node == nil {
+			return 0
+		}
+		left, right := height(node.Left), height(node.Right)
+		diameter = max(diameter, left+right) // edges in the longest path whose highest node is this one
+		return 1 + max(left, right)
+	}
+	height(root)
+	return diameter
 }
 ```
 
@@ -257,24 +311,27 @@ Apply the same split:
 * **Record:** the best path whose **highest node is this one**: `val + (best down on the left) + (best down on the right)`.
 * **Negative branches:** a branch with a negative best-downward sum is better left off, so clamp each side at 0.
 
-```java
-private int best;
-public int maxPathSum(TreeNode root) {
-    best = Integer.MIN_VALUE;                       // at least one node: the answer can be negative
-    down(root);
-    return best;
-}
-// Returns the best sum of a path that starts at node and goes downward (possibly just node).
-private int down(TreeNode node) {
-    if (node == null) return 0;
-    int left = Math.max(0, down(node.left));        // a negative branch contributes nothing
-    int right = Math.max(0, down(node.right));
-    best = Math.max(best, node.val + left + right); // the best path whose highest node is this one
-    return node.val + Math.max(left, right);        // a parent can use only one side
+```go
+func maxPathSum(root *TreeNode) int {
+	best := math.MinInt // at least one node: the answer can be negative
+
+	// Returns the best sum of a path that starts at node and goes downward (possibly just node).
+	var down func(node *TreeNode) int
+	down = func(node *TreeNode) int {
+		if node == nil {
+			return 0
+		}
+		left := max(0, down(node.Left)) // a negative branch contributes nothing
+		right := max(0, down(node.Right))
+		best = max(best, node.Val+left+right) // the best path whose highest node is this one
+		return node.Val + max(left, right)    // a parent can use only one side
+	}
+	down(root)
+	return best
 }
 ```
 
-**Why this considers every path:** every path has exactly one highest node, and the recursion visits every node as a candidate highest node, with the best possible extensions on each side. At most 3·10⁴ nodes of absolute value ≤ 1000 means sums stay within `int`.
+**Why this considers every path:** every path has exactly one highest node, and the recursion visits every node as a candidate highest node, with the best possible extensions on each side.
 
 **The reset matters on LeetCode:** set `best` inside the public method. Instance fields are fresh per test case, but resetting them is the habit that keeps you safe if the same object is ever reused (Ch 3 §7).
 
@@ -287,17 +344,24 @@ private int down(TreeNode node) {
 > Given two nodes p and q in a binary tree, return their **lowest common ancestor**: the deepest node that has both p and q in its subtree (a node counts as its own ancestor).
 
 **Contract:** `lca(node)` returns
-* `null` if neither p nor q is in node's subtree;
+* `nil` if neither p nor q is in node's subtree;
 * p or q, if exactly one of them is in it;
 * the LCA, if both are.
 
-```java
-public TreeNode lowestCommonAncestor(TreeNode node, TreeNode p, TreeNode q) {
-    if (node == null || node == p || node == q) return node;    // found one (or nothing); no need to look below
-    TreeNode left = lowestCommonAncestor(node.left, p, q);
-    TreeNode right = lowestCommonAncestor(node.right, p, q);
-    if (left != null && right != null) return node;              // one on each side: node is the LCA
-    return (left != null) ? left : right;                         // everything found is on one side
+```go
+func lowestCommonAncestor(node, p, q *TreeNode) *TreeNode {
+	if node == nil || node == p || node == q { // found one (or nothing); no need to look below
+		return node
+	}
+	left := lowestCommonAncestor(node.Left, p, q)
+	right := lowestCommonAncestor(node.Right, p, q)
+	if left != nil && right != nil { // one on each side: node is the LCA
+		return node
+	}
+	if left != nil { // everything found is on one side
+		return left
+	}
+	return right
 }
 ```
 
@@ -317,25 +381,28 @@ public TreeNode lowestCommonAncestor(TreeNode node, TreeNode p, TreeNode q) {
 
 Use a map from value to inorder index so each lookup is O(1), and a single moving pointer into preorder:
 
-```java
-private int pre;                                       // the next preorder index to use
-private Map<Integer, Integer> inorderIndex;
+```go
+func buildTree(preorder []int, inorder []int) *TreeNode {
+	inorderIndex := map[int]int{}
+	for i, x := range inorder {
+		inorderIndex[x] = i
+	}
+	pre := 0 // the next preorder index to use
 
-public TreeNode buildTree(int[] preorder, int[] inorder) {
-    pre = 0;
-    inorderIndex = new HashMap<>();
-    for (int i = 0; i < inorder.length; i++) inorderIndex.put(inorder[i], i);
-    return build(preorder, 0, inorder.length);
-}
-
-// Builds the subtree whose values occupy inorder[lo, hi).
-private TreeNode build(int[] preorder, int lo, int hi) {
-    if (lo == hi) return null;
-    TreeNode root = new TreeNode(preorder[pre++]);     // preorder visits the root first
-    int mid = inorderIndex.get(root.val);
-    root.left = build(preorder, lo, mid);              // inorder[lo, mid) is the left subtree, built next in preorder
-    root.right = build(preorder, mid + 1, hi);
-    return root;
+	// Builds the subtree whose values occupy inorder[lo:hi].
+	var build func(lo, hi int) *TreeNode
+	build = func(lo, hi int) *TreeNode {
+		if lo == hi {
+			return nil
+		}
+		root := &TreeNode{Val: preorder[pre]} // preorder visits the root first
+		pre++
+		mid := inorderIndex[root.Val]
+		root.Left = build(lo, mid) // inorder[lo:mid] is the left subtree, built next in preorder
+		root.Right = build(mid+1, hi)
+		return root
+	}
+	return build(0, len(inorder))
 }
 ```
 
@@ -347,31 +414,43 @@ Why can a single moving `pre` pointer work? Preorder lists the entire left subtr
 
 Preorder alone doesn't determine a tree, because many shapes share it. **Preorder with explicit null markers does.** Every node is followed by its complete left subtree, then its complete right subtree, and the markers say exactly where each one ends.
 
-```java
-public String serialize(TreeNode root) {
-    StringBuilder sb = new StringBuilder();
-    write(root, sb);
-    return sb.toString();
-}
-private void write(TreeNode node, StringBuilder sb) {
-    if (node == null) { sb.append("#,"); return; }
-    sb.append(node.val).append(',');
-    write(node.left, sb);
-    write(node.right, sb);
+```go
+type Codec struct{}
+
+func Constructor() Codec { return Codec{} }
+
+func (c *Codec) serialize(root *TreeNode) string {
+	tokens := []string{}
+	var write func(node *TreeNode)
+	write = func(node *TreeNode) {
+		if node == nil {
+			tokens = append(tokens, "#")
+			return
+		}
+		tokens = append(tokens, strconv.Itoa(node.Val))
+		write(node.Left)
+		write(node.Right)
+	}
+	write(root)
+	return strings.Join(tokens, ",")
 }
 
-public TreeNode deserialize(String data) {
-    Deque<String> tokens = new ArrayDeque<>(Arrays.asList(data.split(",")));
-    return read(tokens);
-}
-// Reads one complete subtree from the front of tokens: the mirror image of write().
-private TreeNode read(Deque<String> tokens) {
-    String t = tokens.poll();
-    if (t.equals("#")) return null;
-    TreeNode node = new TreeNode(Integer.parseInt(t));
-    node.left = read(tokens);
-    node.right = read(tokens);
-    return node;
+func (c *Codec) deserialize(data string) *TreeNode {
+	tokens := strings.Split(data, ",")
+	// Reads one complete subtree from the front of tokens: the mirror image of write().
+	var read func() *TreeNode
+	read = func() *TreeNode {
+		t := tokens[0]
+		tokens = tokens[1:]
+		if t == "#" {
+			return nil
+		}
+		val, _ := strconv.Atoi(t)
+		left := read()
+		right := read()
+		return &TreeNode{val, left, right}
+	}
+	return read()
 }
 ```
 
@@ -389,26 +468,28 @@ A downward path ending at node v is a contiguous piece of the **root-to-v path**
 * entering a node: count the earlier prefixes equal to `current − target`, then add `current` to the map;
 * **leaving a node: remove it again**. This is backtracking (Ch 6 §2), so sibling subtrees don't see each other's prefixes.
 
-```java
-public int pathSum(TreeNode root, int targetSum) {
-    Map<Long, Integer> prefixCount = new HashMap<>();
-    prefixCount.put(0L, 1);                                    // the empty prefix, above the root
-    return count(root, 0L, targetSum, prefixCount);
-}
+```go
+func pathSum(root *TreeNode, targetSum int) int {
+	prefixCount := map[int]int{0: 1} // the empty prefix, above the root
 
-// Paths ending in node's subtree; `above` is the sum from the root down to node's parent.
-private int count(TreeNode node, long above, int target, Map<Long, Integer> prefixCount) {
-    if (node == null) return 0;
-    long current = above + node.val;                           // values up to 1e9 deep down a path: long
-    int paths = prefixCount.getOrDefault(current - target, 0); // paths ending exactly here
-    prefixCount.merge(current, 1, Integer::sum);
-    paths += count(node.left, current, target, prefixCount) + count(node.right, current, target, prefixCount);
-    prefixCount.merge(current, -1, Integer::sum);              // undo: we're leaving this path
-    return paths;
+	// Paths ending in node's subtree; `above` is the sum from the root down to node's parent.
+	var count func(node *TreeNode, above int) int
+	count = func(node *TreeNode, above int) int {
+		if node == nil {
+			return 0
+		}
+		current := above + node.Val
+		paths := prefixCount[current-targetSum] // paths ending exactly here
+		prefixCount[current]++
+		paths += count(node.Left, current) + count(node.Right, current)
+		prefixCount[current]-- // undo: we're leaving this path
+		return paths
+	}
+	return count(root, 0)
 }
 ```
 
-O(n) instead of O(n²). Prefix sums need `long`: node values up to 10⁹ along a path of a thousand nodes overflow `int`.
+O(n) instead of O(n²). The prefix sums can reach 10⁹ × a thousand nodes, which needs 64 bits: fine for Go's `int`, a classic bug in Java and C++.
 
 ---
 
@@ -420,17 +501,22 @@ O(n) instead of O(n²). Prefix sums need `long`: node values up to 10⁹ along a
 
 The level-order loop of T0b records each level's last node. Alternatively, run a DFS that visits **right before left** and records the first node seen at each new depth:
 
-```java
-public List<Integer> rightSideView(TreeNode root) {
-    List<Integer> view = new ArrayList<>();
-    see(root, 0, view);
-    return view;
-}
-private void see(TreeNode node, int depth, List<Integer> view) {
-    if (node == null) return;
-    if (depth == view.size()) view.add(node.val);     // the first node reached at this depth is the rightmost
-    see(node.right, depth + 1, view);
-    see(node.left, depth + 1, view);
+```go
+func rightSideView(root *TreeNode) []int {
+	view := []int{}
+	var see func(node *TreeNode, depth int)
+	see = func(node *TreeNode, depth int) {
+		if node == nil {
+			return
+		}
+		if depth == len(view) { // the first node reached at this depth is the rightmost
+			view = append(view, node.Val)
+		}
+		see(node.Right, depth+1)
+		see(node.Left, depth+1)
+	}
+	see(root, 0)
+	return view
 }
 ```
 
@@ -442,7 +528,7 @@ Zigzag order, maximum width and vertical order (all in the practice set) are lev
 
 | Situation | Problem | Instead |
 | :--- | :--- | :--- |
-| A skewed tree with 10⁵ nodes | The recursion depth overflows the stack | An explicit stack (§0.2), or a bigger thread stack in OAs (Ch 3 §16) |
+| A skewed tree with 10⁵ nodes | The recursion is 10⁵ deep: slow but safe in Go, a crash in Java or Python | An explicit stack (§0.2) if memory is tight |
 | A node needs information from its **parent's side**, not just its subtree | One pass can't see it | Two passes (down, then up), i.e. *rerooting* (Ch 31); or convert the tree to a graph |
 | Distances that go up *and* down ("all nodes at distance k from a target") | Parent links aren't stored | Record each node's parent, then BFS as if it were a graph (Ch 21; practice) |
 | Global fields carried across calls | Wrong answers on reuse | Reset them in the public method, or return tuples |
@@ -482,10 +568,10 @@ Zigzag order, maximum width and vertical order (all in the practice set) are lev
 | :--- | :--- |
 | Returning the recorded answer instead of what the parent needs | Write both down: "returns ___", "records ___" |
 | Forgetting that a path can't branch | Return only one side; record both sides |
-| Clamping a branch at 0 when the problem forbids empty paths | `best` starts at `MIN_VALUE`; clamp only the *extensions*, never the node itself |
+| Clamping a branch at 0 when the problem forbids empty paths | `best` starts at `math.MinInt`; clamp only the *extensions*, never the node itself |
 | Not undoing path state (Path Sum III) | Remove on the way out |
 | Not resetting fields between calls | Reset in the public entry point |
-| `int` prefix sums along long paths | `long` |
+| 32-bit prefix sums along long paths | Go's `int` is 64-bit; use a 64-bit type elsewhere |
 | Recursion depth on degenerate trees | Iterate, or bound the depth |
 
 ---
@@ -530,27 +616,33 @@ Balanced → T2 (height, or −1) · Subtree → T3-style search / serialisation
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Balanced Binary Tree</summary>
 
 **Idea.** T2's "return one thing" idea. A node needs both children's heights to judge itself, so compute heights bottom-up. Use −1 as a second meaning of the return value: "something below is unbalanced". Then one pass both measures and checks, and a failure travels straight up to the root.
 
-```java
+```go
 // LeetCode provides TreeNode
-public boolean isBalanced(TreeNode root) {
-    return height(root) != -1;
-}
+func isBalanced(root *TreeNode) bool { return height(root) != -1 }
 
 // Returns the subtree's height in nodes, or -1 if any subtree inside it is unbalanced.
-private int height(TreeNode node) {
-    if (node == null) return 0;
-    int left = height(node.left);
-    if (left == -1) return -1;                      // pass the failure straight up
-    int right = height(node.right);
-    if (right == -1) return -1;
-    if (Math.abs(left - right) > 1) return -1;      // unbalanced right here
-    return 1 + Math.max(left, right);
+func height(node *TreeNode) int {
+	if node == nil {
+		return 0
+	}
+	left := height(node.Left)
+	if left == -1 { // pass the failure straight up
+		return -1
+	}
+	right := height(node.Right)
+	if right == -1 {
+		return -1
+	}
+	if left-right > 1 || right-left > 1 { // unbalanced right here
+		return -1
+	}
+	return 1 + max(left, right)
 }
 ```
 
@@ -562,25 +654,29 @@ private int height(TreeNode node) {
 
 <details><summary>Solution 2 · Subtree of Another Tree</summary>
 
-**Idea.** Search the big tree (T3-style): at each node, ask whether an exact copy of `subRoot` starts there, using a `sameTree` check that compares values and shape together. If not, search the left and right subtrees. `sameTree` treats two `null`s as equal and one `null` as a mismatch.
+**Idea.** Search the big tree (T3-style): at each node, ask whether an exact copy of `subRoot` starts there, using a `sameTree` check that compares values and shape together. If not, search the left and right subtrees. `sameTree` treats two `nil`s as equal and one `nil` as a mismatch.
 
-```java
+```go
 // LeetCode provides TreeNode
-public boolean isSubtree(TreeNode root, TreeNode subRoot) {
-    if (root == null) return false;                       // searched past a leaf: not found here
-    if (sameTree(root, subRoot)) return true;             // the copy starts at this node
-    return isSubtree(root.left, subRoot) || isSubtree(root.right, subRoot);
+func isSubtree(root *TreeNode, subRoot *TreeNode) bool {
+	if root == nil { // searched past a leaf: not found here
+		return false
+	}
+	return sameTree(root, subRoot) || // the copy starts at this node
+		isSubtree(root.Left, subRoot) || isSubtree(root.Right, subRoot)
 }
 
-private boolean sameTree(TreeNode a, TreeNode b) {
-    if (a == null || b == null) return a == b;            // both empty, or the shapes differ
-    return a.val == b.val && sameTree(a.left, b.left) && sameTree(a.right, b.right);
+func sameTree(a, b *TreeNode) bool {
+	if a == nil || b == nil { // both empty, or the shapes differ
+		return a == b
+	}
+	return a.Val == b.Val && sameTree(a.Left, b.Left) && sameTree(a.Right, b.Right)
 }
 ```
 
 **Complexity:** O(m · n) time in the worst case (m, n = the two sizes), O(height) stack.
 
-**Trap:** A subtree must match all the way down to the leaves: in `[3,4,5,1,2,null,null,null,null,0]`, node 4 has an extra child 0, so `[4,1,2]` is **not** a subtree. The `root == null` check must come first, before `sameTree` is called on it.
+**Trap:** A subtree must match all the way down to the leaves: in `[3,4,5,1,2,null,null,null,null,0]`, node 4 has an extra child 0, so `[4,1,2]` is **not** a subtree. The `root == nil` check must come first, or `root.Left` panics.
 
 </details>
 
@@ -588,56 +684,63 @@ private boolean sameTree(TreeNode a, TreeNode b) {
 
 **Idea.** The stack holds the path of nodes whose left subtree is still being visited. Walk left as far as possible, pushing each node. Pop one: its left subtree is finished, so visit it, then move to its right child and repeat. This is exactly what the recursion does, with the call stack made explicit.
 
-```java
+```go
 // LeetCode provides TreeNode
-public List<Integer> inorderTraversal(TreeNode root) {
-    List<Integer> out = new ArrayList<>();
-    Deque<TreeNode> stack = new ArrayDeque<>();
-    TreeNode node = root;
-    while (node != null || !stack.isEmpty()) {
-        while (node != null) {            // walk left as far as possible, saving the path
-            stack.push(node);
-            node = node.left;
-        }
-        node = stack.pop();               // its whole left subtree is done
-        out.add(node.val);                // visit it
-        node = node.right;                // then do its right subtree the same way
-    }
-    return out;
+func inorderTraversal(root *TreeNode) []int {
+	out := []int{}
+	stack := []*TreeNode{}
+	node := root
+	for node != nil || len(stack) > 0 {
+		for node != nil { // walk left as far as possible, saving the path
+			stack = append(stack, node)
+			node = node.Left
+		}
+		node = stack[len(stack)-1] // its whole left subtree is done
+		stack = stack[:len(stack)-1]
+		out = append(out, node.Val) // visit it
+		node = node.Right           // then do its right subtree the same way
+	}
+	return out
 }
 ```
 
 **Complexity:** O(n) time, O(height) space.
 
-**Trap:** The loop condition is `node != null || !stack.isEmpty()`: after visiting a node with no right child, `node` is `null` but the stack still holds ancestors. Test the empty tree and `[1,null,2,3]` → `[1,3,2]`.
+**Trap:** The loop condition is `node != nil || len(stack) > 0`: after visiting a node with no right child, `node` is `nil` but the stack still holds ancestors. Test the empty tree and `[1,null,2,3]` → `[1,3,2]`.
 
 </details>
 
 <details><summary>Solution 4 · Binary Tree Zigzag Level Order Traversal</summary>
 
-**Idea.** T0b's level-order loop, unchanged. The only extra is the direction: on left-to-right levels, add each value to the end of a `LinkedList`; on right-to-left levels, add it to the front. The children are still queued left then right, so the next level is read in normal order.
+**Idea.** T0b's level-order loop, unchanged. The only extra is the direction: read every level left to right, and reverse the values of every second level. The children are still queued left then right, so the next level is read in normal order.
 
-```java
+```go
 // LeetCode provides TreeNode
-public List<List<Integer>> zigzagLevelOrder(TreeNode root) {
-    List<List<Integer>> levels = new ArrayList<>();
-    Deque<TreeNode> queue = new ArrayDeque<>();
-    if (root != null) queue.offer(root);
-    boolean leftToRight = true;
-    while (!queue.isEmpty()) {
-        int size = queue.size();                         // the nodes of the current level
-        LinkedList<Integer> level = new LinkedList<>();
-        for (int i = 0; i < size; i++) {
-            TreeNode node = queue.poll();
-            if (leftToRight) level.addLast(node.val);
-            else level.addFirst(node.val);               // fills the level from the right
-            if (node.left != null) queue.offer(node.left);
-            if (node.right != null) queue.offer(node.right);
-        }
-        levels.add(level);
-        leftToRight = !leftToRight;
-    }
-    return levels;
+func zigzagLevelOrder(root *TreeNode) [][]int {
+	levels := [][]int{}
+	queue := []*TreeNode{}
+	if root != nil {
+		queue = append(queue, root)
+	}
+	for len(queue) > 0 {
+		level := []int{}
+		next := []*TreeNode{}
+		for _, node := range queue { // the nodes of the current level
+			level = append(level, node.Val)
+			if node.Left != nil {
+				next = append(next, node.Left)
+			}
+			if node.Right != nil {
+				next = append(next, node.Right)
+			}
+		}
+		if len(levels)%2 == 1 { // every second level is read right to left
+			slices.Reverse(level)
+		}
+		levels = append(levels, level)
+		queue = next
+	}
+	return levels
 }
 ```
 
@@ -651,24 +754,27 @@ public List<List<Integer>> zigzagLevelOrder(TreeNode root) {
 
 **Idea.** Information flows **down** (T1 top-down). A node is good if no value on the path above it is bigger, so each node needs only one number from its ancestors: the largest value on the path so far. Pass it down as a parameter, updated with the node's own value.
 
-```java
+```go
 // LeetCode provides TreeNode
-public int goodNodes(TreeNode root) {
-    return count(root, Integer.MIN_VALUE);
-}
+func goodNodes(root *TreeNode) int { return count(root, math.MinInt) }
 
 // Good nodes in node's subtree; maxAbove = the largest value on the path from the root to node's parent.
-private int count(TreeNode node, int maxAbove) {
-    if (node == null) return 0;
-    int good = (node.val >= maxAbove) ? 1 : 0;            // nothing above it is bigger
-    int maxHere = Math.max(maxAbove, node.val);           // passed down to the children
-    return good + count(node.left, maxHere) + count(node.right, maxHere);
+func count(node *TreeNode, maxAbove int) int {
+	if node == nil {
+		return 0
+	}
+	good := 0
+	if node.Val >= maxAbove { // nothing above it is bigger
+		good = 1
+	}
+	maxHere := max(maxAbove, node.Val) // passed down to the children
+	return good + count(node.Left, maxHere) + count(node.Right, maxHere)
 }
 ```
 
 **Complexity:** O(n) time, O(height) stack.
 
-**Trap:** Start with `Integer.MIN_VALUE` (or the root's own value), so the root always counts. Use `>=`, not `>`: a node equal to the path maximum is still good. Test `[3,3,null,4,2]` → 3.
+**Trap:** Start with `math.MinInt` (or the root's own value), so the root always counts. Use `>=`, not `>`: a node equal to the path maximum is still good. Test `[3,3,null,4,2]` → 3.
 
 </details>
 
@@ -676,31 +782,35 @@ private int count(TreeNode node, int maxAbove) {
 
 **Idea.** T5's path state with backtracking. Pass the remaining sum down and keep one shared `path` list: add the node on the way in and remove it on the way out. At a **leaf** whose remaining sum is 0, save a copy of the path.
 
-```java
+```go
 // LeetCode provides TreeNode
-public List<List<Integer>> pathSum(TreeNode root, int targetSum) {
-    List<List<Integer>> result = new ArrayList<>();
-    walk(root, targetSum, new ArrayList<>(), result);
-    return result;
-}
+func pathSum(root *TreeNode, targetSum int) [][]int {
+	result := [][]int{}
+	path := []int{} // the values from the root down to the current node's parent
 
-// remaining = targetSum minus the values above node; path = those values.
-private void walk(TreeNode node, int remaining, List<Integer> path, List<List<Integer>> result) {
-    if (node == null) return;
-    path.add(node.val);
-    remaining -= node.val;
-    if (node.left == null && node.right == null && remaining == 0) {
-        result.add(new ArrayList<>(path));                // a copy: path keeps changing
-    }
-    walk(node.left, remaining, path, result);
-    walk(node.right, remaining, path, result);
-    path.remove(path.size() - 1);                         // backtrack: leaving this node
+	// remaining = targetSum minus the values in path.
+	var walk func(node *TreeNode, remaining int)
+	walk = func(node *TreeNode, remaining int) {
+		if node == nil {
+			return
+		}
+		path = append(path, node.Val)
+		remaining -= node.Val
+		if node.Left == nil && node.Right == nil && remaining == 0 {
+			result = append(result, slices.Clone(path)) // a copy: path keeps changing
+		}
+		walk(node.Left, remaining)
+		walk(node.Right, remaining)
+		path = path[:len(path)-1] // backtrack: leaving this node
+	}
+	walk(root, targetSum)
+	return result
 }
 ```
 
 **Complexity:** O(n²) time in the worst case (copying up to n paths of length up to n), O(height) extra space.
 
-**Trap:** Save `new ArrayList<>(path)`, not `path` itself: the shared list is emptied again by the backtracking. The path must end at a leaf, so `[1,2]` with target 1 has no answer. Values can be negative, so you can't stop early when the remaining sum drops below 0.
+**Trap:** Save `slices.Clone(path)`, not `path` itself: the shared array underneath is overwritten by later paths. The path must end at a leaf, so `[1,2]` with target 1 has no answer. Values can be negative, so you can't stop early when the remaining sum drops below 0.
 
 </details>
 
@@ -708,29 +818,30 @@ private void walk(TreeNode node, int remaining, List<Integer> path, List<List<In
 
 **Idea.** The flattened list is the preorder. Visit the nodes in **reverse** preorder (right, then left, then the node), keeping `prev` = the node visited just before, which is the node that comes right after it in preorder. Point `node.right` at `prev` and clear `node.left`. Because both subtrees are already finished, changing the node's links breaks nothing.
 
-```java
+```go
 // LeetCode provides TreeNode
-private TreeNode prev;                         // the node that comes right after the current one in preorder
+func flatten(root *TreeNode) {
+	var prev *TreeNode // the node that comes right after the current one in preorder
 
-public void flatten(TreeNode root) {
-    prev = null;
-    reverseWalk(root);
-}
-
-// Visits right, then left, then the node: preorder backwards.
-private void reverseWalk(TreeNode node) {
-    if (node == null) return;
-    reverseWalk(node.right);
-    reverseWalk(node.left);
-    node.right = prev;                         // link to the next node in preorder
-    node.left = null;
-    prev = node;
+	// Visits right, then left, then the node: preorder backwards.
+	var reverseWalk func(node *TreeNode)
+	reverseWalk = func(node *TreeNode) {
+		if node == nil {
+			return
+		}
+		reverseWalk(node.Right)
+		reverseWalk(node.Left)
+		node.Right = prev // link to the next node in preorder
+		node.Left = nil
+		prev = node
+	}
+	reverseWalk(root)
 }
 ```
 
 **Complexity:** O(n) time, O(height) stack.
 
-**Trap:** In normal preorder you would overwrite `node.right` before visiting it and lose that subtree. That's why the walk runs backwards. Clear `node.left` too: the problem requires every left pointer to be `null`. Reset `prev` in the public method.
+**Trap:** In normal preorder you would overwrite `node.Right` before visiting it, and lose that subtree. That's why the walk runs backwards. Clear `node.Left` too: the problem requires every left pointer to be `nil`.
 
 </details>
 
@@ -738,34 +849,37 @@ private void reverseWalk(TreeNode node) {
 
 **Idea.** T6's level order, with heap numbering: the children of index `i` get `2i` and `2i + 1`. A level's width is `last − first + 1`, counting the gaps. At the start of each level, subtract the level's first index from every index, so the numbers start again from 0.
 
-```java
+```go
 // LeetCode provides TreeNode
-record Item(TreeNode node, long index) {}
-
-public int widthOfBinaryTree(TreeNode root) {
-    int best = 0;
-    Deque<Item> queue = new ArrayDeque<>();
-    queue.offer(new Item(root, 0));
-    while (!queue.isEmpty()) {
-        int size = queue.size();
-        long first = queue.peek().index;              // the level's leftmost index
-        long last = first;
-        for (int i = 0; i < size; i++) {
-            Item item = queue.poll();
-            long index = item.index - first;          // renumber so this level starts at 0
-            last = index;
-            if (item.node.left != null) queue.offer(new Item(item.node.left, 2 * index));
-            if (item.node.right != null) queue.offer(new Item(item.node.right, 2 * index + 1));
-        }
-        best = Math.max(best, (int) (last + 1));      // last is relative to the level's first index
-    }
-    return best;
+func widthOfBinaryTree(root *TreeNode) int {
+	type item struct {
+		node  *TreeNode
+		index int
+	}
+	best := 0
+	queue := []item{{root, 0}}
+	for len(queue) > 0 {
+		first, last := queue[0].index, queue[len(queue)-1].index // the ends of this level
+		best = max(best, last-first+1)
+		next := []item{}
+		for _, it := range queue {
+			index := it.index - first // renumber so this level starts at 0
+			if it.node.Left != nil {
+				next = append(next, item{it.node.Left, 2 * index})
+			}
+			if it.node.Right != nil {
+				next = append(next, item{it.node.Right, 2*index + 1})
+			}
+		}
+		queue = next
+	}
+	return best
 }
 ```
 
 **Complexity:** O(n) time, O(width) space.
 
-**Trap:** Without renumbering, each level doubles the indices, and a path that keeps going right for 64 levels overflows even `long`. After renumbering, the indices stay below the width, which the problem guarantees fits in 32 bits. Test a long left path with two leaves at the bottom: the width is 2.
+**Trap:** Without renumbering, each level doubles the indices, and a path that keeps going right for 64 levels overflows even a 64-bit `int`. After renumbering, the indices stay below the width, which the problem guarantees fits in 32 bits. Test a long left path with two leaves at the bottom: the width is 2.
 
 </details>
 
@@ -773,23 +887,26 @@ public int widthOfBinaryTree(TreeNode root) {
 
 **Idea.** T2's split. **Return** each subtree's excess, coins − nodes: that many coins must cross the edge to the parent (a negative excess means coins flow in). **Record** the moves: every coin that crosses an edge costs one move, and no coin ever needs to cross an edge twice, so add `|excess|` for each child edge.
 
-```java
+```go
 // LeetCode provides TreeNode
-private int moves;
+func distributeCoins(root *TreeNode) int {
+	moves := 0
 
-public int distributeCoins(TreeNode root) {
-    moves = 0;
-    excess(root);
-    return moves;
+	// Returns coins − nodes for node's subtree: what must cross the edge to the parent (negative = flows in).
+	var excess func(node *TreeNode) int
+	excess = func(node *TreeNode) int {
+		if node == nil {
+			return 0
+		}
+		left, right := excess(node.Left), excess(node.Right)
+		moves += abs(left) + abs(right)    // each of those coins crosses a child edge once
+		return node.Val - 1 + left + right // keep one coin here, pass the rest up
+	}
+	excess(root)
+	return moves
 }
 
-// Returns coins − nodes for node's subtree: what must cross the edge to the parent (negative = flows in).
-private int excess(TreeNode node) {
-    if (node == null) return 0;
-    int left = excess(node.left), right = excess(node.right);
-    moves += Math.abs(left) + Math.abs(right);        // each of those coins crosses a child edge once
-    return node.val - 1 + left + right;               // keep one coin here, pass the rest up
-}
+func abs(x int) int { return max(x, -x) }
 ```
 
 **Complexity:** O(n) time, O(height) stack.
@@ -802,36 +919,40 @@ private int excess(TreeNode node) {
 
 **Idea.** From the target, the answer goes **up** as well as down, and tree links only point down. So record every node's parent in one DFS, which turns the tree into an undirected graph (each node has up to three neighbours). Then BFS from the target, one level at a time, and return the level at distance k.
 
-```java
+```go
 // LeetCode provides TreeNode
-public List<Integer> distanceK(TreeNode root, TreeNode target, int k) {
-    Map<TreeNode, TreeNode> parent = new HashMap<>();
-    recordParents(root, null, parent);
+func distanceK(root *TreeNode, target *TreeNode, k int) []int {
+	parent := map[*TreeNode]*TreeNode{}
+	var recordParents func(node, par *TreeNode)
+	recordParents = func(node, par *TreeNode) {
+		if node == nil {
+			return
+		}
+		parent[node] = par
+		recordParents(node.Left, node)
+		recordParents(node.Right, node)
+	}
+	recordParents(root, nil)
 
-    List<Integer> result = new ArrayList<>();
-    Set<TreeNode> seen = new HashSet<>();
-    Deque<TreeNode> queue = new ArrayDeque<>();
-    queue.offer(target);
-    seen.add(target);
-    for (int dist = 0; !queue.isEmpty(); dist++) {
-        int size = queue.size();                          // all nodes at distance dist
-        for (int i = 0; i < size; i++) {
-            TreeNode node = queue.poll();
-            if (dist == k) { result.add(node.val); continue; }
-            for (TreeNode next : new TreeNode[] {node.left, node.right, parent.get(node)}) {
-                if (next != null && seen.add(next)) queue.offer(next);   // the tree as an undirected graph
-            }
-        }
-        if (dist == k) break;
-    }
-    return result;
-}
-
-private void recordParents(TreeNode node, TreeNode par, Map<TreeNode, TreeNode> parent) {
-    if (node == null) return;
-    parent.put(node, par);
-    recordParents(node.left, node, parent);
-    recordParents(node.right, node, parent);
+	seen := map[*TreeNode]bool{target: true}
+	level := []*TreeNode{target} // all nodes at the current distance
+	for range k {
+		next := []*TreeNode{}
+		for _, node := range level {
+			for _, nb := range []*TreeNode{node.Left, node.Right, parent[node]} { // the tree as an undirected graph
+				if nb != nil && !seen[nb] {
+					seen[nb] = true
+					next = append(next, nb)
+				}
+			}
+		}
+		level = next
+	}
+	result := []int{}
+	for _, node := range level {
+		result = append(result, node.Val)
+	}
+	return result
 }
 ```
 
@@ -845,33 +966,35 @@ private void recordParents(TreeNode node, TreeNode par, Map<TreeNode, TreeNode> 
 
 **Idea.** One traversal records every node as (column, row, value): the left child is column − 1, the right child column + 1, and both are row + 1. Sort by column, then row, then value, which is exactly the order the problem asks for. Then cut the sorted list into groups at every change of column.
 
-```java
+```go
 // LeetCode provides TreeNode
-record Cell(int col, int row, int val) {}
-
-public List<List<Integer>> verticalTraversal(TreeNode root) {
-    List<Cell> cells = new ArrayList<>();
-    collect(root, 0, 0, cells);
-    cells.sort(Comparator.comparingInt(Cell::col)          // left to right,
-                         .thenComparingInt(Cell::row)      // then top to bottom,
-                         .thenComparingInt(Cell::val));    // then smaller value first
-    List<List<Integer>> result = new ArrayList<>();
-    int prevCol = Integer.MIN_VALUE;
-    for (Cell c : cells) {
-        if (c.col() != prevCol) {                          // a new column starts
-            result.add(new ArrayList<>());
-            prevCol = c.col();
-        }
-        result.get(result.size() - 1).add(c.val());
-    }
-    return result;
-}
-
-private void collect(TreeNode node, int row, int col, List<Cell> cells) {
-    if (node == null) return;
-    cells.add(new Cell(col, row, node.val));
-    collect(node.left, row + 1, col - 1, cells);
-    collect(node.right, row + 1, col + 1, cells);
+func verticalTraversal(root *TreeNode) [][]int {
+	type cell struct{ col, row, val int }
+	cells := []cell{}
+	var collect func(node *TreeNode, row, col int)
+	collect = func(node *TreeNode, row, col int) {
+		if node == nil {
+			return
+		}
+		cells = append(cells, cell{col, row, node.Val})
+		collect(node.Left, row+1, col-1)
+		collect(node.Right, row+1, col+1)
+	}
+	collect(root, 0, 0)
+	slices.SortFunc(cells, func(a, b cell) int {
+		return cmp.Or(cmp.Compare(a.col, b.col), // left to right,
+			cmp.Compare(a.row, b.row), // then top to bottom,
+			cmp.Compare(a.val, b.val)) // then smaller value first
+	})
+	result := [][]int{}
+	for i, c := range cells {
+		if i == 0 || c.col != cells[i-1].col { // a new column starts
+			result = append(result, []int{})
+		}
+		last := len(result) - 1
+		result[last] = append(result[last], c.val)
+	}
+	return result
 }
 ```
 
@@ -885,37 +1008,49 @@ private void collect(TreeNode node, int row, int col, List<Cell> cells) {
 
 **Idea.** Find the root-to-start and root-to-dest paths as strings of `L`/`R` moves, with a backtracking DFS. Their common prefix leads to the lowest common ancestor (T3). From the start, climb to the LCA with one `U` per remaining move of the start path, then follow the rest of the dest path down.
 
-```java
+```go
 // LeetCode provides TreeNode
-public String getDirections(TreeNode root, int startValue, int destValue) {
-    StringBuilder toStart = new StringBuilder(), toDest = new StringBuilder();
-    find(root, startValue, toStart);                       // root → start as L/R moves
-    find(root, destValue, toDest);                         // root → dest
-    int common = 0;                                        // the shared part ends at the LCA
-    while (common < toStart.length() && common < toDest.length()
-            && toStart.charAt(common) == toDest.charAt(common)) {
-        common++;
-    }
-    return "U".repeat(toStart.length() - common)           // climb from start up to the LCA
-         + toDest.substring(common);                       // then walk down to dest
+func getDirections(root *TreeNode, startValue int, destValue int) string {
+	toStart := pathTo(root, startValue) // root → start as L/R moves
+	toDest := pathTo(root, destValue)   // root → dest
+	common := 0                         // the shared part ends at the LCA
+	for common < len(toStart) && common < len(toDest) && toStart[common] == toDest[common] {
+		common++
+	}
+	return strings.Repeat("U", len(toStart)-common) + // climb from start up to the LCA
+		string(toDest[common:]) // then walk down to dest
 }
 
-// Appends the moves from node down to value onto path; returns false (path unchanged) if absent.
-private boolean find(TreeNode node, int value, StringBuilder path) {
-    if (node == null) return false;
-    if (node.val == value) return true;
-    path.append('L');
-    if (find(node.left, value, path)) return true;
-    path.setCharAt(path.length() - 1, 'R');
-    if (find(node.right, value, path)) return true;
-    path.setLength(path.length() - 1);                     // backtrack
-    return false;
+// The moves from root down to the node holding value.
+func pathTo(root *TreeNode, value int) []byte {
+	path := []byte{}
+	var find func(node *TreeNode) bool // extends path; returns false (path unchanged) if value isn't here
+	find = func(node *TreeNode) bool {
+		if node == nil {
+			return false
+		}
+		if node.Val == value {
+			return true
+		}
+		path = append(path, 'L')
+		if find(node.Left) {
+			return true
+		}
+		path[len(path)-1] = 'R'
+		if find(node.Right) {
+			return true
+		}
+		path = path[:len(path)-1] // backtrack
+		return false
+	}
+	find(root)
+	return path
 }
 ```
 
 **Complexity:** O(n) time, O(n) space for the paths and the stack.
 
-**Trap:** Only the start path turns into `U`s, and only after the common prefix is removed. Build the strings with a `StringBuilder` that you append to and trim, not with `path + "L"` in every call, which copies the string each time. The tree can be a path of 10⁵ nodes, so the recursion can be 10⁵ deep. That overflowed Java's default stack here, so this was tested in a thread with a bigger stack; in an OA, do the same (Ch 3 §16).
+**Trap:** Only the start path turns into `U`s, and only after the common prefix is removed. Build the path in one `[]byte` that you append to and trim, not with `path + "L"` in every call, which copies the string each time. The tree can be a path of 10⁵ nodes, so the recursion can be 10⁵ deep: fine in Go, but it overflows Java's default stack (Ch 3 §16).
 
 </details>
 
@@ -923,35 +1058,41 @@ private boolean find(TreeNode node, int value, StringBuilder path) {
 
 **Idea.** Parse the string into (depth, value) pairs: count the dashes, then read the digits. Keep a stack of the current root-to-node path. For each new node, pop until the stack's size equals its depth; the top is then its parent. Attach it as the left child if that slot is free, otherwise as the right child, and push it.
 
-```java
+```go
 // LeetCode provides TreeNode
-public TreeNode recoverFromPreorder(String traversal) {
-    Deque<TreeNode> path = new ArrayDeque<>();            // the nodes from the root down to the last one added
-    int i = 0, n = traversal.length();
-    while (i < n) {
-        int depth = 0;
-        while (traversal.charAt(i) == '-') { depth++; i++; }
-        int value = 0;
-        while (i < n && Character.isDigit(traversal.charAt(i))) {
-            value = value * 10 + (traversal.charAt(i) - '0');
-            i++;
-        }
-        TreeNode node = new TreeNode(value);
-        while (path.size() > depth) path.pop();           // climb up until the top is the parent
-        if (!path.isEmpty()) {
-            TreeNode parent = path.peek();
-            if (parent.left == null) parent.left = node;  // a single child is always the left one
-            else parent.right = node;
-        }
-        path.push(node);
-    }
-    return path.peekLast();                               // the bottom of the stack is the root
+func recoverFromPreorder(traversal string) *TreeNode {
+	path := []*TreeNode{} // the nodes from the root down to the last one added
+	i, n := 0, len(traversal)
+	for i < n {
+		depth := 0
+		for traversal[i] == '-' {
+			depth++
+			i++
+		}
+		value := 0
+		for i < n && traversal[i] != '-' {
+			value = value*10 + int(traversal[i]-'0')
+			i++
+		}
+		node := &TreeNode{Val: value}
+		path = path[:depth] // climb up until the last one is the parent
+		if depth > 0 {
+			parent := path[depth-1]
+			if parent.Left == nil { // a single child is always the left one
+				parent.Left = node
+			} else {
+				parent.Right = node
+			}
+		}
+		path = append(path, node)
+	}
+	return path[0] // the bottom of the stack is the root
 }
 ```
 
 **Complexity:** O(length of the string) time, O(height) space.
 
-**Trap:** Values can have several digits (up to 10⁹), so read the whole number, not one character. A node with a single child always has it on the left, so "left if free" is safe. The root is the bottom of the stack (`peekLast()`), not the top. Test `"1-401--349---90--88"` → `[1,401,null,349,88,90]`.
+**Trap:** Values can have several digits (up to 10⁹), so read the whole number, not one character. A node with a single child always has it on the left, so "left if free" is safe. The root is the bottom of the stack (`path[0]`), not the top. Test `"1-401--349---90--88"` → `[1,401,null,349,88,90]`.
 
 </details>
 

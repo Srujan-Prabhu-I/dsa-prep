@@ -128,7 +128,7 @@ Plug in the real maximum (Ch 2 §8): n log n at 2·10⁵ ≈ 3.6·10⁶ (fine); 
 
 ### Step 9 · Implement
 
-Write the invariants as comments *first*, then the code that keeps them true. Choose types on purpose: can any sum or product pass 2.1·10⁹? Then use `long`. Prefer half-open ranges `[l, r)`, and name variables for what they mean (`countOfPrefix`, not `mp`).
+Write the invariants as comments *first*, then the code that keeps them true. Choose types on purpose: Go's `int` is 64-bit, so sums rarely overflow, but can any product pass 9·10¹⁸? Then reduce it (mod) or rearrange the formula. Prefer half-open ranges `[l, r)`, and name variables for what they mean (`countOfPrefix`, not `mp`).
 
 ### Step 10 · Test
 
@@ -159,15 +159,17 @@ After a hundred problems, your signal lines *are* your recognition map.
 
 **Step 4, brute force.** Try every `(l, r)`, extending each sum by one element:
 
-```java
+```go
 // Brute force: O(n^2) time. Keep it as the test oracle.
-int count = 0;
-for (int l = 0; l < n; l++) {
-    int sum = 0;
-    for (int r = l; r < n; r++) {
-        sum += nums[r];          // sum of nums[l..r], extended by one element
-        if (sum == k) count++;
-    }
+count := 0
+for l := range nums {
+	sum := 0
+	for _, x := range nums[l:] {
+		sum += x // sum of nums[l..r], extended by one element
+		if sum == k {
+			count++
+		}
+	}
 }
 ```
 
@@ -193,34 +195,27 @@ That invariant fixes the **order of operations**: **query first, then insert `P[
 
 **Step 9, implement.**
 
-```java
-import java.util.HashMap;
-import java.util.Map;
-
-class Solution {
-    public int subarraySum(int[] nums, int k) {
-        // countOfPrefix.get(p) = how many l in [0, r] have P[l] == p, where P[0] = 0 and
-        // P[i] = nums[0] + ... + nums[i-1].
-        Map<Integer, Integer> countOfPrefix = new HashMap<>();
-        countOfPrefix.put(0, 1);              // P[0] = 0: the empty prefix
-        int prefix = 0;                       // |prefix| <= 2*10^4 * 1000 = 2*10^7, fits in int
-        int count = 0;
-        for (int x : nums) {
-            prefix += x;                                          // prefix == P[r+1]
-            count += countOfPrefix.getOrDefault(prefix - k, 0);   // left ends with P[l] == P[r+1] - k
-            countOfPrefix.merge(prefix, 1, Integer::sum);         // only now does P[r+1] join the past
-        }
-        return count;
-    }
+```go
+func subarraySum(nums []int, k int) int {
+	// countOfPrefix[p] = how many l in [0, r] have P[l] == p, where P[0] = 0 and
+	// P[i] = nums[0] + ... + nums[i-1].
+	countOfPrefix := map[int]int{0: 1} // P[0] = 0: the empty prefix
+	prefix, count := 0, 0
+	for _, x := range nums {
+		prefix += x                      // prefix == P[r+1]
+		count += countOfPrefix[prefix-k] // left ends with P[l] == P[r+1] - k
+		countOfPrefix[prefix]++          // only now does P[r+1] join the past
+	}
+	return count
 }
 ```
 
-The two hash-map calls:
+The two map operations:
 
-* `getOrDefault(key, 0)` returns the count stored under `key`, or 0 if `key` was never stored.
-* `merge(key, 1, Integer::sum)` adds 1 to the count under `key`, starting at 1 if it's new. (Ch 3 §8 explains `Integer::sum`; Ch 4 §5 lists the other map idioms.)
+* `m[key]` returns the count stored under `key`, or 0 if `key` was never stored.
+* `m[key]++` adds 1 to the count under `key`, starting at 1 if it's new. (Ch 4 §5 lists the other map idioms.)
 
-The type check is part of the solution: the prefix stays within 2·10⁷ and `prefix − k` within 3·10⁷, so `int` is safe. With values up to 10⁹ you'd need `long` and a `Map<Long, Integer>`.
+The type check is part of the solution: the prefix stays within 2·10⁷ and `prefix − k` within 3·10⁷, so `int` is safe. With values up to 10⁹ it would still be safe in Go, but a 32-bit `int` (Java, C++) would overflow.
 
 **Step 10, test.** Trace `[1, 2, 3], k = 3`:
 
@@ -288,7 +283,7 @@ What does W look like? Question 5 (throwing candidates away) gives the key fact:
 >
 > *Proof.* Suppose `j < j'` are both waiting and `t[j] < t[j']`. When `j'` arrived, `j` was waiting and colder, so `j'` would have resolved it. Contradiction.
 
-So the waiting days colder than `t[i]` are always a run at the **end** of W. Remove days from the end while the last one is colder, then add `i` at the end. A list used only at its end is a **stack** (adding is a *push*, removing a *pop*); here it's an `int[]` with a `size` counter.
+So the waiting days colder than `t[i]` are always a run at the **end** of W. Remove days from the end while the last one is colder, then add `i` at the end. A list used only at its end is a **stack** (adding is a *push*, removing a *pop*); here it's a slice of indices.
 
 **Step 7, prove it.** Correctness follows from the two facts above. The stack is *non-increasing* rather than strictly decreasing because equal temperatures don't resolve each other (we need *strictly* warmer).
 
@@ -296,39 +291,40 @@ So the waiting days colder than `t[i]` are always a run at the **end** of W. Rem
 
 **Step 9, implement.**
 
-```java
-class Solution {
-    public int[] dailyTemperatures(int[] temperatures) {
-        int n = temperatures.length;
-        int[] answer = new int[n];        // 0 by default = "no warmer day"
-        int[] waiting = new int[n];       // stack of indices with no warmer day found yet;
-        int size = 0;                     // their temperatures are non-increasing, bottom to top
-        for (int i = 0; i < n; i++) {
-            while (size > 0 && temperatures[waiting[size - 1]] < temperatures[i]) {
-                int j = waiting[--size];  // day i is the first day warmer than day j
-                answer[j] = i - j;
-            }
-            waiting[size++] = i;
-        }
-        return answer;
-    }
+```go
+func dailyTemperatures(temperatures []int) []int {
+	answer := make([]int, len(temperatures)) // 0 by default = "no warmer day"
+	waiting := []int{}                       // stack of indices with no warmer day found yet;
+	for i, t := range temperatures {         // their temperatures are non-increasing, bottom to top
+		for len(waiting) > 0 && temperatures[waiting[len(waiting)-1]] < t {
+			j := waiting[len(waiting)-1] // day i is the first day warmer than day j
+			waiting = waiting[:len(waiting)-1]
+			answer[j] = i - j
+		}
+		waiting = append(waiting, i)
+	}
+	return answer
 }
 ```
 
-An `int[]` with a `size` counter is the fastest stack in Java; Ch 12 compares it with `ArrayDeque`.
+A slice is all you need for a stack in Go: `append` pushes, and `waiting[:len(waiting)-1]` pops.
 
 **A second solution, from question 10.** Temperatures take only 71 values (30 to 100). Scan right to left, keeping `next[t]` = the nearest index to the right with temperature exactly `t`; the answer for day `i` is the minimum of `next[t]` over all `t > temperatures[i]`:
 
-```java
-int n = temperatures.length;
-int[] answer = new int[n];
-int[] next = new int[101];
-java.util.Arrays.fill(next, Integer.MAX_VALUE);           // "never seen"
-for (int i = n - 1; i >= 0; i--) {
-    int nearest = Integer.MAX_VALUE;
-    for (int t = temperatures[i] + 1; t <= 100; t++) nearest = Math.min(nearest, next[t]);
-    answer[i] = (nearest == Integer.MAX_VALUE) ? 0 : nearest - i;
-    next[temperatures[i]] = i;
+```go
+answer := make([]int, len(temperatures))
+next := [101]int{} // next[t] = the nearest later day with temperature t (0 = never seen)
+for i := len(temperatures) - 1; i >= 0; i-- {
+	nearest := math.MaxInt
+	for t := temperatures[i] + 1; t <= 100; t++ {
+		if next[t] > 0 {
+			nearest = min(nearest, next[t])
+		}
+	}
+	if nearest != math.MaxInt {
+		answer[i] = nearest - i
+	}
+	next[temperatures[i]] = i
 }
 ```
 
@@ -392,27 +388,22 @@ Question 3: *what's the least I need from the past?* Only this: for each value `
 
 **Step 9, implement.**
 
-```java
-import java.util.HashMap;
-import java.util.Map;
-
-class Solution {
-    public int longestSubsequence(int[] arr, int difference) {
-        // bestEndingWith.get(v) = longest valid subsequence among the elements seen so far
-        // whose last element equals v. Entries never decrease, so overwriting is safe.
-        Map<Integer, Integer> bestEndingWith = new HashMap<>();
-        int best = 0;
-        for (int x : arr) {
-            int length = bestEndingWith.getOrDefault(x - difference, 0) + 1;
-            bestEndingWith.put(x, length);
-            best = Math.max(best, length);
-        }
-        return best;
-    }
+```go
+func longestSubsequence(arr []int, difference int) int {
+	// bestEndingWith[v] = longest valid subsequence among the elements seen so far
+	// whose last element equals v. Entries never decrease, so overwriting is safe.
+	bestEndingWith := map[int]int{}
+	best := 0
+	for _, x := range arr {
+		length := bestEndingWith[x-difference] + 1
+		bestEndingWith[x] = length
+		best = max(best, length)
+	}
+	return best
 }
 ```
 
-**O(n) expected time, O(n) space.** Question 10 applies too: values lie in `[−10⁴, 10⁴]`, so `x − difference` lies in `[−2·10⁴, 2·10⁴]`, and an `int[40_001]` with an offset of 20 000 can replace the map. That's several times faster in Java, because it avoids hashing and boxing.
+**O(n) expected time, O(n) space.** Question 10 applies too: values lie in `[−10⁴, 10⁴]`, so `x − difference` lies in `[−2·10⁴, 2·10⁴]`, and a `[40_001]int` array with an offset of 20 000 can replace the map. That's several times faster, because it avoids hashing.
 
 **Step 11, reflect.**
 * *Insight:* define the best answer ending at each element. The previous element must have value `x − d`, so the past only has to answer "best length ending with value v": a hash lookup.
@@ -480,35 +471,35 @@ So whenever some valid placement of m balls exists, greedy places at least m. Ap
 
 **Step 9, implement.** The binary search keeps an **invariant**: `lo` always works, `hi` always fails. Ch 10 shows why this one template replaces every off-by-one variant.
 
-```java
-import java.util.Arrays;
+```go
+func maxDistance(position []int, m int) int {
+	p := slices.Clone(position) // don't silently reorder the caller's slice
+	slices.Sort(p)
 
-class Solution {
-    public int maxDistance(int[] position, int m) {
-        int[] p = position.clone();          // don't silently reorder the caller's array
-        Arrays.sort(p);
-        // Invariant: canPlace(lo) is true, canPlace(hi) is false.
-        int lo = 1;                          // positions are distinct and m <= n, so gap 1 always works
-        int hi = p[p.length - 1] - p[0] + 1; // with m >= 2, a gap wider than the whole span is impossible
-        while (hi - lo > 1) {
-            int mid = lo + (hi - lo) / 2;    // strictly between lo and hi
-            if (canPlace(p, m, mid)) lo = mid; else hi = mid;
-        }
-        return lo;                           // the largest feasible gap
-    }
+	// Greedy: each ball goes at the leftmost position at least `gap` past the previous ball.
+	canPlace := func(gap int) bool {
+		placed, last := 1, p[0]
+		for _, x := range p[1:] {
+			if x-last >= gap {
+				placed++
+				last = x
+			}
+		}
+		return placed >= m
+	}
 
-    // Greedy: each ball goes at the leftmost position at least `gap` past the previous ball.
-    private boolean canPlace(int[] p, int m, int gap) {
-        int placed = 1;
-        int last = p[0];
-        for (int i = 1; i < p.length && placed < m; i++) {
-            if (p[i] - last >= gap) {
-                placed++;
-                last = p[i];
-            }
-        }
-        return placed >= m;
-    }
+	// Invariant: canPlace(lo) is true, canPlace(hi) is false.
+	lo := 1                      // positions are distinct and m <= n, so gap 1 always works
+	hi := p[len(p)-1] - p[0] + 1 // with m >= 2, a gap wider than the whole span is impossible
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2 // strictly between lo and hi
+		if canPlace(mid) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return lo // the largest feasible gap
 }
 ```
 
@@ -521,7 +512,7 @@ class Solution {
 | 2 | 4 | 3 | 1, 4, 7 | T → `lo = 3` |
 | 3 | 4 | — | `hi − lo = 1`, stop | answer **3** ✓ |
 
-**Step 8, budget.** Sorting is O(n log n), plus about 30 greedy passes of O(n): **O(n log n + n log(span))**. Everything stays below 10⁹, so `int` is safe.
+**Step 8, budget.** Sorting is O(n log n), plus about 30 greedy passes of O(n): **O(n log n + n log(span))**.
 
 **Step 11, reflect.**
 * *Insight:* "maximise the minimum" becomes "is gap g achievable?". Feasibility is monotone in g, and a leftmost greedy decides it.

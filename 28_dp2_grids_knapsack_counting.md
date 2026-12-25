@@ -26,18 +26,21 @@ They share one subtle fact, which this chapter makes precise. **In a rolled-up D
 
 **Rolling to one row:** `ways[r][c]` needs only the cell above (from the previous row) and the cell to the left (from the current row). A single array works. Before `ways[c]` is updated, it still holds the row above; `ways[c − 1]` already holds the current row.
 
-```java
-public int uniquePathsWithObstacles(int[][] grid) {
-    int rows = grid.length, cols = grid[0].length;
-    int[] ways = new int[cols];                    // before updating ways[c]: the row above; after: this row
-    ways[0] = (grid[0][0] == 1) ? 0 : 1;
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            if (grid[r][c] == 1) ways[c] = 0;                  // no path enters an obstacle
-            else if (c > 0) ways[c] += ways[c - 1];           // from above (old ways[c]) + from the left
-        }
-    }
-    return ways[cols - 1];
+```go
+func uniquePathsWithObstacles(grid [][]int) int {
+	cols := len(grid[0])
+	ways := make([]int, cols) // before updating ways[c]: the row above; after: this row
+	ways[0] = 1
+	for _, row := range grid {
+		for c, cell := range row {
+			if cell == 1 { // no path enters an obstacle
+				ways[c] = 0
+			} else if c > 0 { // from above (old ways[c]) + from the left
+				ways[c] += ways[c-1]
+			}
+		}
+	}
+	return ways[cols-1]
 }
 ```
 
@@ -49,19 +52,21 @@ O(R · C) time, O(C) space. Without obstacles, Ch 18 §5 gives the closed form C
 
 The same shape, with `min` in place of `+`. **State:** the cheapest path sum to (r, c). **Last move:** the cheaper of from-above and from-the-left, plus this cell.
 
-```java
-public int minPathSum(int[][] grid) {
-    int rows = grid.length, cols = grid[0].length;
-    int[] best = new int[cols];                    // best[c] = the cheapest path sum to (current row, c)
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            if (r == 0 && c == 0) best[c] = grid[0][0];
-            else if (r == 0) best[c] = best[c - 1] + grid[r][c];        // first row: only from the left
-            else if (c == 0) best[c] = best[c] + grid[r][c];            // first column: only from above
-            else best[c] = Math.min(best[c], best[c - 1]) + grid[r][c];
-        }
-    }
-    return best[cols - 1];
+```go
+func minPathSum(grid [][]int) int {
+	cols := len(grid[0])
+	best := make([]int, cols) // best[c] = the cheapest path sum to (current row, c)
+	for r, row := range grid {
+		for c, cost := range row {
+			if r == 0 && c > 0 { // first row: only from the left
+				best[c] = best[c-1]
+			} else if c > 0 { // from above (old best[c]) or from the left
+				best[c] = min(best[c], best[c-1])
+			} // first column: only from above, which best[0] already holds
+			best[c] += cost
+		}
+	}
+	return best[cols-1]
 }
 ```
 
@@ -83,19 +88,24 @@ Triangle and Maximal Square (practice) are grid DPs too. Maximal Square's transi
 
 The `max(1, …)` encodes "health never drops below 1", even when a big potion here would make the formula smaller.
 
-```java
-public int calculateMinimumHP(int[][] dungeon) {
-    int rows = dungeon.length, cols = dungeon[0].length;
-    int[][] need = new int[rows + 1][cols + 1];    // need[r][c] = least health on entering (r, c)
-    for (int[] row : need) Arrays.fill(row, Integer.MAX_VALUE);   // off-grid: impossible
-    need[rows][cols - 1] = need[rows - 1][cols] = 1;              // just past the princess, 1 health suffices
-    for (int r = rows - 1; r >= 0; r--) {
-        for (int c = cols - 1; c >= 0; c--) {
-            int onward = Math.min(need[r + 1][c], need[r][c + 1]);     // the easier way onward
-            need[r][c] = Math.max(1, onward - dungeon[r][c]);
-        }
-    }
-    return need[0][0];
+```go
+func calculateMinimumHP(dungeon [][]int) int {
+	rows, cols := len(dungeon), len(dungeon[0])
+	need := make([][]int, rows+1) // need[r][c] = least health on entering (r, c)
+	for r := range need {
+		need[r] = make([]int, cols+1)
+		for c := range need[r] {
+			need[r][c] = math.MaxInt / 2 // off-grid: impossible
+		}
+	}
+	need[rows][cols-1], need[rows-1][cols] = 1, 1 // just past the princess, 1 health suffices
+	for r := rows - 1; r >= 0; r-- {
+		for c := cols - 1; c >= 0; c-- {
+			onward := min(need[r+1][c], need[r][c+1]) // the easier way onward
+			need[r][c] = max(1, onward-dungeon[r][c])
+		}
+	}
+	return need[0][0]
 }
 ```
 
@@ -120,20 +130,26 @@ Equal halves means one subset sums to **exactly total/2** (an odd total is immed
 
 **Rolling to one array: iterate the sum *downward*.** The update `reachable[s] |= reachable[s − x]` must read the value from **before** item x was considered, which is the previous row. Going downward, `s − x` is smaller than s, so it hasn't been overwritten yet in this pass. Going upward would read an already-updated value and use x **twice**.
 
-```java
-public boolean canPartition(int[] nums) {
-    int total = 0;
-    for (int x : nums) total += x;
-    if (total % 2 != 0) return false;
-    int target = total / 2;
-    boolean[] reachable = new boolean[target + 1];   // reachable[s] = some subset of the items so far sums to s
-    reachable[0] = true;                              // the empty subset
-    for (int x : nums) {
-        for (int s = target; s >= x; s--) {           // DOWNWARD: reachable[s - x] still describes the earlier items
-            if (reachable[s - x]) reachable[s] = true;
-        }
-    }
-    return reachable[target];
+```go
+func canPartition(nums []int) bool {
+	total := 0
+	for _, x := range nums {
+		total += x
+	}
+	if total%2 != 0 {
+		return false
+	}
+	target := total / 2
+	reachable := make([]bool, target+1) // reachable[s] = some subset of the items so far sums to s
+	reachable[0] = true                 // the empty subset
+	for _, x := range nums {
+		for s := target; s >= x; s-- { // DOWNWARD: reachable[s - x] still describes the earlier items
+			if reachable[s-x] {
+				reachable[s] = true
+			}
+		}
+	}
+	return reachable[target]
 }
 ```
 
@@ -159,22 +175,26 @@ O(n · total). Target Sum and Last Stone Weight II (practice) are subset-sum pro
 
 Appendix D and Ch 26 showed that the greedy rule fails ({1, 3, 4}, amount 6). **State:** `fewest[a]` = the fewest coins making exactly a. **Last coin:** some coin c ≤ a, after which you need `fewest[a − c]`. Coins are unlimited, so there's no "item index" in the state at all.
 
-```java
-public int coinChange(int[] coins, int amount) {
-    final int INF = amount + 1;                      // more than any real answer: amount coins of value 1
-    int[] fewest = new int[amount + 1];
-    Arrays.fill(fewest, INF);
-    fewest[0] = 0;
-    for (int a = 1; a <= amount; a++) {
-        for (int c : coins) {
-            if (c <= a && fewest[a - c] + 1 < fewest[a]) fewest[a] = fewest[a - c] + 1;   // the last coin is c
-        }
-    }
-    return fewest[amount] >= INF ? -1 : fewest[amount];
+```go
+func coinChange(coins []int, amount int) int {
+	inf := amount + 1 // more than any real answer: amount coins of value 1
+	fewest := make([]int, amount+1)
+	for a := 1; a <= amount; a++ {
+		fewest[a] = inf
+		for _, c := range coins {
+			if c <= a { // the last coin is c
+				fewest[a] = min(fewest[a], fewest[a-c]+1)
+			}
+		}
+	}
+	if fewest[amount] == inf {
+		return -1
+	}
+	return fewest[amount]
 }
 ```
 
-O(amount · coins). **INF = amount + 1** is safe: no answer needs more than `amount` coins, and INF + 1 can't overflow.
+O(amount · coins). **`inf = amount + 1`** is safe: no answer needs more than `amount` coins, and `min` never lets a value grow past `inf`.
 
 ---
 
@@ -187,25 +207,31 @@ O(amount · coins). **INF = amount + 1** is safe: no answer needs more than `amo
 
 The code is identical except for **which loop is outside**:
 
-```java
+```go
 // Coin Change II: combinations. OUTER loop over coins.
-public int change(int amount, int[] coins) {
-    int[] ways = new int[amount + 1];        // after processing the coins seen so far: combinations of them making a
-    ways[0] = 1;
-    for (int c : coins) {
-        for (int a = c; a <= amount; a++) ways[a] += ways[a - c];   // upward: coin c may be used again
-    }
-    return ways[amount];
+func change(amount int, coins []int) int {
+	ways := make([]int, amount+1) // after processing the coins seen so far: combinations of them making a
+	ways[0] = 1
+	for _, c := range coins {
+		for a := c; a <= amount; a++ { // upward: coin c may be used again
+			ways[a] += ways[a-c]
+		}
+	}
+	return ways[amount]
 }
 
 // Combination Sum IV: ordered sequences. OUTER loop over totals.
-public int combinationSum4(int[] nums, int target) {
-    int[] ways = new int[target + 1];        // ways[t] = ordered sequences summing to t
-    ways[0] = 1;
-    for (int t = 1; t <= target; t++) {
-        for (int x : nums) if (x <= t) ways[t] += ways[t - x];      // x is the LAST number in the sequence
-    }
-    return ways[target];
+func combinationSum4(nums []int, target int) int {
+	ways := make([]int, target+1) // ways[t] = ordered sequences summing to t
+	ways[0] = 1
+	for t := 1; t <= target; t++ {
+		for _, x := range nums { // x is the LAST number in the sequence
+			if x <= t {
+				ways[t] += ways[t-x]
+			}
+		}
+	}
+	return ways[target]
 }
 ```
 
@@ -213,7 +239,7 @@ public int combinationSum4(int[] nums, int target) {
 * **Combinations.** The state is really `ways[i][a]` = combinations using only the **first i coin types**. The last decision is "use zero copies of coin i" or "use at least one (remove one copy)": `ways[i][a] = ways[i−1][a] + ways[i][a − cᵢ]`. Every combination is built in **coin order** (all of coin 1, then all of coin 2, …), so each multiset is counted exactly once. With coins outside, the array always holds the current "first i coin types".
 * **Sequences.** The state is `ways[t]`, and the last decision is **the last number in the sequence**. Different last numbers are different sequences, so 1 + 2 and 2 + 1 are both counted. With totals outside, every number is tried at every total.
 
-(In Combination Sum IV, intermediate entries for unreachable totals can overflow `int`. That's harmless: addition wraps consistently modulo 2³², and the final answer is guaranteed to fit.)
+(In Combination Sum IV, intermediate entries for unreachable totals can overflow even 64 bits. That's harmless: Go's integer addition wraps consistently modulo 2⁶⁴, and the final answer is guaranteed to fit.)
 
 **Every rolled 1D knapsack, in one table:**
 
@@ -268,11 +294,11 @@ A counting DP is correct only when **every object has exactly one "last decision
 | :--- | :--- |
 | Upward iteration in 0/1 knapsack | Downward (§4) |
 | Loops nested the wrong way for combinations / sequences | Items outside for combinations, totals outside for sequences (§6) |
-| INF + 1 overflow | INF = amount + 1, or `Integer.MAX_VALUE / 2` |
+| `inf + 1` overflow | `inf = amount + 1`, or `math.MaxInt / 2` |
 | A missing `dp[0] = 1` base case in counting | The empty selection counts once |
 | A negative sum used as an index | An offset |
 | Grid DP that reads a cell before it's computed | Check the loop order against the dependencies |
-| Counting without the modulus, or `int` overflow | Reduce after every addition; `long` intermediate values |
+| Counting without the modulus | Reduce after every addition |
 
 ---
 
@@ -302,7 +328,7 @@ A counting DP is correct only when **every object has exactly one "last decision
 7. Tromino: work out the recurrence from small n, f(n) = 2·f(n−1) + f(n−3), or track a partial-fill state per column.
 8. Knight Probability: `p[step][r][c]`. Each step moves to 8 squares with probability 1/8 each; add up what stays on the board.
 9. Coin Combinations II: K5 combinations, mod 10⁹ + 7, with fast I/O. (Coin Combinations I is the sequence version.)
-10. Book Shop: a 0/1 knapsack, maximising pages within the budget. Roll to 1D downward; `int` arrays, fast I/O.
+10. Book Shop: a 0/1 knapsack, maximising pages within the budget. Roll to 1D downward; buffered input.
 11. Stretch, Cherry Pickup: two walkers move together (there and back is equivalent to two forward walks); the state is (step, row₁, row₂), and a shared cell counts once.
 12. Stretch, Profitable Schemes: `dp[members][profit]`, with profit capped at minProfit (anything above counts the same); 0/1 over crimes.
 13. Stretch, Sticks Visible: place the **shortest** stick last. If it's at the front, it's visible (one way); otherwise it's hidden behind something (n − 1 positions). So f(n, k) = f(n−1, k−1) + (n − 1)·f(n−1, k).
@@ -310,27 +336,27 @@ A counting DP is correct only when **every object has exactly one "last decision
 
 <details><summary>Key</summary>
 
-Triangle → K1 bottom-up · Maximal Square → K1 (min of three neighbours) · Target Sum → K3 counting after the algebra · Last Stone II → K3 reformulation (closest to sum/2) · Ones and Zeroes → 2D K3 · Dice → bounded counting · Tromino → a counting recurrence · Knight Probability → probability DP · Coin Combinations II → K5 · Book Shop → K3 with tight memory/time in Java · Cherry Pickup → two walkers in lockstep · Profitable Schemes → K3 with a capped dimension · Sticks Visible → insert the smallest stick last (counting)
+Triangle → K1 bottom-up · Maximal Square → K1 (min of three neighbours) · Target Sum → K3 counting after the algebra · Last Stone II → K3 reformulation (closest to sum/2) · Ones and Zeroes → 2D K3 · Dice → bounded counting · Tromino → a counting recurrence · Knight Probability → probability DP · Coin Combinations II → K5 · Book Shop → K3 with tight memory and time · Cherry Pickup → two walkers in lockstep · Profitable Schemes → K3 with a capped dimension · Sticks Visible → insert the smallest stick last (counting)
 </details>
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); full programs are given where the judge reads input itself. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode; full programs are given where the judge reads input itself. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Triangle</summary>
 
 **Idea.** Go bottom-up. **State:** `best[c]` = the cheapest path from cell `(r, c)` down to the bottom row. **Transition:** a cell's value plus the cheaper of its two children, `best[c]` and `best[c + 1]` from the row below. One array is enough: going left to right, `best[c + 1]` still holds the row below when `best[c]` is overwritten. Start with zeros (an imaginary row under the bottom). **Answer:** `best[0]`, the top.
 
-```java
-public int minimumTotal(List<List<Integer>> triangle) {
-    int n = triangle.size();
-    int[] best = new int[n + 1];                     // best[c] = cheapest path from (row below, c) to the bottom
-    for (int r = n - 1; r >= 0; r--) {
-        for (int c = 0; c <= r; c++) {               // left to right: best[c + 1] is still the row below
-            best[c] = triangle.get(r).get(c) + Math.min(best[c], best[c + 1]);
-        }
-    }
-    return best[0];
+```go
+func minimumTotal(triangle [][]int) int {
+	n := len(triangle)
+	best := make([]int, n+1) // best[c] = cheapest path from (row below, c) to the bottom
+	for r := n - 1; r >= 0; r-- {
+		for c, x := range triangle[r] { // left to right: best[c + 1] is still the row below
+			best[c] = x + min(best[c], best[c+1])
+		}
+	}
+	return best[0]
 }
 ```
 
@@ -344,27 +370,29 @@ public int minimumTotal(List<List<Integer>> triangle) {
 
 **Idea.** **State:** `side[r][c]` = the side of the largest all-1 square whose bottom-right corner is `(r, c)`. **Transition:** for a `'1'` cell, `1 + min(above, left, top-left)`. Why the minimum of all three: a square of side `s` here needs squares of side `s − 1` ending at each of those three neighbours (they overlap to cover it), so the smallest of them limits `s`, and if all three reach `s − 1` the square of side `s` is complete. A padded row and column of zeros remove the edge checks.
 
-```java
-public int maximalSquare(char[][] matrix) {
-    int rows = matrix.length, cols = matrix[0].length;
-    int[][] side = new int[rows + 1][cols + 1];      // side[r+1][c+1] = biggest square with bottom-right corner (r, c)
-    int bestSide = 0;
-    for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < cols; c++) {
-            if (matrix[r][c] == '1') {
-                side[r + 1][c + 1] = 1 + Math.min(side[r][c + 1],                  // above
-                                         Math.min(side[r + 1][c], side[r][c]));     // left, top-left
-                bestSide = Math.max(bestSide, side[r + 1][c + 1]);
-            }
-        }
-    }
-    return bestSide * bestSide;                      // the problem asks for the area
+```go
+func maximalSquare(matrix [][]byte) int {
+	rows, cols := len(matrix), len(matrix[0])
+	side := make([][]int, rows+1) // side[r+1][c+1] = biggest square with bottom-right corner (r, c)
+	for r := range side {
+		side[r] = make([]int, cols+1)
+	}
+	bestSide := 0
+	for r := range rows {
+		for c := range cols {
+			if matrix[r][c] == '1' {
+				side[r+1][c+1] = 1 + min(side[r][c+1], side[r+1][c], side[r][c]) // above, left, top-left
+				bestSide = max(bestSide, side[r+1][c+1])
+			}
+		}
+	}
+	return bestSide * bestSide // the problem asks for the area
 }
 ```
 
 **Complexity:** O(rows · cols) time and space.
 
-**Trap:** Return the **area**, `bestSide²`, not the side. The grid holds `char`s: compare with `'1'`, not `1`. Test `[["0"]]` → 0 and `[["0","1"],["1","0"]]` → 1, where the top-left neighbour blocks a 2×2 square.
+**Trap:** Return the **area**, `bestSide²`, not the side. The grid holds characters (`byte`s): compare with `'1'`, not `1`. Test `[["0"]]` → 0 and `[["0","1"],["1","0"]]` → 1, where the top-left neighbour blocks a 2×2 square.
 
 </details>
 
@@ -372,24 +400,30 @@ public int maximalSquare(char[][] matrix) {
 
 **Idea.** Do the algebra first. Let P be the sum of the numbers given `+` and N the sum of those given `−`. Then `P − N = target` and `P + N = total`, so `P = (total + target) / 2`. Every sign choice is exactly a choice of the `+` subset, so the answer is the number of subsets with sum P: a counting 0/1 knapsack (K3), rolled to one array with the sum going **downward**.
 
-```java
-public int findTargetSumWays(int[] nums, int target) {
-    int total = 0;
-    for (int x : nums) total += x;
-    if (Math.abs(target) > total || (total + target) % 2 != 0) return 0;   // P out of range, or not whole
-    int want = (total + target) / 2;                 // the sum the "+" numbers must reach
-    int[] ways = new int[want + 1];                  // ways[s] = subsets of the numbers so far with sum s
-    ways[0] = 1;                                     // the empty subset
-    for (int x : nums) {
-        for (int s = want; s >= x; s--) ways[s] += ways[s - x];   // downward: each number at most once
-    }
-    return ways[want];
+```go
+func findTargetSumWays(nums []int, target int) int {
+	total := 0
+	for _, x := range nums {
+		total += x
+	}
+	if max(target, -target) > total || (total+target)%2 != 0 { // P out of range, or not whole
+		return 0
+	}
+	want := (total + target) / 2 // the sum the "+" numbers must reach
+	ways := make([]int, want+1)  // ways[s] = subsets of the numbers so far with sum s
+	ways[0] = 1                  // the empty subset
+	for _, x := range nums {
+		for s := want; s >= x; s-- { // downward: each number at most once
+			ways[s] += ways[s-x]
+		}
+	}
+	return ways[want]
 }
 ```
 
 **Complexity:** O(n · total) time, O(total) space (total ≤ 1000).
 
-**Trap:** Check both guards: an odd `total + target` or `|target| > total` gives 0. Without the second, a negative `want` makes `new int[want + 1]` throw. Zeros are fine: `x = 0` doubles every count, which is right because `+0` and `−0` are different sign choices. Test `[0, 0, 1]` with target 1 → 4.
+**Trap:** Check both guards: an odd `total + target` or `|target| > total` gives 0. Without the second, a negative `want` makes `make([]int, want+1)` panic. Zeros are fine: `x = 0` doubles every count, which is right because `+0` and `−0` are different sign choices. Test `[0, 0, 1]` with target 1 → 4.
 
 </details>
 
@@ -397,21 +431,27 @@ public int findTargetSumWays(int[] nums, int target) {
 
 **Idea.** Reformulate. Every smash subtracts one stone from another, so the final weight is always `|S₁ − S₂|` for some split of the stones into two groups, and every split can actually be played out. To make the difference small, find the subset sum `s ≤ total / 2` that is as large as possible; the answer is `total − 2s`. That's subset-sum feasibility (K3), rolled downward.
 
-```java
-public int lastStoneWeightII(int[] stones) {
-    int total = 0;
-    for (int x : stones) total += x;
-    int half = total / 2;
-    boolean[] reachable = new boolean[half + 1];     // reachable[s] = some group of stones sums to s
-    reachable[0] = true;                             // the empty group
-    for (int x : stones) {
-        for (int s = half; s >= x; s--) {            // downward: each stone at most once
-            if (reachable[s - x]) reachable[s] = true;
-        }
-    }
-    int s = half;
-    while (!reachable[s]) s--;                       // the largest group sum not above half
-    return total - 2 * s;                            // the groups weigh s and total - s
+```go
+func lastStoneWeightII(stones []int) int {
+	total := 0
+	for _, x := range stones {
+		total += x
+	}
+	half := total / 2
+	reachable := make([]bool, half+1) // reachable[s] = some group of stones sums to s
+	reachable[0] = true               // the empty group
+	for _, x := range stones {
+		for s := half; s >= x; s-- { // downward: each stone at most once
+			if reachable[s-x] {
+				reachable[s] = true
+			}
+		}
+	}
+	s := half
+	for !reachable[s] { // the largest group sum not above half
+		s--
+	}
+	return total - 2*s // the groups weigh s and total - s
 }
 ```
 
@@ -425,22 +465,22 @@ public int lastStoneWeightII(int[] stones) {
 
 **Idea.** A 0/1 knapsack with **two** capacities: zeros and ones. **State:** `most[z][o]` = the largest number of strings (from those seen so far) using at most `z` zeros and `o` ones. **Last decision:** the current string is left out (`most[z][o]`) or taken (`most[z − zeros][o − ones] + 1`). Rolled to a 2D array, **both** loops go downward so each string is used at most once. **Answer:** `most[m][n]`.
 
-```java
-public int findMaxForm(String[] strs, int m, int n) {
-    int[][] most = new int[m + 1][n + 1];            // most[z][o] = largest subset within z zeros and o ones
-    for (String str : strs) {
-        int zeros = 0, ones = 0;
-        for (char ch : str.toCharArray()) {
-            if (ch == '0') zeros++;
-            else ones++;
-        }
-        for (int z = m; z >= zeros; z--) {           // both capacities downward: each string at most once
-            for (int o = n; o >= ones; o--) {
-                most[z][o] = Math.max(most[z][o], most[z - zeros][o - ones] + 1);
-            }
-        }
-    }
-    return most[m][n];
+```go
+func findMaxForm(strs []string, m int, n int) int {
+	most := make([][]int, m+1) // most[z][o] = largest subset within z zeros and o ones
+	for z := range most {
+		most[z] = make([]int, n+1)
+	}
+	for _, str := range strs {
+		zeros := strings.Count(str, "0")
+		ones := len(str) - zeros
+		for z := m; z >= zeros; z-- { // both capacities downward: each string at most once
+			for o := n; o >= ones; o-- {
+				most[z][o] = max(most[z][o], most[z-zeros][o-ones]+1)
+			}
+		}
+	}
+	return most[m][n]
 }
 ```
 
@@ -454,21 +494,21 @@ public int findMaxForm(String[] strs, int m, int n) {
 
 **Idea.** **State:** `ways[i][s]` = the number of ways for the first `i` dice to sum to `s`. **Last decision:** the last die shows `face` = 1…k, leaving `s − face` for the first `i − 1` dice. Different faces are different rolls, so the options add up with no overlap. **Base:** `ways[0][0] = 1`. Each row depends only on the previous one, so keep two rows. **Answer:** `ways[n][target]`, mod 10⁹ + 7.
 
-```java
-public int numRollsToTarget(int n, int k, int target) {
-    final int MOD = 1_000_000_007;
-    int[] ways = new int[target + 1];                // ways[s] = ways for the dice so far to sum to s
-    ways[0] = 1;                                     // zero dice: sum 0, one way
-    for (int die = 1; die <= n; die++) {
-        int[] next = new int[target + 1];            // a fresh row: every die must show a face
-        for (int s = 1; s <= target; s++) {
-            for (int face = 1; face <= k && face <= s; face++) {   // the last die shows `face`
-                next[s] = (next[s] + ways[s - face]) % MOD;
-            }
-        }
-        ways = next;
-    }
-    return ways[target];
+```go
+func numRollsToTarget(n int, k int, target int) int {
+	const mod = 1_000_000_007
+	ways := make([]int, target+1) // ways[s] = ways for the dice so far to sum to s
+	ways[0] = 1                   // zero dice: sum 0, one way
+	for range n {
+		next := make([]int, target+1) // a fresh row: every die must show a face
+		for s := 1; s <= target; s++ {
+			for face := 1; face <= min(k, s); face++ { // the last die shows `face`
+				next[s] = (next[s] + ways[s-face]) % mod
+			}
+		}
+		ways = next
+	}
+	return ways[target]
 }
 ```
 
@@ -482,18 +522,18 @@ public int numRollsToTarget(int n, int k, int target) {
 
 **Idea.** Track a partial-fill state. `full[i]` = tilings of a 2 × i board; `part[i]` = tilings of a 2 × i board whose last column is missing its top cell (the bottom-missing case is the mirror image, with the same count). Look at the piece covering the right end. For `full[i]`: a vertical domino (`full[i−1]`), two flat dominoes (`full[i−2]`), or a tromino covering the last column plus one cell before it (`part[i−1]`, in 2 mirror images). For `part[i]`: the lone bottom cell is covered by a flat domino (`part[i−1]`, mirrored) or a tromino (`full[i−2]`). Each tiling has exactly one right-end piece, so nothing is counted twice.
 
-```java
-public int numTilings(int n) {
-    final long MOD = 1_000_000_007;
-    long[] full = new long[n + 2];                   // full[i] = tilings of a 2 x i board
-    long[] part = new long[n + 2];                   // part[i] = tilings of a 2 x i board missing the top cell of its last column
-    full[0] = 1;                                     // the empty board: one way (place nothing)
-    full[1] = 1;                                     // one vertical domino; part[1] = 0
-    for (int i = 2; i <= n; i++) {
-        part[i] = (part[i - 1] + full[i - 2]) % MOD;                      // flat domino, or tromino
-        full[i] = (full[i - 1] + full[i - 2] + 2 * part[i - 1]) % MOD;    // vertical, two flat, or tromino (2 mirror images)
-    }
-    return (int) full[n];
+```go
+func numTilings(n int) int {
+	const mod = 1_000_000_007
+	full := make([]int, n+2) // full[i] = tilings of a 2 x i board
+	part := make([]int, n+2) // part[i] = tilings of a 2 x i board missing the top cell of its last column
+	full[0] = 1              // the empty board: one way (place nothing)
+	full[1] = 1              // one vertical domino; part[1] = 0
+	for i := 2; i <= n; i++ {
+		part[i] = (part[i-1] + full[i-2]) % mod               // flat domino, or tromino
+		full[i] = (full[i-1] + full[i-2] + 2*part[i-1]) % mod // vertical, two flat, or tromino (2 mirror images)
+	}
+	return full[n]
 }
 ```
 
@@ -507,33 +547,45 @@ public int numTilings(int n) {
 
 **Idea.** A probability DP. **State:** `p[r][c]` = the probability that the knight is on `(r, c)` after `step` moves, still on the board. **Transition:** each square sends `1/8` of its probability to each of its 8 knight moves; moves that leave the board are simply lost. **Base:** probability 1 on the start square. **Answer:** after `k` steps, the sum of all the probabilities left on the board. Each step only needs the previous one, so two grids suffice.
 
-```java
-public double knightProbability(int n, int k, int row, int column) {
-    int[][] moves = {{1, 2}, {2, 1}, {2, -1}, {1, -2}, {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}};
-    double[][] p = new double[n][n];                 // p[r][c] = probability of being on (r, c) after `step` moves
-    p[row][column] = 1.0;
-    for (int step = 0; step < k; step++) {
-        double[][] next = new double[n][n];
-        for (int r = 0; r < n; r++) {
-            for (int c = 0; c < n; c++) {
-                if (p[r][c] == 0) continue;
-                for (int[] m : moves) {
-                    int nr = r + m[0], nc = c + m[1];
-                    if (nr >= 0 && nr < n && nc >= 0 && nc < n) next[nr][nc] += p[r][c] / 8;   // each move: 1/8
-                }                                                                              // off the board: lost
-            }
-        }
-        p = next;
-    }
-    double onBoard = 0;
-    for (double[] line : p) for (double x : line) onBoard += x;
-    return onBoard;
+```go
+func knightProbability(n int, k int, row int, column int) float64 {
+	moves := [8][2]int{{1, 2}, {2, 1}, {2, -1}, {1, -2}, {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}}
+	board := func() [][]float64 {
+		b := make([][]float64, n)
+		for r := range b {
+			b[r] = make([]float64, n)
+		}
+		return b
+	}
+	p := board() // p[r][c] = probability of being on (r, c) after the moves so far
+	p[row][column] = 1
+	for range k {
+		next := board()
+		for r := range n {
+			for c := range n {
+				for _, m := range moves {
+					nr, nc := r+m[0], c+m[1]
+					if nr >= 0 && nr < n && nc >= 0 && nc < n { // off the board: lost
+						next[nr][nc] += p[r][c] / 8 // each move: 1/8
+					}
+				}
+			}
+		}
+		p = next
+	}
+	onBoard := 0.0
+	for _, line := range p {
+		for _, x := range line {
+			onBoard += x
+		}
+	}
+	return onBoard
 }
 ```
 
 **Complexity:** O(k · n² · 8) time, O(n²) space.
 
-**Trap:** Don't count paths and divide by `8^k` at the end: with `k = 100`, `8^k` overflows even `long`. Carrying probabilities keeps every number between 0 and 1. Test `k = 0` → 1.0 and `n = 1` with `k ≥ 1` → 0.0.
+**Trap:** Don't count paths and divide by `8^k` at the end: with `k = 100`, `8^k` overflows even 64 bits. Carrying probabilities keeps every number between 0 and 1. Test `k = 0` → 1.0 and `n = 1` with `k ≥ 1` → 0.0.
 
 </details>
 
@@ -541,31 +593,34 @@ public double knightProbability(int n, int k, int row, int column) {
 
 **Idea.** This is Coin Change II (K5): count **combinations**, so the coins go in the **outer** loop. After processing some coins, `ways[a]` = the number of combinations of those coins that make `a`. Adding coin `c` means "use it zero times, or at least once more": `ways[a] += ways[a − c]`, going **upward** so the coin can be reused. **Base:** `ways[0] = 1`. Every combination is built in coin order, so it is counted exactly once.
 
-```java
-import java.util.*;
+```go
+package main
 
-public class CoinCombinationsII {
-    public static void main(String[] args) {
-        final int MOD = 1_000_000_007;
-        Scanner in = new Scanner(System.in);         // at most 102 numbers: Scanner is fast enough
-        int n = in.nextInt(), x = in.nextInt();
-        int[] ways = new int[x + 1];                 // ways[a] = combinations of the coins so far making a
-        ways[0] = 1;                                 // the empty combination
-        for (int i = 0; i < n; i++) {
-            int c = in.nextInt();
-            for (int a = c; a <= x; a++) {           // coins OUTSIDE, amounts upward: coin c may repeat
-                ways[a] += ways[a - c];
-                if (ways[a] >= MOD) ways[a] -= MOD;  // both values are below MOD: one subtraction is enough
-            }
-        }
-        System.out.println(ways[x]);
-    }
+import "fmt"
+
+func main() {
+	const mod = 1_000_000_007
+	var n, x int
+	fmt.Scan(&n, &x)         // at most 102 numbers: plain Scan is fast enough
+	ways := make([]int, x+1) // ways[a] = combinations of the coins so far making a
+	ways[0] = 1              // the empty combination
+	for range n {
+		var c int
+		fmt.Scan(&c)
+		for a := c; a <= x; a++ { // coins OUTSIDE, amounts upward: coin c may repeat
+			ways[a] += ways[a-c]
+			if ways[a] >= mod { // both values are below mod: one subtraction is enough
+				ways[a] -= mod
+			}
+		}
+	}
+	fmt.Println(ways[x])
 }
 ```
 
 **Complexity:** O(n · x) time: 10⁸ simple array steps at the limits (n = 100, x = 10⁶). O(x) space.
 
-**Trap:** Swap the loops (amounts outside) and you count ordered sequences, which is Coin Combinations I: for the sample, `2+2+5`, `2+5+2` and `5+2+2` would be counted three times. A 2D `int[101][10⁶+1]` table is 400 MB, so roll it to one array. Test a coin larger than `x` (its loop never runs).
+**Trap:** Swap the loops (amounts outside) and you count ordered sequences, which is Coin Combinations I: for the sample, `2+2+5`, `2+5+2` and `5+2+2` would be counted three times. A 2D table of 101 × (10⁶ + 1) `int`s is 800 MB, so roll it to one array. Test a coin larger than `x` (its loop never runs).
 
 </details>
 
@@ -573,30 +628,39 @@ public class CoinCombinationsII {
 
 **Idea.** A 0/1 knapsack (K3) that maximises pages. **State:** after some books, `most[b]` = the most pages for a total price of at most `b`. **Last decision:** the current book is skipped (`most[b]`) or bought (`most[b − price] + pages`). Rolled to one array, the budget goes **downward** so each book is bought at most once. **Base:** all zeros (no books, no pages). **Answer:** `most[x]`.
 
-```java
-import java.util.*;
+```go
+package main
 
-public class BookShop {
-    public static void main(String[] args) {
-        Scanner in = new Scanner(System.in);         // at most 2002 numbers: Scanner is fast enough
-        int n = in.nextInt(), budget = in.nextInt();
-        int[] price = new int[n], pages = new int[n];
-        for (int i = 0; i < n; i++) price[i] = in.nextInt();
-        for (int i = 0; i < n; i++) pages[i] = in.nextInt();
-        int[] most = new int[budget + 1];            // most[b] = most pages for total price <= b, books so far
-        for (int i = 0; i < n; i++) {
-            for (int b = budget; b >= price[i]; b--) {   // downward: each book at most once
-                most[b] = Math.max(most[b], most[b - price[i]] + pages[i]);
-            }
-        }
-        System.out.println(most[budget]);
-    }
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	var n, budget int
+	fmt.Fscan(in, &n, &budget)
+	price, pages := make([]int, n), make([]int, n)
+	for i := range price {
+		fmt.Fscan(in, &price[i])
+	}
+	for i := range pages {
+		fmt.Fscan(in, &pages[i])
+	}
+	most := make([]int, budget+1) // most[b] = most pages for total price <= b, books so far
+	for i := range n {
+		for b := budget; b >= price[i]; b-- { // downward: each book at most once
+			most[b] = max(most[b], most[b-price[i]]+pages[i])
+		}
+	}
+	fmt.Println(most[budget])
 }
 ```
 
 **Complexity:** O(n · x) time: 10⁸ simple array steps at the limits (n = 1000, x = 10⁵). O(x) space.
 
-**Trap:** The tight limit is memory as much as time: a 2D `int[1001][100001]` table is 400 MB, so roll it to one array, going **downward** (upward would buy the same book twice). Keep the arrays `int`, not `Integer` or `long`. At most 1000 × 1000 = 10⁶ pages, so `int` is enough. Test a budget smaller than every price → 0.
+**Trap:** The tight limit is memory as much as time: a 2D table of 1001 × 100001 `int`s is 800 MB, so roll it to one array, going **downward** (upward would buy the same book twice). Test a budget smaller than every price → 0.
 
 </details>
 
@@ -604,35 +668,52 @@ public class BookShop {
 
 **Idea.** A trip there and back is the same as **two** walkers going from the top-left to the bottom-right together. Moving them in lockstep means that after `step` moves both satisfy `row + col == step`, so the rows alone fix both cells. **State:** `best[r1][r2]` = the most cherries with walker 1 on row `r1` and walker 2 on row `r2` after `step` moves. **Transition:** each walker came from above or from the left (4 combinations); add the cherries on both cells, counting a shared cell once. Separate greedy trips fail: the best first path can ruin the second.
 
-```java
-public int cherryPickup(int[][] grid) {
-    int n = grid.length;
-    final int NONE = -1;                             // no valid pair of paths reaches this state
-    int[][] best = new int[n][n];                    // best[r1][r2] = most cherries, walkers on rows r1 and r2
-    for (int[] line : best) Arrays.fill(line, NONE);
-    best[0][0] = grid[0][0];
-    for (int step = 1; step <= 2 * n - 2; step++) {  // after `step` moves: row + col == step
-        int[][] next = new int[n][n];
-        for (int[] line : next) Arrays.fill(line, NONE);
-        for (int r1 = Math.max(0, step - n + 1); r1 <= Math.min(n - 1, step); r1++) {
-            for (int r2 = Math.max(0, step - n + 1); r2 <= Math.min(n - 1, step); r2++) {
-                int c1 = step - r1, c2 = step - r2;
-                if (grid[r1][c1] == -1 || grid[r2][c2] == -1) continue;   // a thorn blocks a walker
-                int prev = NONE;
-                for (int up1 = 0; up1 <= 1; up1++) {             // 1: came from above, 0: from the left
-                    for (int up2 = 0; up2 <= 1; up2++) {
-                        int p1 = r1 - up1, p2 = r2 - up2;
-                        if (p1 >= 0 && p2 >= 0) prev = Math.max(prev, best[p1][p2]);
-                    }
-                }
-                if (prev == NONE) continue;
-                int cherries = grid[r1][c1] + (r1 != r2 ? grid[r2][c2] : 0);   // same row and step = same cell
-                next[r1][r2] = prev + cherries;
-            }
-        }
-        best = next;
-    }
-    return Math.max(0, best[n - 1][n - 1]);          // NONE: no path at all, so 0 cherries
+```go
+func cherryPickup(grid [][]int) int {
+	n := len(grid)
+	const none = -1 // no valid pair of paths reaches this state
+	table := func() [][]int {
+		t := make([][]int, n)
+		for r := range t {
+			t[r] = make([]int, n)
+			for c := range t[r] {
+				t[r][c] = none
+			}
+		}
+		return t
+	}
+	best := table() // best[r1][r2] = most cherries, walkers on rows r1 and r2
+	best[0][0] = grid[0][0]
+	for step := 1; step <= 2*n-2; step++ { // after `step` moves: row + col == step
+		next := table()
+		for r1 := max(0, step-n+1); r1 <= min(n-1, step); r1++ {
+			for r2 := max(0, step-n+1); r2 <= min(n-1, step); r2++ {
+				c1, c2 := step-r1, step-r2
+				if grid[r1][c1] == -1 || grid[r2][c2] == -1 { // a thorn blocks a walker
+					continue
+				}
+				prev := best[r1][r2] // both came from the left
+				if r1 > 0 {          // walker 1 from above
+					prev = max(prev, best[r1-1][r2])
+				}
+				if r2 > 0 { // walker 2 from above
+					prev = max(prev, best[r1][r2-1])
+				}
+				if r1 > 0 && r2 > 0 { // both from above
+					prev = max(prev, best[r1-1][r2-1])
+				}
+				if prev == none {
+					continue
+				}
+				next[r1][r2] = prev + grid[r1][c1]
+				if r1 != r2 { // same row and step = same cell: picked only once
+					next[r1][r2] += grid[r2][c2]
+				}
+			}
+		}
+		best = next
+	}
+	return max(0, best[n-1][n-1]) // none: no path at all, so 0 cherries
 }
 ```
 
@@ -646,23 +727,27 @@ public int cherryPickup(int[][] grid) {
 
 **Idea.** A counting 0/1 knapsack over crimes with two dimensions: members used and profit. Profit can be huge, but every profit of `minProfit` or more counts the same, so **cap** it at `minProfit`. **State:** `ways[m][p]` = schemes using exactly `m` members with capped profit `p`. **Last decision:** the current crime is left out, or added on top of a scheme with `m − group` members. Members go **downward** so each crime is used at most once. **Answer:** the sum of `ways[m][minProfit]` over all `m ≤ n`.
 
-```java
-public int profitableSchemes(int n, int minProfit, int[] group, int[] profit) {
-    final int MOD = 1_000_000_007;
-    int[][] ways = new int[n + 1][minProfit + 1];    // ways[m][p] = schemes with exactly m members, profit p (capped)
-    ways[0][0] = 1;                                  // the empty scheme
-    for (int i = 0; i < group.length; i++) {
-        int g = group[i], pr = profit[i];
-        for (int m = n; m >= g; m--) {               // downward: each crime at most once
-            for (int p = minProfit; p >= 0; p--) {
-                int capped = Math.min(minProfit, p + pr);   // any profit >= minProfit counts the same
-                ways[m][capped] = (ways[m][capped] + ways[m - g][p]) % MOD;
-            }
-        }
-    }
-    int total = 0;
-    for (int m = 0; m <= n; m++) total = (total + ways[m][minProfit]) % MOD;
-    return total;
+```go
+func profitableSchemes(n int, minProfit int, group []int, profit []int) int {
+	const mod = 1_000_000_007
+	ways := make([][]int, n+1) // ways[m][p] = schemes with exactly m members, profit p (capped)
+	for m := range ways {
+		ways[m] = make([]int, minProfit+1)
+	}
+	ways[0][0] = 1 // the empty scheme
+	for i, g := range group {
+		for m := n; m >= g; m-- { // downward: each crime at most once
+			for p := minProfit; p >= 0; p-- {
+				capped := min(minProfit, p+profit[i]) // any profit >= minProfit counts the same
+				ways[m][capped] = (ways[m][capped] + ways[m-g][p]) % mod
+			}
+		}
+	}
+	total := 0
+	for m := range ways {
+		total = (total + ways[m][minProfit]) % mod
+	}
+	return total
 }
 ```
 
@@ -676,24 +761,27 @@ public int profitableSchemes(int n, int minProfit, int[] group, int[] profit) {
 
 **Idea.** Place the **shortest** stick last, into an arrangement of the other `i − 1` sticks, which are all taller. At the front, nothing blocks it, so it is visible and the others keep their visibility: `ways[i − 1][j − 1]`. In any of the other `i − 1` positions, a taller stick stands in front of it, so it is hidden and changes nothing else: `(i − 1) · ways[i − 1][j]`. The two cases (front or not) are disjoint, so they add. **Base:** `ways[0][0] = 1`. **Answer:** `ways[n][k]`, mod 10⁹ + 7.
 
-```java
-public int rearrangeSticks(int n, int k) {
-    final long MOD = 1_000_000_007;
-    long[][] ways = new long[n + 1][k + 1];          // ways[i][j] = orders of i sticks with exactly j visible
-    ways[0][0] = 1;                                  // no sticks: none visible, one way
-    for (int i = 1; i <= n; i++) {
-        for (int j = 1; j <= Math.min(i, k); j++) {
-            ways[i][j] = (ways[i - 1][j - 1]                 // shortest stick at the front: visible
-                        + (i - 1) * ways[i - 1][j]) % MOD;   // in any of the other i - 1 places: hidden
-        }
-    }
-    return (int) ways[n][k];
+```go
+func rearrangeSticks(n int, k int) int {
+	const mod = 1_000_000_007
+	ways := make([][]int, n+1) // ways[i][j] = orders of i sticks with exactly j visible
+	for i := range ways {
+		ways[i] = make([]int, k+1)
+	}
+	ways[0][0] = 1 // no sticks: none visible, one way
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= min(i, k); j++ {
+			ways[i][j] = (ways[i-1][j-1] + // shortest stick at the front: visible
+				(i-1)*ways[i-1][j]) % mod // in any of the other i - 1 places: hidden
+		}
+	}
+	return ways[n][k]
 }
 ```
 
 **Complexity:** O(n · k) time and space.
 
-**Trap:** Insert the **shortest** stick, not the tallest: the tallest one changes the visibility of every stick behind it, while the shortest affects nothing but itself. `(i − 1) · ways` can reach 10³ × 10⁹ = 10¹², so use `long`. Test `(3, 2)` → 3, `(5, 5)` → 1 and `(20, 11)` → 647427950.
+**Trap:** Insert the **shortest** stick, not the tallest: the tallest one changes the visibility of every stick behind it, while the shortest affects nothing but itself. Test `(3, 2)` → 3, `(5, 5)` → 1 and `(20, 11)` → 647427950.
 
 </details>
 

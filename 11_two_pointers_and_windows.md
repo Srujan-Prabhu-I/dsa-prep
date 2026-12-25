@@ -32,16 +32,21 @@ Picture every candidate pair `(i, j)` with `i < j` as a cell in a triangular gri
 
 Each step keeps the invariant and shrinks `[l, r]` by one, so after at most n − 1 steps the answer is found (or proven absent). That's a *dominance* argument (Appendix D §7), discarding an index that can't take part in any future answer, applied over and over.
 
-```java
-public int[] twoSum(int[] numbers, int target) {
-    int l = 0, r = numbers.length - 1;
-    while (l < r) {
-        int sum = numbers[l] + numbers[r];
-        if (sum == target) return new int[] {l + 1, r + 1};   // 1-indexed, as the problem asks
-        if (sum > target) r--;      // numbers[r] is too big even with the smallest remaining partner
-        else l++;                   // numbers[l] is too small even with the largest remaining partner
-    }
-    return new int[0];              // unreachable: an answer is guaranteed
+```go
+func twoSum(numbers []int, target int) []int {
+	l, r := 0, len(numbers)-1
+	for l < r {
+		sum := numbers[l] + numbers[r]
+		if sum == target {
+			return []int{l + 1, r + 1} // 1-indexed, as the problem asks
+		}
+		if sum > target {
+			r-- // numbers[r] is too big even with the smallest remaining partner
+		} else {
+			l++ // numbers[l] is too small even with the largest remaining partner
+		}
+	}
+	return nil // unreachable: an answer is guaranteed
 }
 ```
 
@@ -57,15 +62,18 @@ This array **isn't sorted**, yet two pointers still work, because the eliminatio
 
 So its area is at most the area we just measured. **Line `l` can never do better**, and we discard it. The symmetric argument discards `r` when it's the shorter one.
 
-```java
-public int maxArea(int[] height) {
-    int l = 0, r = height.length - 1, best = 0;
-    while (l < r) {
-        best = Math.max(best, Math.min(height[l], height[r]) * (r - l));   // ≤ 10^4 · 10^5: fits in int
-        if (height[l] < height[r]) l++;      // the shorter line can't beat this area with any closer partner
-        else r--;
-    }
-    return best;
+```go
+func maxArea(height []int) int {
+	l, r, best := 0, len(height)-1, 0
+	for l < r {
+		best = max(best, min(height[l], height[r])*(r-l))
+		if height[l] < height[r] { // the shorter line can't beat this area with any closer partner
+			l++
+		} else {
+			r--
+		}
+	}
+	return best
 }
 ```
 
@@ -81,34 +89,42 @@ public int maxArea(int[] height) {
 
 The brute force tries all triples: O(n³). **Fix the first element.** What's left is "find pairs summing to `−a[i]`" in the rest of the array, which after sorting is Two Sum II. Total O(n²). **Distinct** triples come from the duplicate-skip idea of Ch 6: skip a value already used in the same role.
 
-```java
-public List<List<Integer>> threeSum(int[] nums) {
-    int[] a = nums.clone();
-    Arrays.sort(a);
-    List<List<Integer>> result = new ArrayList<>();
-    for (int i = 0; i < a.length - 2; i++) {
-        if (i > 0 && a[i] == a[i - 1]) continue;   // the same first value would produce the same triples
-        if (a[i] > 0) break;                       // sorted: all three values would be positive
-        int l = i + 1, r = a.length - 1;
-        while (l < r) {
-            int sum = a[i] + a[l] + a[r];
-            if (sum < 0) l++;
-            else if (sum > 0) r--;
-            else {
-                result.add(List.of(a[i], a[l], a[r]));
-                l++;
-                r--;
-                while (l < r && a[l] == a[l - 1]) l++;   // skip repeats of the second value
-            }
-        }
-    }
-    return result;
+```go
+func threeSum(nums []int) [][]int {
+	a := slices.Clone(nums)
+	slices.Sort(a)
+	result := [][]int{}
+	for i := 0; i < len(a)-2; i++ {
+		if i > 0 && a[i] == a[i-1] { // the same first value would produce the same triples
+			continue
+		}
+		if a[i] > 0 { // sorted: all three values would be positive
+			break
+		}
+		l, r := i+1, len(a)-1
+		for l < r {
+			sum := a[i] + a[l] + a[r]
+			if sum < 0 {
+				l++
+			} else if sum > 0 {
+				r--
+			} else {
+				result = append(result, []int{a[i], a[l], a[r]})
+				l++
+				r--
+				for l < r && a[l] == a[l-1] { // skip repeats of the second value
+					l++
+				}
+			}
+		}
+	}
+	return result
 }
 ```
 
 After a match, skipping repeats of the *second* value is enough. If `a[r]` also repeats, the new sum is then larger than 0 (a bigger second value with the same third value), so `r` moves on without recording anything.
 
-**k-Sum in general:** fix k − 2 elements with nested loops (or recursion, Ch 6), and two-pointer the last two. That's O(n^(k−1)). 4Sum in the stretch set is k = 4. Use `long` for the sums.
+**k-Sum in general:** fix k − 2 elements with nested loops (or recursion, Ch 6), and two-pointer the last two. That's O(n^(k−1)). 4Sum in the stretch set is k = 4.
 
 ---
 
@@ -120,13 +136,16 @@ When you filter an array in place, use two pointers moving the **same** way: a *
 
 > In a sorted array, keep each value **at most twice**, in place. Return the new length.
 
-```java
-public int removeDuplicates(int[] nums) {
-    int write = 0;              // nums[0, write) is the output so far: sorted, each value at most twice
-    for (int x : nums) {
-        if (write < 2 || x != nums[write - 2]) nums[write++] = x;
-    }
-    return write;
+```go
+func removeDuplicates(nums []int) int {
+	write := 0 // nums[:write] is the output so far: sorted, each value at most twice
+	for _, x := range nums {
+		if write < 2 || x != nums[write-2] {
+			nums[write] = x
+			write++
+		}
+	}
+	return write
 }
 ```
 
@@ -148,21 +167,27 @@ A **window** is a contiguous range `[l, r]`. Many problems ask for the longest o
 
 In both kinds, **the left end only ever moves right**. That's the elimination argument: a left end that's been passed can never be useful for any later right end. So both pointers move forward, and the total work is O(n). This gives two templates:
 
-```java
+```go
 // Kind A: the LONGEST valid window. Grow r; shrink l until the window is valid again.
-for (int l = 0, r = 0; r < n; r++) {
-    add(a[r]);
-    while (!valid()) remove(a[l++]);
-    best = Math.max(best, r - l + 1);
+l := 0
+for r := 0; r < n; r++ {
+	add(a[r])
+	for !valid() {
+		remove(a[l])
+		l++
+	}
+	best = max(best, r-l+1)
 }
 
 // Kind B: the SHORTEST valid window. Grow r; while valid, record and shrink.
-for (int l = 0, r = 0; r < n; r++) {
-    add(a[r]);
-    while (valid()) {
-        best = Math.min(best, r - l + 1);
-        remove(a[l++]);
-    }
+l = 0
+for r := 0; r < n; r++ {
+	add(a[r])
+	for valid() {
+		best = min(best, r-l+1)
+		remove(a[l])
+		l++
+	}
 }
 ```
 
@@ -174,17 +199,20 @@ for (int l = 0, r = 0; r < n; r++) {
 
 "No repeats" is Kind A: a sub-window of a repeat-free window is repeat-free. Keep a count per character. When adding `s[r]` creates a repeat, shrink from the left until that one character's count is back to 1:
 
-```java
-public int lengthOfLongestSubstring(String s) {
-    int[] count = new int[128];               // ASCII
-    int best = 0;
-    for (int l = 0, r = 0; r < s.length(); r++) {
-        char c = s.charAt(r);
-        count[c]++;
-        while (count[c] > 1) count[s.charAt(l++)]--;   // only c can be repeated, so shrink until it isn't
-        best = Math.max(best, r - l + 1);
-    }
-    return best;
+```go
+func lengthOfLongestSubstring(s string) int {
+	var count [128]int // ASCII
+	l, best := 0, 0
+	for r := 0; r < len(s); r++ {
+		c := s[r]
+		count[c]++
+		for count[c] > 1 { // only c can be repeated, so shrink until it isn't
+			count[s[l]]--
+			l++
+		}
+		best = max(best, r-l+1)
+	}
+	return best
 }
 ```
 
@@ -196,17 +224,21 @@ public int lengthOfLongestSubstring(String s) {
 
 With positive values, "sum ≥ target" is Kind B: growing a window only increases its sum.
 
-```java
-public int minSubArrayLen(int target, int[] nums) {
-    int best = Integer.MAX_VALUE, sum = 0;
-    for (int l = 0, r = 0; r < nums.length; r++) {
-        sum += nums[r];
-        while (sum >= target) {               // valid: record it, then try a shorter one
-            best = Math.min(best, r - l + 1);
-            sum -= nums[l++];
-        }
-    }
-    return best == Integer.MAX_VALUE ? 0 : best;
+```go
+func minSubArrayLen(target int, nums []int) int {
+	best, sum, l := math.MaxInt, 0, 0
+	for r, x := range nums {
+		sum += x
+		for sum >= target { // valid: record it, then try a shorter one
+			best = min(best, r-l+1)
+			sum -= nums[l]
+			l++
+		}
+	}
+	if best == math.MaxInt {
+		return 0
+	}
+	return best
 }
 ```
 
@@ -221,20 +253,35 @@ public int minSubArrayLen(int target, int[] nums) {
 > `need[c]` = (copies of `c` in `t`) − (copies of `c` in the window). It's positive while `c` is still needed, and negative when the window has spare copies.
 > `missing` = how many characters of `t` (with multiplicity) the window still lacks. The window is valid exactly when `missing == 0`.
 
-```java
-public String minWindow(String s, String t) {
-    int[] need = new int[128];
-    for (int i = 0; i < t.length(); i++) need[t.charAt(i)]++;
-    int missing = t.length();
-    int bestStart = 0, bestLen = Integer.MAX_VALUE;
-    for (int l = 0, r = 0; r < s.length(); r++) {
-        if (need[s.charAt(r)]-- > 0) missing--;          // s[r] filled a real need
-        while (missing == 0) {                            // the window covers t: record, then shrink
-            if (r - l + 1 < bestLen) { bestLen = r - l + 1; bestStart = l; }
-            if (++need[s.charAt(l++)] > 0) missing++;    // dropping s[l] re-opened a need
-        }
-    }
-    return bestLen == Integer.MAX_VALUE ? "" : s.substring(bestStart, bestStart + bestLen);
+```go
+func minWindow(s string, t string) string {
+	var need [128]int
+	for i := 0; i < len(t); i++ {
+		need[t[i]]++
+	}
+	missing := len(t)
+	bestStart, bestLen := 0, math.MaxInt
+	l := 0
+	for r := 0; r < len(s); r++ {
+		if need[s[r]] > 0 { // s[r] fills a real need
+			missing--
+		}
+		need[s[r]]--
+		for missing == 0 { // the window covers t: record, then shrink
+			if r-l+1 < bestLen {
+				bestStart, bestLen = l, r-l+1
+			}
+			need[s[l]]++
+			if need[s[l]] > 0 { // dropping s[l] re-opened a need
+				missing++
+			}
+			l++
+		}
+	}
+	if bestLen == math.MaxInt {
+		return ""
+	}
+	return s[bestStart : bestStart+bestLen]
 }
 ```
 
@@ -275,27 +322,34 @@ Each "at most" count *is* Kind A.
 
 > Count the subarrays containing exactly `k` distinct values (values in `[1, n]`).
 
-```java
-public int subarraysWithKDistinct(int[] nums, int k) {
-    return atMostDistinct(nums, k) - atMostDistinct(nums, k - 1);
+```go
+func subarraysWithKDistinct(nums []int, k int) int {
+	return atMostDistinct(nums, k) - atMostDistinct(nums, k-1)
 }
 
 // The number of subarrays with at most k distinct values (Kind A, so count r - l + 1 per r).
-private int atMostDistinct(int[] nums, int k) {
-    int[] count = new int[nums.length + 1];       // values are in [1, n]
-    int distinct = 0, total = 0;
-    for (int l = 0, r = 0; r < nums.length; r++) {
-        if (count[nums[r]]++ == 0) distinct++;
-        while (distinct > k) {
-            if (--count[nums[l++]] == 0) distinct--;
-        }
-        total += r - l + 1;                       // every window [l', r] with l <= l' <= r is valid
-    }
-    return total;
+func atMostDistinct(nums []int, k int) int {
+	count := make([]int, len(nums)+1) // values are in [1, n]
+	distinct, total, l := 0, 0, 0
+	for r, x := range nums {
+		if count[x] == 0 {
+			distinct++
+		}
+		count[x]++
+		for distinct > k {
+			count[nums[l]]--
+			if count[nums[l]] == 0 {
+				distinct--
+			}
+			l++
+		}
+		total += r - l + 1 // every window [l', r] with l <= l' <= r is valid
+	}
+	return total
 }
 ```
 
-`total` is at most n(n+1)/2 = 2·10⁸ for n = 2·10⁴, which fits in `int`. For larger n, use `long`. The same "exactly = atMost(k) − atMost(k − 1)" trick works for any condition where "at most k" is Kind A: exactly k odd numbers, sum exactly k with non-negative values, and so on.
+The same "exactly = atMost(k) − atMost(k − 1)" trick works for any condition where "at most k" is Kind A: exactly k odd numbers, sum exactly k with non-negative values, and so on.
 
 ---
 
@@ -352,8 +406,8 @@ private int atMostDistinct(int[] nums, int k) {
 | Recounting the whole window to test validity (O(n) per step) | Maintain counts or a `missing` counter incrementally |
 | Skipping duplicates in 3Sum before recording the match | Record first, then skip |
 | `l` passing `r` in a fixed-pattern loop | For Kind A the window can become empty (`l = r + 1`); make sure `valid()` handles that |
-| `int` counts of windows when n is large | `long` |
-| `Map<Character, Integer>` for ASCII windows | `int[128]` |
+| Counting windows in 32 bits when n is large | Go's `int` is 64-bit; in Java or C++ use a 64-bit type |
+| `map[byte]int` for ASCII windows | `[128]int` |
 
 ---
 
@@ -383,8 +437,8 @@ private int atMostDistinct(int[] nums, int k) {
 7. Product < K: Kind A with positive values. Count `r − l + 1` per `r`. When k ≤ 1 the answer is 0.
 8. Reduce X: removing from both ends = keeping a middle window. Find the longest window with sum = total − x. Values are positive.
 9. Rain Water: the water above i is `min(maxLeft, maxRight) − height[i]`. With two pointers, the side with the smaller maximum is already decided.
-10. Max ≥ k Times: let M be the global maximum. Kind B ("contains M at least k times"): for each r, every l ≤ L(r) works. Use `long`.
-11. Stretch, 4Sum: fix two indices, two-pointer the rest, skip duplicates at every level, and use `long` sums.
+10. Max ≥ k Times: let M be the global maximum. Kind B ("contains M at least k times"): for each r, every l ≤ L(r) works.
+11. Stretch, 4Sum: fix two indices, two-pointer the rest, and skip duplicates at every level.
 12. Stretch, Concatenation: all the words have the same length w. Run w separate windows, one per starting offset, each stepping by whole words.
 13. Stretch, Fixed Bounds: for each r, track the last positions of minK, of maxK, and of any out-of-range value. The count for r is `max(0, min(lastMin, lastMax) − lastBad)`.
 </details>
@@ -396,19 +450,22 @@ Move Zeroes → P3 · Squares → P1 (fill from both ends) · 3Sum Closest → P
 
 ### Solutions
 
-Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class). Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** an honest attempt (Easy 15 min, Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Move Zeroes</summary>
 
 **Idea.** Reader and writer (P3). The reader visits every element; the writer copies each non-zero to the front, keeping their order. When the reader is done, everything from the writer to the end must be zeros, so fill it in.
 
-```java
-public void moveZeroes(int[] nums) {
-    int write = 0;                               // nums[0, write) holds the non-zeros so far, in order
-    for (int x : nums) {
-        if (x != 0) nums[write++] = x;
-    }
-    while (write < nums.length) nums[write++] = 0;   // everything after them is zero
+```go
+func moveZeroes(nums []int) {
+	write := 0 // nums[:write] holds the non-zeros so far, in order
+	for _, x := range nums {
+		if x != 0 {
+			nums[write] = x
+			write++
+		}
+	}
+	clear(nums[write:]) // everything after them is zero
 }
 ```
 
@@ -422,22 +479,21 @@ public void moveZeroes(int[] nums) {
 
 **Idea.** In a sorted array the biggest square is at one of the two ends: either the most negative value or the most positive one. So put pointers at both ends, take the bigger square, and fill the output from the back. Each step discards one end for good, as in P1a.
 
-```java
-public int[] sortedSquares(int[] nums) {
-    int n = nums.length;
-    int[] result = new int[n];
-    int l = 0, r = n - 1;
-    for (int k = n - 1; k >= 0; k--) {           // fill from the back: biggest square first
-        int left = nums[l] * nums[l], right = nums[r] * nums[r];
-        if (left > right) {                      // the biggest square is at one of the two ends
-            result[k] = left;
-            l++;
-        } else {
-            result[k] = right;
-            r--;
-        }
-    }
-    return result;
+```go
+func sortedSquares(nums []int) []int {
+	result := make([]int, len(nums))
+	l, r := 0, len(nums)-1
+	for k := len(nums) - 1; k >= 0; k-- { // fill from the back: biggest square first
+		left, right := nums[l]*nums[l], nums[r]*nums[r]
+		if left > right { // the biggest square is at one of the two ends
+			result[k] = left
+			l++
+		} else {
+			result[k] = right
+			r--
+		}
+	}
+	return result
 }
 ```
 
@@ -451,47 +507,64 @@ public int[] sortedSquares(int[] nums) {
 
 **Idea.** P2 without the duplicate handling. Sort, fix the first element, and two-pointer the other two. If the sum is too small, the only way to get closer is a bigger value, so `l++`; if it's too big, `r--`. The elimination argument is the same as in Two Sum II. Keep the closest sum seen along the way.
 
-```java
-public int threeSumClosest(int[] nums, int target) {
-    int[] a = nums.clone();
-    Arrays.sort(a);
-    int best = a[0] + a[1] + a[2];               // a real sum to start from
-    for (int i = 0; i < a.length - 2; i++) {
-        int l = i + 1, r = a.length - 1;
-        while (l < r) {
-            int sum = a[i] + a[l] + a[r];
-            if (Math.abs(sum - target) < Math.abs(best - target)) best = sum;
-            if (sum == target) return sum;       // can't get closer than exact
-            if (sum < target) l++;               // too small: only a bigger a[l] can help
-            else r--;                            // too big: only a smaller a[r] can help
-        }
-    }
-    return best;
+```go
+func threeSumClosest(nums []int, target int) int {
+	a := slices.Clone(nums)
+	slices.Sort(a)
+	best := a[0] + a[1] + a[2] // a real sum to start from
+	for i := 0; i < len(a)-2; i++ {
+		l, r := i+1, len(a)-1
+		for l < r {
+			sum := a[i] + a[l] + a[r]
+			if sum == target { // can't get closer than exact
+				return sum
+			}
+			if abs(sum-target) < abs(best-target) {
+				best = sum
+			}
+			if sum < target { // too small: only a bigger a[l] can help
+				l++
+			} else { // too big: only a smaller a[r] can help
+				r--
+			}
+		}
+	}
+	return best
 }
+
+func abs(x int) int { return max(x, -x) }
 ```
 
 **Complexity:** O(n²) time, O(n) for the sorted copy.
 
-**Trap:** Start `best` at a real sum (the first three elements), not at `Integer.MAX_VALUE`: `best − target` would overflow. Return straight away on an exact match. Test the smallest input `[0, 0, 0]`.
+**Trap:** Start `best` at a real sum (the first three elements), not at `math.MaxInt`: `best − target` would overflow for a negative target. Return straight away on an exact match. Test the smallest input `[0, 0, 0]`.
 
 </details>
 
 <details><summary>Solution 4 · Permutation in String</summary>
 
-**Idea.** A permutation of `s1` is a window of `s2` with exactly the same letter counts, and its length is fixed at `|s1|`. Slide a window of that length: add the new right character, remove the one that just left, and compare the two `int[26]` count arrays.
+**Idea.** A permutation of `s1` is a window of `s2` with exactly the same letter counts, and its length is fixed at `|s1|`. Slide a window of that length: add the new right character, remove the one that just left, and compare the two `[26]int` count arrays with `==`.
 
-```java
-public boolean checkInclusion(String s1, String s2) {
-    int k = s1.length();
-    if (k > s2.length()) return false;
-    int[] need = new int[26], window = new int[26];
-    for (int i = 0; i < k; i++) need[s1.charAt(i) - 'a']++;
-    for (int r = 0; r < s2.length(); r++) {
-        window[s2.charAt(r) - 'a']++;                       // the new right end comes in
-        if (r >= k) window[s2.charAt(r - k) - 'a']--;       // the old left end leaves: length stays k
-        if (r >= k - 1 && Arrays.equals(window, need)) return true;
-    }
-    return false;
+```go
+func checkInclusion(s1 string, s2 string) bool {
+	k := len(s1)
+	if k > len(s2) {
+		return false
+	}
+	var need, window [26]int
+	for i := 0; i < k; i++ {
+		need[s1[i]-'a']++
+	}
+	for r := 0; r < len(s2); r++ {
+		window[s2[r]-'a']++ // the new right end comes in
+		if r >= k {         // the old left end leaves: length stays k
+			window[s2[r-k]-'a']--
+		}
+		if r >= k-1 && window == need {
+			return true
+		}
+	}
+	return false
 }
 ```
 
@@ -505,17 +578,22 @@ public boolean checkInclusion(String s1, String s2) {
 
 **Idea.** Flipping at most k zeros means: find the longest window with **at most k zeros** in it. That's Kind A, because a shorter window has no more zeros. Grow `r`, count the zeros, and shrink from the left while there are more than k.
 
-```java
-public int longestOnes(int[] nums, int k) {
-    int zeros = 0, best = 0;                     // zeros = zeros inside the window [l, r]
-    for (int l = 0, r = 0; r < nums.length; r++) {
-        if (nums[r] == 0) zeros++;
-        while (zeros > k) {                      // too many flips needed: shrink from the left
-            if (nums[l++] == 0) zeros--;
-        }
-        best = Math.max(best, r - l + 1);
-    }
-    return best;
+```go
+func longestOnes(nums []int, k int) int {
+	zeros, best, l := 0, 0, 0 // zeros = zeros inside the window [l, r]
+	for r, x := range nums {
+		if x == 0 {
+			zeros++
+		}
+		for zeros > k { // too many flips needed: shrink from the left
+			if nums[l] == 0 {
+				zeros--
+			}
+			l++
+		}
+		best = max(best, r-l+1)
+	}
+	return best
 }
 ```
 
@@ -529,18 +607,20 @@ public int longestOnes(int[] nums, int k) {
 
 **Idea.** A window can be made into one letter with at most k changes exactly when `length − (count of its most common letter) ≤ k`. That's Kind A, so P4's shape works. The twist: `maxCount` is never lowered when the window shrinks. A stale `maxCount` can only let a window that's too long survive, never record a length we haven't really reached: the recorded length only grows when `maxCount` grows, and that happens on a real, valid window.
 
-```java
-public int characterReplacement(String s, int k) {
-    int[] count = new int[26];
-    int maxCount = 0, best = 0;                  // maxCount: most copies of one letter in any window so far
-    for (int l = 0, r = 0; r < s.length(); r++) {
-        maxCount = Math.max(maxCount, ++count[s.charAt(r) - 'A']);
-        while (r - l + 1 - maxCount > k) {       // more than k letters would need changing: shrink
-            count[s.charAt(l++) - 'A']--;        // maxCount is not lowered on purpose (see the Idea)
-        }
-        best = Math.max(best, r - l + 1);
-    }
-    return best;
+```go
+func characterReplacement(s string, k int) int {
+	var count [26]int
+	maxCount, best, l := 0, 0, 0 // maxCount: most copies of one letter in any window so far
+	for r := 0; r < len(s); r++ {
+		count[s[r]-'A']++
+		maxCount = max(maxCount, count[s[r]-'A'])
+		for r-l+1-maxCount > k { // more than k letters would need changing: shrink
+			count[s[l]-'A']-- // maxCount is not lowered on purpose (see the Idea)
+			l++
+		}
+		best = max(best, r-l+1)
+	}
+	return best
 }
 ```
 
@@ -554,22 +634,27 @@ public int characterReplacement(String s, int k) {
 
 **Idea.** With positive values, "product < k" is Kind A: a shorter window has a smaller or equal product. So for each `r`, shrink until the product is below k, and then every window `[l′, r]` with `l ≤ l′ ≤ r` is valid: add `r − l + 1` (P6's counting).
 
-```java
-public int numSubarrayProductLessThanK(int[] nums, int k) {
-    if (k <= 1) return 0;                        // every product is >= 1, so none is < k
-    int product = 1, count = 0;
-    for (int l = 0, r = 0; r < nums.length; r++) {
-        product *= nums[r];                      // < k · 1000 <= 10^9: fits in int
-        while (product >= k) product /= nums[l++];
-        count += r - l + 1;                      // every window [l', r] with l <= l' <= r is valid
-    }
-    return count;
+```go
+func numSubarrayProductLessThanK(nums []int, k int) int {
+	if k <= 1 { // every product is >= 1, so none is < k
+		return 0
+	}
+	product, count, l := 1, 0, 0
+	for r, x := range nums {
+		product *= x // < k · 1000 <= 10^9
+		for product >= k {
+			product /= nums[l]
+			l++
+		}
+		count += r - l + 1 // every window [l', r] with l <= l' <= r is valid
+	}
+	return count
 }
 ```
 
 **Complexity:** O(n) time, O(1) space.
 
-**Trap:** When `k ≤ 1`, no product (each at least 1) is below k. Return 0 first: otherwise the shrink loop empties the window, divides past `r`, and runs off the end. The product stays below `k · 1000` ≤ 10⁹ before shrinking, so `int` is fine here.
+**Trap:** When `k ≤ 1`, no product (each at least 1) is below k. Return 0 first: otherwise the shrink loop empties the window, divides past `r`, and runs off the end. The product never overflows: it stays below `k · 1000` ≤ 10⁹ before shrinking.
 
 </details>
 
@@ -577,19 +662,31 @@ public int numSubarrayProductLessThanK(int[] nums, int k) {
 
 **Idea.** Removing from both ends leaves a contiguous middle part. Removing elements that add up to `x` is the same as keeping a middle window that adds up to `total − x`. Fewest removals = **longest** such window. The values are positive, so "sum ≤ target" is Kind A: grow `r`, shrink while the sum is too big, and record the length whenever the sum is exactly the target.
 
-```java
-public int minOperations(int[] nums, int x) {
-    int total = 0;
-    for (int v : nums) total += v;               // <= 10^5 · 10^4 = 10^9: fits in int
-    int target = total - x;                      // keep a middle window with this sum
-    if (target < 0) return -1;                   // even removing everything isn't enough
-    int longest = -1, sum = 0;
-    for (int l = 0, r = 0; r < nums.length; r++) {
-        sum += nums[r];
-        while (sum > target) sum -= nums[l++];   // positive values: shrink until sum <= target
-        if (sum == target) longest = Math.max(longest, r - l + 1);   // may be the empty window
-    }
-    return longest == -1 ? -1 : nums.length - longest;
+```go
+func minOperations(nums []int, x int) int {
+	total := 0
+	for _, v := range nums {
+		total += v
+	}
+	target := total - x // keep a middle window with this sum
+	if target < 0 {     // even removing everything isn't enough
+		return -1
+	}
+	longest, sum, l := -1, 0, 0
+	for r, v := range nums {
+		sum += v
+		for sum > target { // positive values: shrink until sum <= target
+			sum -= nums[l]
+			l++
+		}
+		if sum == target { // may be the empty window
+			longest = max(longest, r-l+1)
+		}
+	}
+	if longest == -1 {
+		return -1
+	}
+	return len(nums) - longest
 }
 ```
 
@@ -603,28 +700,28 @@ public int minOperations(int[] nums, int x) {
 
 **Idea.** The water above bar `i` is `min(tallest on its left, tallest on its right) − height[i]`. With pointers at both ends, keep `leftMax` and `rightMax`, the tallest bars passed on each side. If `height[l] < height[r]`, the right side already has a bar taller than `height[l]`, and (by how the pointers moved) taller than `leftMax` too. So the smaller of the two maxima for `l` is `leftMax`, which is already known: settle `l` and move on. Mirror that for `r`.
 
-```java
-public int trap(int[] height) {
-    int l = 0, r = height.length - 1;
-    int leftMax = 0, rightMax = 0, water = 0;    // tallest bar passed so far on each side
-    while (l < r) {
-        if (height[l] < height[r]) {             // the right side has a taller bar: l's level is leftMax
-            leftMax = Math.max(leftMax, height[l]);
-            water += leftMax - height[l];
-            l++;
-        } else {                                 // the left side has a bar at least as tall: r's level is rightMax
-            rightMax = Math.max(rightMax, height[r]);
-            water += rightMax - height[r];
-            r--;
-        }
-    }
-    return water;
+```go
+func trap(height []int) int {
+	l, r := 0, len(height)-1
+	leftMax, rightMax, water := 0, 0, 0 // tallest bar passed so far on each side
+	for l < r {
+		if height[l] < height[r] { // the right side has a taller bar: l's level is leftMax
+			leftMax = max(leftMax, height[l])
+			water += leftMax - height[l]
+			l++
+		} else { // the left side has a bar at least as tall: r's level is rightMax
+			rightMax = max(rightMax, height[r])
+			water += rightMax - height[r]
+			r--
+		}
+	}
+	return water
 }
 ```
 
 **Complexity:** O(n) time, O(1) space.
 
-**Trap:** Update `leftMax` **before** adding `leftMax − height[l]`, so the amount is never negative (a bar taller than everything before it holds 0 water). The total stays under 2·10⁴ × 10⁵ = 2·10⁹, just inside `int`. Test a single bar, a strictly increasing array (0) and a valley `[5, 0, 5]` (5).
+**Trap:** Update `leftMax` **before** adding `leftMax − height[l]`, so the amount is never negative (a bar taller than everything before it holds 0 water). Test a single bar, a strictly increasing array (0) and a valley `[5, 0, 5]` (5).
 
 </details>
 
@@ -632,26 +729,30 @@ public int trap(int[] height) {
 
 **Idea.** Let `max` be the largest value in the whole array; it's the maximum of any subarray that contains it. "Contains `max` at least k times" is Kind B: a longer window has at least as many copies. For each `r`, shrink while the window is still valid. Afterwards `l` is the first left end that fails, so the left ends `0 … l − 1` all work: add `l`.
 
-```java
-public long countSubarrays(int[] nums, int k) {
-    int max = 0;
-    for (int x : nums) max = Math.max(max, x);
-    long total = 0;                              // up to n(n + 1)/2 ≈ 5·10^9: long
-    int seen = 0;                                // copies of max in the window [l, r]
-    for (int l = 0, r = 0; r < nums.length; r++) {
-        if (nums[r] == max) seen++;
-        while (seen >= k) {                      // still valid: shrink until it isn't
-            if (nums[l++] == max) seen--;
-        }
-        total += l;                              // left ends 0..l-1 all give a valid window ending at r
-    }
-    return total;
+```go
+func countSubarrays(nums []int, k int) int64 {
+	largest := slices.Max(nums)
+	total := 0      // up to n(n + 1)/2 ≈ 5·10^9
+	seen, l := 0, 0 // copies of largest in the window [l, r]
+	for _, x := range nums {
+		if x == largest {
+			seen++
+		}
+		for seen >= k { // still valid: shrink until it isn't
+			if nums[l] == largest {
+				seen--
+			}
+			l++
+		}
+		total += l // left ends 0..l-1 all give a valid window ending at r
+	}
+	return int64(total)
 }
 ```
 
 **Complexity:** O(n) time, O(1) space.
 
-**Trap:** The count can reach n(n + 1)/2 ≈ 5·10⁹ for n = 10⁵, which is past `int`, so `total` is `long` (and so is the return type). Add `l`, not `r − l + 1`: in Kind B the valid left ends are the ones **before** `l`. Test `k` larger than the number of copies (answer 0).
+**Trap:** The count can reach n(n + 1)/2 ≈ 5·10⁹ for n = 10⁵, past 32 bits, which is why the signature returns an `int64`. Add `l`, not `r − l + 1`: in Kind B the valid left ends are the ones **before** `l`. Test `k` larger than the number of copies (answer 0).
 
 </details>
 
@@ -659,72 +760,83 @@ public long countSubarrays(int[] nums, int k) {
 
 **Idea.** P2 as k-sum with k = 4. Sort, fix the first two values with two loops, and two-pointer the last two. Distinct quadruples come from skipping a value already used in the same role: the first value, the second value, and (after a match) the third value.
 
-```java
-public List<List<Integer>> fourSum(int[] nums, int target) {
-    int[] a = nums.clone();
-    Arrays.sort(a);
-    int n = a.length;
-    List<List<Integer>> result = new ArrayList<>();
-    for (int i = 0; i < n - 3; i++) {
-        if (i > 0 && a[i] == a[i - 1]) continue;              // same first value: same quadruples
-        for (int j = i + 1; j < n - 2; j++) {
-            if (j > i + 1 && a[j] == a[j - 1]) continue;      // same second value
-            int l = j + 1, r = n - 1;
-            while (l < r) {
-                long sum = (long) a[i] + a[j] + a[l] + a[r];  // four values up to 10^9: long
-                if (sum < target) l++;
-                else if (sum > target) r--;
-                else {
-                    result.add(List.of(a[i], a[j], a[l], a[r]));
-                    l++;
-                    r--;
-                    while (l < r && a[l] == a[l - 1]) l++;    // skip repeats of the third value
-                }
-            }
-        }
-    }
-    return result;
+```go
+func fourSum(nums []int, target int) [][]int {
+	a := slices.Clone(nums)
+	slices.Sort(a)
+	n := len(a)
+	result := [][]int{}
+	for i := 0; i < n-3; i++ {
+		if i > 0 && a[i] == a[i-1] { // same first value: same quadruples
+			continue
+		}
+		for j := i + 1; j < n-2; j++ {
+			if j > i+1 && a[j] == a[j-1] { // same second value
+				continue
+			}
+			l, r := j+1, n-1
+			for l < r {
+				sum := a[i] + a[j] + a[l] + a[r]
+				if sum < target {
+					l++
+				} else if sum > target {
+					r--
+				} else {
+					result = append(result, []int{a[i], a[j], a[l], a[r]})
+					l++
+					r--
+					for l < r && a[l] == a[l-1] { // skip repeats of the third value
+						l++
+					}
+				}
+			}
+		}
+	}
+	return result
 }
 ```
 
 **Complexity:** O(n³) time, O(n) for the sorted copy.
 
-**Trap:** Four values up to 10⁹ add up past `int`: cast to `long` **before** the first `+`. `[1000000000, 1000000000, 1000000000, 1000000000]` with target −294967296 must return `[]`; with an `int` sum it wraps around and wrongly matches. Skip the second value only when `j > i + 1`, or you lose quadruples like `[2, 2, 2, 2]`.
+**Trap:** Four values up to 10⁹ add up past 32 bits. `[1000000000, 1000000000, 1000000000, 1000000000]` with target −294967296 must return `[]`: Go's `int` gets it right, but a 32-bit sum (Java's `int`) wraps around and wrongly matches. Skip the second value only when `j > i + 1`, or you lose quadruples like `[2, 2, 2, 2]`.
 
 </details>
 
 <details><summary>Solution Stretch 2 · Substring with Concatenation of All Words</summary>
 
-**Idea.** Every word has the same length `w`, so a match is made of whole words that start at the same offset modulo `w`. Run `w` separate windows, one per starting offset, each stepping one whole word at a time. Inside one offset it's P4: add the next word, and while some word appears more often than in `words`, drop words from the left. A word that isn't in `words` at all breaks every window through it, so restart after it. The window is a match when it holds exactly `words.length` words.
+**Idea.** Every word has the same length `w`, so a match is made of whole words that start at the same offset modulo `w`. Run `w` separate windows, one per starting offset, each stepping one whole word at a time. Inside one offset it's P4: add the next word, and while some word appears more often than in `words`, drop words from the left. A word that isn't in `words` at all breaks every window through it, so restart after it. The window is a match when it holds exactly `len(words)` words.
 
-```java
-public List<Integer> findSubstring(String s, String[] words) {
-    int w = words[0].length(), total = words.length;
-    Map<String, Integer> need = new HashMap<>();
-    for (String word : words) need.merge(word, 1, Integer::sum);
-    List<Integer> result = new ArrayList<>();
-    for (int offset = 0; offset < w; offset++) {               // one window per starting offset
-        Map<String, Integer> window = new HashMap<>();
-        int used = 0;                                          // words currently in the window
-        for (int l = offset, r = offset; r + w <= s.length(); r += w) {
-            String word = s.substring(r, r + w);
-            if (!need.containsKey(word)) {                     // can't be in any match: restart after it
-                window.clear();
-                used = 0;
-                l = r + w;
-                continue;
-            }
-            window.merge(word, 1, Integer::sum);
-            used++;
-            while (window.get(word) > need.get(word)) {        // one copy too many: drop whole words from the left
-                window.merge(s.substring(l, l + w), -1, Integer::sum);
-                used--;
-                l += w;
-            }
-            if (used == total) result.add(l);                  // the window holds exactly the words
-        }
-    }
-    return result;
+```go
+func findSubstring(s string, words []string) []int {
+	w, total := len(words[0]), len(words)
+	need := map[string]int{}
+	for _, word := range words {
+		need[word]++
+	}
+	result := []int{}
+	for offset := 0; offset < w; offset++ { // one window per starting offset
+		window := map[string]int{}
+		used, l := 0, offset // used = words currently in the window
+		for r := offset; r+w <= len(s); r += w {
+			word := s[r : r+w]
+			if need[word] == 0 { // can't be in any match: restart after it
+				clear(window)
+				used, l = 0, r+w
+				continue
+			}
+			window[word]++
+			used++
+			for window[word] > need[word] { // one copy too many: drop whole words from the left
+				window[s[l:l+w]]--
+				used--
+				l += w
+			}
+			if used == total { // the window holds exactly the words
+				result = append(result, l)
+			}
+		}
+	}
+	return result
 }
 ```
 
@@ -738,24 +850,30 @@ public List<Integer> findSubstring(String s, String[] words) {
 
 **Idea.** P6-style counting by right end. A window ending at `r` is good when it contains a `minK`, contains a `maxK`, and contains nothing outside `[minK, maxK]`. So track three positions: the latest `minK`, the latest `maxK`, and the latest out-of-range value. The left end must come after `lastBad` and at or before both `lastMin` and `lastMax`, which gives `min(lastMin, lastMax) − lastBad` choices, or 0 if that's negative.
 
-```java
-public long countSubarrays(int[] nums, int minK, int maxK) {
-    long total = 0;                                   // up to n(n + 1)/2 ≈ 5·10^9: long
-    int lastMin = -1, lastMax = -1, lastBad = -1;     // latest index of minK, of maxK, of an out-of-range value
-    for (int r = 0; r < nums.length; r++) {
-        if (nums[r] < minK || nums[r] > maxK) lastBad = r;
-        if (nums[r] == minK) lastMin = r;
-        if (nums[r] == maxK) lastMax = r;
-        // good left ends: after lastBad, and at or before both lastMin and lastMax
-        total += Math.max(0, Math.min(lastMin, lastMax) - lastBad);
-    }
-    return total;
+```go
+func countSubarrays(nums []int, minK int, maxK int) int64 {
+	total := 0                              // up to n(n + 1)/2 ≈ 5·10^9
+	lastMin, lastMax, lastBad := -1, -1, -1 // latest index of minK, of maxK, of an out-of-range value
+	for r, x := range nums {
+		if x < minK || x > maxK {
+			lastBad = r
+		}
+		if x == minK {
+			lastMin = r
+		}
+		if x == maxK {
+			lastMax = r
+		}
+		// good left ends: after lastBad, and at or before both lastMin and lastMax
+		total += max(0, min(lastMin, lastMax)-lastBad)
+	}
+	return int64(total)
 }
 ```
 
 **Complexity:** O(n) time, O(1) space.
 
-**Trap:** The count can reach n(n + 1)/2 ≈ 5·10⁹ for n = 10⁵, so use `long`. When `minK == maxK`, one value updates both `lastMin` and `lastMax`, and that's correct: `[1, 1, 1, 1]` with bounds 1, 1 → 10. Start all three positions at −1.
+**Trap:** When `minK == maxK`, one value updates both `lastMin` and `lastMax`, and that's correct: `[1, 1, 1, 1]` with bounds 1, 1 → 10. Start all three positions at −1.
 
 </details>
 

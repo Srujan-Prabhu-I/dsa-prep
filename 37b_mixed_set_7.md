@@ -44,12 +44,12 @@ Perform mode: Medium 25 minutes, Hard 45 minutes. **The target is ≥ 60% solved
 | 1 | Sort + split point (exchange proof) | 9, 2 | After sorting, some prefix gets +k and the rest −k; try every split, comparing only the four end values |
 | 2 | Hash map with the next suffix to try | 7 | Remember, per base name, the smallest k not yet tried, so the suffix search never restarts from 1 |
 | 3 | Run lengths + letter counts | 5, 11 | Extend a run by one if the letter occurs elsewhere; join two runs split by one character, capped by the letter's total count |
-| 4 | Group by value + prefix sums of indices | 7, 8 | For index i in its group: (left count · i − left sum) + (right sum − right count · i), in `long` |
+| 4 | Group by value + prefix sums of indices | 7, 8 | For index i in its group: (left count · i − left sum) + (right sum − right count · i) |
 | 5 | Merge row by row, keeping the k smallest | 15 | Combining the k smallest sums so far with the next row keeps only k candidates (m ≤ 40, k ≤ 200); or binary search on the answer + a counting DFS |
 | 6 | Sliding window + monotonic deque | 11, 12 | Cost = window max + size · window sum; the deque gives the max, so shrink from the left while over budget |
 | 7 | Dijkstra per query (design) | 23, 16 | n ≤ 100 with few calls: rerun Dijkstra; or keep Floyd–Warshall and update it in O(n²) per new edge |
-| 8 | Stack of count maps + parsing | 12, 5 | `(` pushes a new map, `)k` multiplies the top map by k and merges it down; a TreeMap gives sorted output |
-| 9 | Prefix sums + merge-sort counting or Fenwick | 8, 9, 34 | Count pairs i < j with lower ≤ P[j] − P[i] ≤ upper; prefix sums need `long` |
+| 8 | Stack of count maps + parsing | 12, 5 | `(` pushes a new map, `)k` multiplies the top map by k and merges it down; sort the names for the output |
+| 9 | Prefix sums + merge-sort counting or Fenwick | 8, 9, 34 | Count pairs i < j with lower ≤ P[j] − P[i] ≤ upper |
 | 10 | Rewrite the inequality + Fenwick (or merge sort) | 34, 9 | With d = nums1 − nums2, it's d[i] ≤ d[j] + diff: count earlier values ≤ a threshold |
 | 11 | Binary search on the answer + signed counting | 10 | Count the pairs with product ≤ x per element of one array; a negative factor reverses the order of the other array |
 | 12 | DAG DP by value order | 22, 31 | Paths only go uphill, so it's a DAG: each cell's count is 1 + the sum over its smaller neighbours (memoised DFS), mod 10⁹ + 7 |
@@ -67,23 +67,23 @@ Perform mode: Medium 25 minutes, Hard 45 minutes. **The target is ≥ 60% solved
 
 ### Solutions
 
-Open a solution only **after** attempting it in Perform mode (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the method only (paste it into LeetCode's `Solution` class); for the design problem the whole class is given. Every one was run on JDK 25 against the samples and the edge cases named in its Trap.
+Open a solution only **after** attempting it in Perform mode (Medium 25 min, Hard 45 min). Then log the problem as `seen` and re-solve it later from a blank file. LeetCode solutions are the function only (plus any type it needs), ready to paste into LeetCode; for the design problem the whole type is given. Every one was compiled with Go 1.27 and checked on random small inputs.
 
 <details><summary>Solution 1 · Smallest Range II</summary>
 
 **Idea.** Sort first. In some best answer, a prefix of the sorted array gets +k and the rest gets −k: if a smaller value went down while a larger one went up, swapping their choices never widens the range. For the split after index i, only four values can be the new max or min: `nums[i] + k`, `nums[n−1] − k`, `nums[0] + k`, `nums[i+1] − k`.
 
-```java
-public int smallestRangeII(int[] nums, int k) {
-    Arrays.sort(nums);
-    int n = nums.length;
-    int best = nums[n - 1] - nums[0];          // everyone moves the same way
-    for (int i = 0; i < n - 1; i++) {          // nums[0..i] get +k, nums[i+1..] get -k
-        int high = Math.max(nums[i] + k, nums[n - 1] - k);
-        int low = Math.min(nums[0] + k, nums[i + 1] - k);
-        best = Math.min(best, high - low);
-    }
-    return best;
+```go
+func smallestRangeII(nums []int, k int) int {
+	slices.Sort(nums)
+	n := len(nums)
+	best := nums[n-1] - nums[0] // everyone moves the same way
+	for i := range n - 1 {      // nums[0..i] get +k, nums[i+1..] get -k
+		high := max(nums[i]+k, nums[n-1]-k)
+		low := min(nums[0]+k, nums[i+1]-k)
+		best = min(best, high-low)
+	}
+	return best
 }
 ```
 
@@ -97,25 +97,24 @@ public int smallestRangeII(int[] nums, int k) {
 
 **Idea.** The brute force tries k = 1, 2, 3, … from scratch for every repeat of a name, which is O(n²) for n copies of one name. Instead, remember per name the smallest k not tried yet, and continue from there. The same map also records every name in use, including the generated ones.
 
-```java
-public String[] getFolderNames(String[] names) {
-    Map<String, Integer> nextK = new HashMap<>();   // name in use -> smallest suffix k still worth trying
-    String[] result = new String[names.length];
-    for (int i = 0; i < names.length; i++) {
-        String name = names[i];
-        if (!nextK.containsKey(name)) {             // free: use it as it is
-            nextK.put(name, 1);
-            result[i] = name;
-            continue;
-        }
-        int k = nextK.get(name);
-        while (nextK.containsKey(name + "(" + k + ")")) k++;   // skip suffixes already taken
-        String unique = name + "(" + k + ")";
-        nextK.put(name, k + 1);                     // next time, carry on after k
-        nextK.put(unique, 1);                       // the new name is in use too
-        result[i] = unique;
-    }
-    return result;
+```go
+func getFolderNames(names []string) []string {
+	nextK := map[string]int{} // name in use -> smallest suffix k still worth trying
+	result := []string{}
+	for _, name := range names {
+		unique := name
+		if k, used := nextK[name]; used {
+			for used { // skip suffixes already taken
+				unique = fmt.Sprintf("%s(%d)", name, k)
+				_, used = nextK[unique]
+				k++
+			}
+			nextK[name] = k // next time, carry on from here
+		}
+		nextK[unique] = 1 // the new name is in use too
+		result = append(result, unique)
+	}
+	return result
 }
 ```
 
@@ -129,28 +128,30 @@ public String[] getFolderNames(String[] names) {
 
 **Idea.** Split the text into runs of equal letters. A run can grow by one if a copy of its letter exists somewhere else (swap it in). Two runs of the same letter with exactly one other character between them can be joined by swapping that character out. Both results are capped by how many copies of the letter exist.
 
-```java
-public int maxRepOpt1(String text) {
-    int[] total = new int[26];                     // how many of each letter exist anywhere
-    for (char c : text.toCharArray()) total[c - 'a']++;
-    List<int[]> runs = new ArrayList<>();          // runs of equal letters: {letter, length}
-    for (int i = 0; i < text.length(); ) {
-        int j = i;
-        while (j < text.length() && text.charAt(j) == text.charAt(i)) j++;
-        runs.add(new int[]{text.charAt(i) - 'a', j - i});
-        i = j;
-    }
-    int best = 0;
-    for (int r = 0; r < runs.size(); r++) {
-        int letter = runs.get(r)[0], len = runs.get(r)[1];
-        best = Math.max(best, Math.min(len + 1, total[letter]));   // swap one more copy in from elsewhere
-        boolean gapOfOne = r + 2 < runs.size() && runs.get(r + 1)[1] == 1 && runs.get(r + 2)[0] == letter;
-        if (gapOfOne) {                                            // "aaa b aa": fill the gap
-            int joined = len + runs.get(r + 2)[1];
-            best = Math.max(best, Math.min(joined + 1, total[letter]));   // capped by the copies that exist
-        }
-    }
-    return best;
+```go
+func maxRepOpt1(text string) int {
+	total := map[byte]int{} // how many of each letter exist anywhere
+	type run struct {
+		letter byte
+		length int
+	}
+	runs := []run{} // runs of equal letters
+	for i := range text {
+		total[text[i]]++
+		if i == 0 || text[i] != text[i-1] {
+			runs = append(runs, run{text[i], 0})
+		}
+		runs[len(runs)-1].length++
+	}
+	best := 0
+	for i, r := range runs {
+		best = max(best, min(r.length+1, total[r.letter]))                            // swap one more copy in from elsewhere
+		if i+2 < len(runs) && runs[i+1].length == 1 && runs[i+2].letter == r.letter { // "aaa b aa": fill the gap
+			joined := r.length + runs[i+2].length
+			best = max(best, min(joined+1, total[r.letter])) // capped by the copies that exist
+		}
+	}
+	return best
 }
 ```
 
@@ -164,33 +165,32 @@ public int maxRepOpt1(String text) {
 
 **Idea.** Only equal values interact, so group the indices by value. For index i at position t in its sorted group, the left side contributes `t · i − leftSum` and the right side contributes `rightSum − (m − 1 − t) · i`. Keep a running left sum, so each group is a single pass.
 
-```java
-public long[] distance(int[] nums) {
-    Map<Integer, List<Integer>> groups = new HashMap<>();   // value -> its indices, in increasing order
-    for (int i = 0; i < nums.length; i++) {
-        groups.computeIfAbsent(nums[i], v -> new ArrayList<>()).add(i);
-    }
-    long[] arr = new long[nums.length];
-    for (List<Integer> idx : groups.values()) {
-        long total = 0;
-        for (int i : idx) total += i;
-        long leftSum = 0;                        // sum of the indices before position t in this group
-        int m = idx.size();
-        for (int t = 0; t < m; t++) {
-            long i = idx.get(t);
-            long rightSum = total - leftSum - i;
-            long leftCount = t, rightCount = m - 1 - t;
-            arr[(int) i] = (leftCount * i - leftSum) + (rightSum - rightCount * i);
-            leftSum += i;
-        }
-    }
-    return arr;
+```go
+func distance(nums []int) []int64 {
+	groups := map[int][]int{} // value -> its indices, in increasing order
+	for i, x := range nums {
+		groups[x] = append(groups[x], i)
+	}
+	arr := make([]int64, len(nums))
+	for _, idx := range groups {
+		leftSum, rightSum := 0, 0 // sums of the group's indices before and after position t
+		for _, i := range idx {
+			rightSum += i
+		}
+		for t, i := range idx {
+			rightSum -= i
+			leftCount, rightCount := t, len(idx)-1-t
+			arr[i] = int64((leftCount*i - leftSum) + (rightSum - rightCount*i))
+			leftSum += i
+		}
+	}
+	return arr
 }
 ```
 
 **Complexity:** O(n) time and space.
 
-**Trap:** With 10⁵ equal values, the sums reach about 5·10⁹, so everything is `long`, including the counts that multiply i. The return type is `long[]`.
+**Trap:** With 10⁵ equal values, the sums reach about 5·10⁹, which is why the signature returns `[]int64`. Compute in `int` and convert once, when storing.
 
 </details>
 
@@ -198,24 +198,26 @@ public long[] distance(int[] nums) {
 
 **Idea.** The brute force builds all nᵐ sums. But the k smallest sums of the full matrix only ever use the k smallest sums of the earlier rows. So go row by row: combine the current k smallest sums with every value of the next row (at most k · n candidates), sort, and keep the first k.
 
-```java
-public int kthSmallest(int[][] mat, int k) {
-    List<Integer> best = new ArrayList<>(List.of(0));    // the k smallest sums using the rows so far
-    for (int[] row : mat) {
-        List<Integer> sums = new ArrayList<>();
-        for (int s : best) {
-            for (int x : row) sums.add(s + x);           // at most k * n candidates
-        }
-        Collections.sort(sums);
-        best = new ArrayList<>(sums.subList(0, Math.min(k, sums.size())));   // anything past k can never be needed
-    }
-    return best.get(k - 1);
+```go
+func kthSmallest(mat [][]int, k int) int {
+	best := []int{0} // the k smallest sums using the rows so far
+	for _, row := range mat {
+		sums := []int{}
+		for _, s := range best {
+			for _, x := range row { // at most k * n candidates
+				sums = append(sums, s+x)
+			}
+		}
+		slices.Sort(sums)
+		best = sums[:min(k, len(sums))] // anything past k can never be needed
+	}
+	return best[k-1]
 }
 ```
 
 **Complexity:** O(m · k·n · log(k·n)) time, O(k · n) space (k ≤ 200, n ≤ 40).
 
-**Trap:** Cut back to k after **every** row, or the list grows to nᵐ. When the first rows have fewer than k sums, keep them all (`Math.min`).
+**Trap:** Cut back to k after **every** row, or the list grows to nᵐ. When the first rows have fewer than k sums, keep them all (`min`).
 
 </details>
 
@@ -223,30 +225,34 @@ public int kthSmallest(int[][] mat, int k) {
 
 **Idea.** The robots must be consecutive, and a smaller window never costs more, so use a sliding window. The cost is `max(chargeTimes) + size · sum(runningCosts)`. The sum is a running total, and a monotonic deque gives the window max in O(1). Shrink from the left while the cost is over budget.
 
-```java
-public int maximumRobots(int[] chargeTimes, int[] runningCosts, long budget) {
-    ArrayDeque<Integer> maxQ = new ArrayDeque<>();   // window indices; chargeTimes decrease front to back
-    long windowSum = 0;                              // running costs inside the window
-    int left = 0, best = 0;
-    for (int right = 0; right < chargeTimes.length; right++) {
-        while (!maxQ.isEmpty() && chargeTimes[maxQ.peekLast()] <= chargeTimes[right]) maxQ.pollLast();
-        maxQ.addLast(right);
-        windowSum += runningCosts[right];
-        // shrink from the left while the window costs too much
-        while (left <= right && chargeTimes[maxQ.peekFirst()] + (right - left + 1) * windowSum > budget) {
-            windowSum -= runningCosts[left];
-            if (maxQ.peekFirst() == left) maxQ.pollFirst();   // the max is leaving the window
-            left++;
-        }
-        best = Math.max(best, right - left + 1);
-    }
-    return best;
+```go
+func maximumRobots(chargeTimes []int, runningCosts []int, budget int64) int {
+	maxQ := []int{} // window indices; chargeTimes decrease front to back
+	windowSum := 0  // running costs inside the window
+	left, best := 0, 0
+	for right, charge := range chargeTimes {
+		for len(maxQ) > 0 && chargeTimes[maxQ[len(maxQ)-1]] <= charge {
+			maxQ = maxQ[:len(maxQ)-1]
+		}
+		maxQ = append(maxQ, right)
+		windowSum += runningCosts[right]
+		// shrink from the left while the window costs too much
+		for left <= right && chargeTimes[maxQ[0]]+(right-left+1)*windowSum > int(budget) {
+			windowSum -= runningCosts[left]
+			if maxQ[0] == left { // the max is leaving the window
+				maxQ = maxQ[1:]
+			}
+			left++
+		}
+		best = max(best, right-left+1)
+	}
+	return best
 }
 ```
 
 **Complexity:** O(n) time, O(n) space.
 
-**Trap:** `size · sum` can reach 5·10⁴ × 5·10⁹, so use `long` for it. When the left index leaves, pop it from the deque front only if it is the front.
+**Trap:** `budget` arrives as an `int64`: convert it once, or the comparison doesn't compile. When the left index leaves, pop it from the deque front only if it is the front.
 
 </details>
 
@@ -254,40 +260,49 @@ public int maximumRobots(int[] chargeTimes, int[] runningCosts, long budget) {
 
 **Idea.** n ≤ 100 and there are at most 100 calls to each method, so running Dijkstra on every `shortestPath` call is fast enough. `addEdge` just appends to the adjacency list. Stop as soon as `node2` is popped from the heap: its distance is final then.
 
-```java
-class Graph {
-    private final List<List<int[]>> adj = new ArrayList<>();   // adj.get(u) = edges {v, cost} leaving u
+```go
+// uses Heap (Ch 4 §4)
+type edge struct{ to, cost int }
+type item struct{ dist, node int }
 
-    public Graph(int n, int[][] edges) {
-        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());
-        for (int[] e : edges) addEdge(e);
-    }
+type Graph struct{ adj [][]edge } // adj[u] = edges leaving u
 
-    public void addEdge(int[] edge) {
-        adj.get(edge[0]).add(new int[]{edge[1], edge[2]});   // directed edge
-    }
+func Constructor(n int, edges [][]int) Graph {
+	g := Graph{make([][]edge, n)}
+	for _, e := range edges {
+		g.AddEdge(e)
+	}
+	return g
+}
 
-    public int shortestPath(int node1, int node2) {          // plain Dijkstra, run fresh each time
-        int[] dist = new int[adj.size()];
-        Arrays.fill(dist, Integer.MAX_VALUE);
-        dist[node1] = 0;
-        PriorityQueue<int[]> pq = new PriorityQueue<>((x, y) -> Integer.compare(x[1], y[1]));   // {node, dist}
-        pq.add(new int[]{node1, 0});
-        while (!pq.isEmpty()) {
-            int[] top = pq.poll();
-            int u = top[0], d = top[1];
-            if (d > dist[u]) continue;                       // stale entry
-            if (u == node2) return d;                        // first time node2 is popped, d is final
-            for (int[] e : adj.get(u)) {
-                int nd = d + e[1];
-                if (nd < dist[e[0]]) {
-                    dist[e[0]] = nd;
-                    pq.add(new int[]{e[0], nd});
-                }
-            }
-        }
-        return -1;
-    }
+func (g *Graph) AddEdge(e []int) { // directed edge
+	g.adj[e[0]] = append(g.adj[e[0]], edge{e[1], e[2]})
+}
+
+func (g *Graph) ShortestPath(node1 int, node2 int) int { // plain Dijkstra, run fresh each time
+	dist := make([]int, len(g.adj))
+	for i := range dist {
+		dist[i] = math.MaxInt
+	}
+	dist[node1] = 0
+	pq := &Heap[item]{less: func(a, b item) bool { return a.dist < b.dist }}
+	heap.Push(pq, item{0, node1})
+	for pq.Len() > 0 {
+		top := heap.Pop(pq).(item)
+		if top.dist > dist[top.node] { // stale entry
+			continue
+		}
+		if top.node == node2 { // first time node2 is popped, its distance is final
+			return top.dist
+		}
+		for _, e := range g.adj[top.node] {
+			if nd := top.dist + e.cost; nd < dist[e.to] {
+				dist[e.to] = nd
+				heap.Push(pq, item{nd, e.to})
+			}
+		}
+	}
+	return -1
 }
 ```
 
@@ -299,48 +314,55 @@ class Graph {
 
 <details><summary>Solution 8 · Number of Atoms</summary>
 
-**Idea.** Keep a stack of count maps, one per open bracket. `(` pushes an empty map. An atom adds its count to the top map. `)k` pops the top map, multiplies it by k and merges it into the map below. At the end, a TreeMap prints the atoms in sorted order.
+**Idea.** Keep a stack of count maps, one per open bracket. `(` pushes an empty map. An atom adds its count to the top map. `)k` pops the top map, multiplies it by k and merges it into the map below. At the end, sort the atom names and print them with their counts.
 
-```java
-private String f;
-private int i;     // read position in the formula
-
-public String countOfAtoms(String formula) {
-    f = formula;
-    i = 0;
-    Deque<Map<String, Integer>> stack = new ArrayDeque<>();
-    stack.push(new HashMap<>());                         // the outermost level
-    while (i < f.length()) {
-        char c = f.charAt(i);
-        if (c == '(') {
-            i++;
-            stack.push(new HashMap<>());                 // a new group starts
-        } else if (c == ')') {
-            i++;
-            int mult = readNumber();
-            Map<String, Integer> group = stack.pop();
-            for (var e : group.entrySet()) {             // multiply the group and merge it one level down
-                stack.peek().merge(e.getKey(), e.getValue() * mult, Integer::sum);
-            }
-        } else {
-            int start = i++;                             // an uppercase letter, then lowercase ones
-            while (i < f.length() && Character.isLowerCase(f.charAt(i))) i++;
-            String atom = f.substring(start, i);
-            stack.peek().merge(atom, readNumber(), Integer::sum);
-        }
-    }
-    StringBuilder sb = new StringBuilder();
-    for (var e : new TreeMap<>(stack.peek()).entrySet()) {   // TreeMap: atoms in sorted order
-        sb.append(e.getKey());
-        if (e.getValue() > 1) sb.append(e.getValue());
-    }
-    return sb.toString();
-}
-
-private int readNumber() {           // the digits at i, or 1 if there are none
-    int start = i;
-    while (i < f.length() && Character.isDigit(f.charAt(i))) i++;
-    return i > start ? Integer.parseInt(f.substring(start, i)) : 1;
+```go
+func countOfAtoms(formula string) string {
+	i := 0                     // read position in the formula
+	readNumber := func() int { // the digits at i, or 1 if there are none
+		n := 0
+		for ; i < len(formula) && formula[i] >= '0' && formula[i] <= '9'; i++ {
+			n = n*10 + int(formula[i]-'0')
+		}
+		return max(n, 1)
+	}
+	stack := []map[string]int{{}} // the outermost level
+	for i < len(formula) {
+		switch formula[i] {
+		case '(': // a new group starts
+			i++
+			stack = append(stack, map[string]int{})
+		case ')':
+			i++
+			times := readNumber()
+			group := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for atom, count := range group { // multiply the group and merge it one level down
+				stack[len(stack)-1][atom] += count * times
+			}
+		default: // an uppercase letter, then lowercase ones
+			start := i
+			i++
+			for i < len(formula) && formula[i] >= 'a' && formula[i] <= 'z' {
+				i++
+			}
+			atom := formula[start:i]
+			stack[len(stack)-1][atom] += readNumber()
+		}
+	}
+	atoms := []string{}
+	for atom := range stack[0] {
+		atoms = append(atoms, atom)
+	}
+	slices.Sort(atoms)
+	var out strings.Builder
+	for _, atom := range atoms {
+		out.WriteString(atom)
+		if count := stack[0][atom]; count > 1 {
+			out.WriteString(strconv.Itoa(count))
+		}
+	}
+	return out.String()
 }
 ```
 
@@ -354,38 +376,51 @@ private int readNumber() {           // the digits at i, or 1 if there are none
 
 **Idea.** A range sum is `P[j] − P[i]` for prefix sums with i < j. Count those pairs during merge sort. When the two halves are sorted, for each left `P[i]` the right values with `lower ≤ P[j] − P[i] ≤ upper` form a window. As `P[i]` grows, the window only moves right, so two pointers count each half in linear time.
 
-```java
-public int countRangeSum(int[] nums, int lower, int upper) {
-    long[] prefix = new long[nums.length + 1];       // prefix[i] = nums[0] + ... + nums[i-1]
-    for (int i = 0; i < nums.length; i++) prefix[i + 1] = prefix[i] + nums[i];
-    return sortAndCount(prefix, 0, prefix.length, lower, upper);
+```go
+func countRangeSum(nums []int, lower int, upper int) int {
+	prefix := make([]int, len(nums)+1) // prefix[i] = nums[0] + ... + nums[i-1]
+	for i, x := range nums {
+		prefix[i+1] = prefix[i] + x
+	}
+	return sortAndCount(prefix, lower, upper)
 }
 
-// Counts pairs i < j in p[from..to) with lower <= p[j] - p[i] <= upper, then sorts p[from..to).
-private int sortAndCount(long[] p, int from, int to, int lower, int upper) {
-    if (to - from <= 1) return 0;
-    int mid = (from + to) >>> 1;
-    int count = sortAndCount(p, from, mid, lower, upper) + sortAndCount(p, mid, to, lower, upper);
-    int lo = mid, hi = mid;                  // window [lo, hi) in the sorted right half
-    for (int i = from; i < mid; i++) {       // left half is sorted, so the window only moves right
-        while (lo < to && p[lo] - p[i] < lower) lo++;
-        while (hi < to && p[hi] - p[i] <= upper) hi++;
-        count += hi - lo;
-    }
-    long[] merged = new long[to - from];     // merge the two sorted halves
-    int a = from, b = mid, k = 0;
-    while (a < mid || b < to) {
-        if (b == to || (a < mid && p[a] <= p[b])) merged[k++] = p[a++];
-        else merged[k++] = p[b++];
-    }
-    System.arraycopy(merged, 0, p, from, merged.length);
-    return count;
+// Counts pairs i < j in p with lower <= p[j] - p[i] <= upper, then sorts p.
+func sortAndCount(p []int, lower, upper int) int {
+	if len(p) <= 1 {
+		return 0
+	}
+	left, right := p[:len(p)/2], p[len(p)/2:]
+	count := sortAndCount(left, lower, upper) + sortAndCount(right, lower, upper)
+	lo, hi := 0, 0           // window [lo, hi) in the sorted right half
+	for _, x := range left { // left half is sorted, so the window only moves right
+		for lo < len(right) && right[lo]-x < lower {
+			lo++
+		}
+		for hi < len(right) && right[hi]-x <= upper {
+			hi++
+		}
+		count += hi - lo
+	}
+	merged := make([]int, 0, len(p)) // merge the two sorted halves
+	a, b := 0, 0
+	for a < len(left) || b < len(right) {
+		if b == len(right) || a < len(left) && left[a] <= right[b] {
+			merged = append(merged, left[a])
+			a++
+		} else {
+			merged = append(merged, right[b])
+			b++
+		}
+	}
+	copy(p, merged)
+	return count
 }
 ```
 
 **Complexity:** O(n log n) time, O(n) space.
 
-**Trap:** The prefix sums overflow `int` (two values of 2³¹ − 1), so use `long`. Count **before** merging, while both halves are separate. Include the empty prefix `P[0] = 0`, or the ranges that start at index 0 are lost.
+**Trap:** The prefix sums pass 32 bits (two values of 2³¹ − 1 are enough), which is fine in Go's 64-bit `int`. Count **before** merging, while both halves are separate. Include the empty prefix `P[0] = 0`, or the ranges that start at index 0 are lost.
 
 </details>
 
@@ -393,83 +428,62 @@ private int sortAndCount(long[] p, int from, int to, int lower, int upper) {
 
 **Idea.** Move the i terms to one side: `nums1[i] − nums2[i] ≤ nums1[j] − nums2[j] + diff`. With `d = nums1 − nums2` this is `d[i] ≤ d[j] + diff`. Scan j left to right, ask a Fenwick tree how many earlier d values are ≤ `d[j] + diff`, then add `d[j]`.
 
-```java
-private static final int OFFSET = 30_001, SIZE = 60_002;   // d and d + diff lie in [-30000, 30000]
-
-public long numberOfPairs(int[] nums1, int[] nums2, int diff) {
-    int[] tree = new int[SIZE + 1];          // Fenwick tree: how many earlier d values sit at each value
-    long pairs = 0;
-    for (int j = 0; j < nums1.length; j++) {
-        int d = nums1[j] - nums2[j];
-        pairs += countUpTo(tree, d + diff + OFFSET);   // earlier i with d[i] <= d[j] + diff
-        add(tree, d + OFFSET);
-    }
-    return pairs;
-}
-
-private void add(int[] tree, int x) {
-    for (; x <= SIZE; x += x & -x) tree[x]++;
-}
-
-private int countUpTo(int[] tree, int x) {
-    int sum = 0;
-    for (; x > 0; x -= x & -x) sum += tree[x];
-    return sum;
+```go
+// uses Fenwick (Ch 34 §3)
+func numberOfPairs(nums1 []int, nums2 []int, diff int) int64 {
+	const offset = 30_001      // d and d + diff lie in [-30000, 30000]: shift them to 1..60001
+	seen := NewFenwick(60_001) // how many earlier d values sit at each value
+	pairs := 0
+	for j := range nums1 {
+		d := nums1[j] - nums2[j]
+		pairs += seen.prefix(d + diff + offset) // earlier i with d[i] <= d[j] + diff
+		seen.add(d+offset, 1)
+	}
+	return int64(pairs)
 }
 ```
 
 **Complexity:** O(n log V) time with V ≈ 6·10⁴, O(V) space.
 
-**Trap:** d ranges over [−2·10⁴, 2·10⁴] and `d + diff` over [−3·10⁴, 3·10⁴]. Shift them so the smallest maps to Fenwick index 1, never 0. The answer can reach n²/2 ≈ 5·10⁹: `long`.
+**Trap:** d ranges over [−2·10⁴, 2·10⁴] and `d + diff` over [−3·10⁴, 3·10⁴]. Shift them so the smallest maps to Fenwick index 1, never 0. The answer can reach n²/2 ≈ 5·10⁹, which is why the signature returns an `int64`.
 
 </details>
 
 <details><summary>Solution 11 · Kth Smallest Product of Two Sorted Arrays</summary>
 
-**Idea.** Binary search on the answer x: find the smallest x with at least k products ≤ x. To count, take each a in `nums1`. If a > 0, the good b are `b ≤ floor(x / a)`, a prefix of `nums2`. If a < 0, the order flips, and the good b are `b ≥ ceil(x / a)`, a suffix. If a = 0, every b works when x ≥ 0.
+**Idea.** Binary search on the answer x: find the smallest x with at least k products ≤ x. To count, take each a in `nums1`. If a ≥ 0, the products a · b never decrease along `nums2`, so the good b form a prefix. If a < 0, the order flips, and the good b form a suffix. Either way, one binary search on `nums2` finds the boundary.
 
-```java
-public long kthSmallestProduct(int[] nums1, int[] nums2, long k) {
-    long lo = -10_000_000_000L, hi = 10_000_000_000L;   // every product lies in [-1e10, 1e10]
-    while (lo < hi) {                                   // smallest x with at least k products <= x
-        long mid = Math.floorDiv(lo + hi, 2);           // floor, also for negative numbers
-        if (countAtMost(nums1, nums2, mid) >= k) hi = mid;
-        else lo = mid + 1;
-    }
-    return lo;
+```go
+func kthSmallestProduct(nums1 []int, nums2 []int, k int64) int64 {
+	lo, hi := -10_000_000_000, 10_000_000_000 // every product lies in [-1e10, 1e10]
+	for lo < hi {                             // smallest x with at least k products <= x
+		mid := lo + (hi-lo)/2 // rounds down, also for negative numbers
+		if countAtMost(nums1, nums2, mid) >= int(k) {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	return int64(lo)
 }
 
 // How many pairs (a, b) have a * b <= x?
-private long countAtMost(int[] nums1, int[] nums2, long x) {
-    long count = 0;
-    int m = nums2.length;
-    for (int a : nums1) {
-        if (a > 0) {                       // a * b <= x  <=>  b <= floor(x / a)
-            count += countUpTo(nums2, Math.floorDiv(x, a));
-        } else if (a < 0) {                // dividing by a negative flips it: b >= ceil(x / a)
-            count += m - countUpTo(nums2, Math.ceilDiv(x, a) - 1);
-        } else if (x >= 0) {               // a == 0: every product is 0
-            count += m;
-        }
-    }
-    return count;
-}
-
-// How many values in the sorted array are <= limit?
-private int countUpTo(int[] sorted, long limit) {
-    int lo = 0, hi = sorted.length;
-    while (lo < hi) {
-        int mid = (lo + hi) >>> 1;
-        if (sorted[mid] <= limit) lo = mid + 1;
-        else hi = mid;
-    }
-    return lo;
+func countAtMost(nums1, nums2 []int, x int) int {
+	count, m := 0, len(nums2)
+	for _, a := range nums1 {
+		if a >= 0 { // a * b grows with b: a prefix of nums2 is good
+			count += sort.Search(m, func(i int) bool { return a*nums2[i] > x })
+		} else { // a * b shrinks as b grows: a suffix is good
+			count += m - sort.Search(m, func(i int) bool { return a*nums2[i] <= x })
+		}
+	}
+	return count
 }
 ```
 
 **Complexity:** O(n₁ · log n₂ · log(2·10¹⁰)) time, O(1) space.
 
-**Trap:** Negative numbers: `/` rounds toward zero, so use `Math.floorDiv` and `Math.ceilDiv`, and use `floorDiv` for `mid` too. Products reach 10¹⁰, so the search range and counts are `long`.
+**Trap:** Negative numbers: `/` rounds toward zero, so `b <= x/a` gives wrong counts when the quotient is negative. Compare the products themselves instead of dividing. For the same reason, write `mid` as `lo + (hi-lo)/2`, not `(lo+hi)/2`.
 
 </details>
 
@@ -477,105 +491,122 @@ private int countUpTo(int[] sorted, long limit) {
 
 **Idea.** Paths only go uphill, so the grid is a DAG. `ending[r][c]` = the number of increasing paths ending at (r, c) = 1 (the cell alone) + the sum over its smaller neighbours. Processing the cells in increasing value order means every smaller neighbour is already final.
 
-```java
-public int countPaths(int[][] grid) {
-    final int MOD = 1_000_000_007;
-    int m = grid.length, n = grid[0].length;
-    Integer[] cells = new Integer[m * n];                // cell id = r * n + c
-    for (int i = 0; i < m * n; i++) cells[i] = i;
-    Arrays.sort(cells, (x, y) -> Integer.compare(grid[x / n][x % n], grid[y / n][y % n]));   // by value: a topological order
-    long[][] ending = new long[m][n];                    // ending[r][c] = increasing paths that end at (r, c)
-    int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    long total = 0;
-    for (int id : cells) {
-        int r = id / n, c = id % n;
-        long count = 1;                                  // the path made of this cell alone
-        for (int[] d : dirs) {
-            int pr = r + d[0], pc = c + d[1];
-            if (pr >= 0 && pr < m && pc >= 0 && pc < n && grid[pr][pc] < grid[r][c]) {
-                count += ending[pr][pc];                 // a smaller neighbour is already final
-            }
-        }
-        ending[r][c] = count % MOD;
-        total = (total + ending[r][c]) % MOD;
-    }
-    return (int) total;
+```go
+func countPaths(grid [][]int) int {
+	const mod = 1_000_000_007
+	m, n := len(grid), len(grid[0])
+	cells := make([][2]int, 0, m*n)
+	ending := make([][]int, m) // ending[r][c] = increasing paths that end at (r, c)
+	for r := range m {
+		ending[r] = make([]int, n)
+		for c := range n {
+			cells = append(cells, [2]int{r, c})
+		}
+	}
+	slices.SortFunc(cells, func(a, b [2]int) int { // by value: a topological order
+		return cmp.Compare(grid[a[0]][a[1]], grid[b[0]][b[1]])
+	})
+	total := 0
+	for _, cell := range cells {
+		r, c := cell[0], cell[1]
+		count := 1 // the path made of this cell alone
+		for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			pr, pc := r+d[0], c+d[1]
+			if pr >= 0 && pr < m && pc >= 0 && pc < n && grid[pr][pc] < grid[r][c] {
+				count += ending[pr][pc] // a smaller neighbour is already final
+			}
+		}
+		ending[r][c] = count % mod
+		total = (total + ending[r][c]) % mod
+	}
+	return total
 }
 ```
 
 **Complexity:** O(mn log(mn)) time for the sort, O(mn) space.
 
-**Trap:** A recursive memoised DFS is also correct, but a 1 × 10⁵ grid with increasing values recurses 10⁵ deep and can overflow Java's stack. The sorted order avoids recursion. Equal neighbours don't connect (the inequality is strict).
+**Trap:** A recursive memoised DFS is also correct, but a 1 × 10⁵ grid with increasing values recurses 10⁵ deep: fine in Go, a crash in Java or Python. The sorted order avoids recursion. Equal neighbours don't connect (the inequality is strict).
 
 </details>
 
 <details><summary>Solution 13 · Shortest Distance After Road Addition Queries II</summary>
 
-**Idea.** The brute force reruns BFS after every query. But the roads never cross, so a road i → j simply makes every city strictly between i and j useless. Keep the cities still on the path in a TreeSet. A new road deletes the cities between its ends, and the distance is the set's size − 1.
+**Idea.** The brute force reruns BFS after every query. But the roads never cross, so a road i → j simply makes every city strictly between i and j useless. Keep the cities still on the path in an ordered set (Ch 4 §6's `TreeMap`). A new road deletes the cities between its ends, and the distance is the set's size − 1.
 
-```java
-public int[] shortestDistanceAfterQueries(int n, int[][] queries) {
-    TreeSet<Integer> alive = new TreeSet<>();      // the cities still on the shortest path
-    for (int i = 0; i < n; i++) alive.add(i);
-    int[] answer = new int[queries.length];
-    for (int q = 0; q < queries.length; q++) {
-        int from = queries[q][0], to = queries[q][1];
-        alive.subSet(from, false, to, false).clear();  // the new road skips every city strictly between
-        answer[q] = alive.size() - 1;              // roads used = cities on the path - 1
-    }
-    return answer;
+```go
+// uses TreeMap (Ch 4 §6)
+func shortestDistanceAfterQueries(n int, queries [][]int) []int {
+	alive := NewTreeMap[int, bool](cmp.Compare[int]) // the cities still on the shortest path
+	for i := range n {
+		alive.Put(i, true)
+	}
+	answer := make([]int, len(queries))
+	for i, q := range queries {
+		// the new road skips every city strictly between its ends
+		for next := alive.Higher(q[0]); next.Key < q[1]; next = alive.Higher(q[0]) {
+			alive.Delete(next.Key)
+		}
+		answer[i] = alive.Len() - 1 // roads used = cities on the path - 1
+	}
+	return answer
 }
 ```
 
 **Complexity:** O((n + q) log n) total: each city is deleted at most once.
 
-**Trap:** Both ends stay: delete strictly between (`false, false`). A road nested inside an earlier, longer road finds nothing to delete, which is correct. This only works because of the "no crossing roads" constraint.
+**Trap:** Both ends stay: delete strictly between. A road nested inside an earlier, longer road finds nothing to delete, which is correct (its start city is already gone, and `Higher` returns a city past its end). `Higher` never returns `nil` here, because city n − 1 always stays. This only works because of the "no crossing roads" constraint.
 
 </details>
 
 <details><summary>Solution 14 · Brace Expansion II</summary>
 
-**Idea.** Write the grammar, then one method per rule. A union is products separated by commas. A product is items written side by side (combine every pair). An item is a letter or a braced union, which recurses. TreeSets remove duplicates and keep the words sorted.
+**Idea.** Write the grammar, then one function per rule. A union is products separated by commas. A product is items written side by side (combine every pair). An item is a letter or a braced union, which recurses. Sets remove duplicates, and one sort at the end puts the words in order.
 
-```java
-private String s;
-private int pos;     // read position in the expression
+```go
+func braceExpansionII(expression string) []string {
+	pos := 0 // read position in the expression
+	var parseUnion, parseProduct func() map[string]bool
 
-public List<String> braceExpansionII(String expression) {
-    s = expression;
-    pos = 0;
-    return new ArrayList<>(parseUnion());       // TreeSet: already sorted, no duplicates
-}
+	// union := product ("," product)*
+	parseUnion = func() map[string]bool {
+		result := parseProduct()
+		for pos < len(expression) && expression[pos] == ',' {
+			pos++                              // skip ','
+			for word := range parseProduct() { // a comma means union
+				result[word] = true
+			}
+		}
+		return result
+	}
 
-// union := product ("," product)*
-private TreeSet<String> parseUnion() {
-    TreeSet<String> result = parseProduct();
-    while (pos < s.length() && s.charAt(pos) == ',') {
-        pos++;                                   // skip ','
-        result.addAll(parseProduct());           // a comma means union
-    }
-    return result;
-}
+	// product := item item ...   (stops at ',' or '}' or the end)
+	parseProduct = func() map[string]bool {
+		result := map[string]bool{"": true}
+		for pos < len(expression) && expression[pos] != ',' && expression[pos] != '}' {
+			item := map[string]bool{expression[pos : pos+1]: true} // one letter
+			braces := expression[pos] == '{'
+			pos++ // skip the letter or '{'
+			if braces {
+				item = parseUnion() // braces recurse
+				pos++               // skip '}'
+			}
+			joined := map[string]bool{}
+			for x := range result { // side by side means every pair concatenated
+				for y := range item {
+					joined[x+y] = true
+				}
+			}
+			result = joined
+		}
+		return result
+	}
 
-// product := item item ...   (stops at ',' or '}' or the end)
-private TreeSet<String> parseProduct() {
-    TreeSet<String> result = new TreeSet<>(List.of(""));
-    while (pos < s.length() && s.charAt(pos) != ',' && s.charAt(pos) != '}') {
-        TreeSet<String> item;
-        if (s.charAt(pos) == '{') {
-            pos++;                               // skip '{'
-            item = parseUnion();                 // braces recurse
-            pos++;                               // skip '}'
-        } else {
-            item = new TreeSet<>(List.of(String.valueOf(s.charAt(pos++))));   // one letter
-        }
-        TreeSet<String> joined = new TreeSet<>();
-        for (String x : result) {
-            for (String y : item) joined.add(x + y);   // side by side means every pair concatenated
-        }
-        result = joined;
-    }
-    return result;
+	words := []string{}
+	for word := range parseUnion() {
+		words = append(words, word)
+	}
+	slices.Sort(words)
+	return words
 }
 ```
 
@@ -589,28 +620,41 @@ private TreeSet<String> parseProduct() {
 
 **Idea.** Both parts have the same average exactly when one part has the average of the whole. Replace each value by `nums[i] · n − total`. Now we need a non-empty proper subset with sum 0. Meet in the middle: list all subset sums of each half (2¹⁵ each) and look for a left sum and a right sum that add to 0.
 
-```java
-public boolean splitArraySameAverage(int[] nums) {
-    int n = nums.length;
-    if (n == 1) return false;
-    int total = 0;
-    for (int x : nums) total += x;
-    int[] v = new int[n];
-    for (int i = 0; i < n; i++) v[i] = nums[i] * n - total;   // shift by the mean: now we need a subset with sum 0
-    int half = n / 2, rightSize = n - half;
-    Set<Integer> leftSums = new HashSet<>();
-    for (int mask = 1; mask < (1 << half); mask++) {          // non-empty subsets of the left half
-        int sum = 0;
-        for (int i = 0; i < half; i++) if ((mask >> i & 1) == 1) sum += v[i];
-        if (sum == 0) return true;                            // the right half stays as the other group
-        if (mask != (1 << half) - 1) leftSums.add(sum);       // never pair the WHOLE left half with the whole right half
-    }
-    for (int mask = 1; mask < (1 << rightSize); mask++) {     // non-empty subsets of the right half
-        int sum = 0;
-        for (int i = 0; i < rightSize; i++) if ((mask >> i & 1) == 1) sum += v[half + i];
-        if (sum == 0 || leftSums.contains(-sum)) return true;
-    }
-    return false;
+```go
+func splitArraySameAverage(nums []int) bool {
+	n, total := len(nums), 0
+	for _, x := range nums {
+		total += x
+	}
+	shifted := make([]int, n) // shift by the mean: now we need a subset with sum 0
+	for i, x := range nums {
+		shifted[i] = x*n - total
+	}
+	left, right := subsetSums(shifted[:n/2]), subsetSums(shifted[n/2:])
+	leftSums := map[int]bool{}
+	for mask := 1; mask < len(left); mask++ { // non-empty subsets of the left half
+		if left[mask] == 0 { // the right half stays as the other group
+			return true
+		}
+		if mask != len(left)-1 { // never pair the WHOLE left half with the whole right half
+			leftSums[left[mask]] = true
+		}
+	}
+	for mask := 1; mask < len(right); mask++ { // non-empty subsets of the right half
+		if right[mask] == 0 && n > 1 || leftSums[-right[mask]] {
+			return true
+		}
+	}
+	return false
+}
+
+// All 2^n subset sums of a, each built from a smaller mask (Ch 17).
+func subsetSums(a []int) []int {
+	sums := make([]int, 1<<len(a))
+	for mask := 1; mask < len(sums); mask++ {
+		sums[mask] = sums[mask&(mask-1)] + a[bits.TrailingZeros(uint(mask))]
+	}
+	return sums
 }
 ```
 
@@ -624,38 +668,37 @@ public boolean splitArraySameAverage(int[] nums) {
 
 **Idea.** `incident(a, b) = deg[a] + deg[b] − shared(a, b)`. First count the pairs with `deg[a] + deg[b] > q` using sorted degrees and two pointers. That over-counts only pairs that share edges, and those are at most the number of edges. So check each connected pair: if its sum was above q but the true value is not, remove it.
 
-```java
-public int[] countPairs(int n, int[][] edges, int[] queries) {
-    int[] deg = new int[n + 1];
-    Map<Long, Integer> shared = new HashMap<>();      // pair (a, b) with a < b -> edges between them
-    for (int[] e : edges) {
-        int a = Math.min(e[0], e[1]), b = Math.max(e[0], e[1]);
-        deg[a]++;
-        deg[b]++;
-        shared.merge((long) a * (n + 1) + b, 1, Integer::sum);
-    }
-    int[] sorted = Arrays.copyOfRange(deg, 1, n + 1);
-    Arrays.sort(sorted);
-    int[] answer = new int[queries.length];
-    for (int q = 0; q < queries.length; q++) {
-        int limit = queries[q], count = 0;
-        int lo = 0, hi = n - 1;
-        while (lo < hi) {                             // two pointers: pairs with deg[a] + deg[b] > limit
-            if (sorted[lo] + sorted[hi] > limit) {
-                count += hi - lo;                     // sorted[hi] works with every lo..hi-1
-                hi--;
-            } else {
-                lo++;
-            }
-        }
-        for (var e : shared.entrySet()) {             // shared edges were counted twice in deg[a] + deg[b]
-            int a = (int) (e.getKey() / (n + 1)), b = (int) (e.getKey() % (n + 1));
-            int sum = deg[a] + deg[b];
-            if (sum > limit && sum - e.getValue() <= limit) count--;   // the true count is not above limit
-        }
-        answer[q] = count;
-    }
-    return answer;
+```go
+func countPairs(n int, edges [][]int, queries []int) []int {
+	degree := make([]int, n+1)
+	shared := map[[2]int]int{} // pair {a, b} with a < b -> edges between them
+	for _, e := range edges {
+		degree[e[0]]++
+		degree[e[1]]++
+		shared[[2]int{min(e[0], e[1]), max(e[0], e[1])}]++
+	}
+	sorted := slices.Clone(degree[1:])
+	slices.Sort(sorted)
+	answer := make([]int, len(queries))
+	for i, limit := range queries {
+		count := 0
+		for lo, hi := 0, n-1; lo < hi; { // two pointers: pairs with degree[a] + degree[b] > limit
+			if sorted[lo]+sorted[hi] > limit {
+				count += hi - lo // sorted[hi] works with every lo..hi-1
+				hi--
+			} else {
+				lo++
+			}
+		}
+		for pair, both := range shared { // shared edges were counted twice in degree[a] + degree[b]
+			sum := degree[pair[0]] + degree[pair[1]]
+			if sum > limit && sum-both <= limit { // the true count is not above limit
+				count--
+			}
+		}
+		answer[i] = count
+	}
+	return answer
 }
 ```
 
@@ -669,35 +712,39 @@ public int[] countPairs(int n, int[][] edges, int[] queries) {
 
 **Idea.** The pattern is `nums[i] < nums[k] < nums[j] < nums[l]`. Fix the middle two, j < k with `nums[k] < nums[j]`. The count is (i < j with `nums[i] < nums[k]`) × (l > k with `nums[l] > nums[j]`). For each j, build a prefix count over values of what's before j. Then, as k moves right, keep a count of the bigger values already passed.
 
-```java
-public long countQuadruplets(int[] nums) {
-    int n = nums.length;
-    long total = 0;
-    int[] smallerBefore = new int[n + 2];   // smallerBefore[v] = indices i < j with nums[i] < v
-    boolean[] seen = new boolean[n + 1];    // seen[v] = value v sits at some index < j
-    for (int j = 1; j < n - 2; j++) {       // j plays the "3" in the 1-3-2-4 pattern
-        seen[nums[j - 1]] = true;
-        for (int v = 1; v <= n + 1; v++) smallerBefore[v] = smallerBefore[v - 1] + (seen[v - 1] ? 1 : 0);
-        int biggerBefore = j - smallerBefore[nums[j]];
-        int biggerAfterJ = (n - nums[j]) - biggerBefore;   // values above nums[j] that come after j
-        int biggerSoFar = 0;                               // of those, how many sit in (j, k]
-        for (int k = j + 1; k < n - 1; k++) {
-            if (nums[k] > nums[j]) {
-                biggerSoFar++;
-            } else {                                       // nums[k] < nums[j]: k plays the "2"
-                long left = smallerBefore[nums[k]];        // i < j with nums[i] < nums[k]
-                long right = biggerAfterJ - biggerSoFar;   // l > k with nums[l] > nums[j]
-                total += left * right;
-            }
-        }
-    }
-    return total;
+```go
+func countQuadruplets(nums []int) int64 {
+	n, total := len(nums), 0
+	smallerBefore := make([]int, n+2) // smallerBefore[v] = indices i < j with nums[i] < v
+	seen := make([]bool, n+1)         // seen[v] = value v sits at some index < j
+	for j := 1; j < n-2; j++ {        // j plays the "3" in the 1-3-2-4 pattern
+		seen[nums[j-1]] = true
+		for v := 1; v <= n+1; v++ {
+			smallerBefore[v] = smallerBefore[v-1]
+			if seen[v-1] {
+				smallerBefore[v]++
+			}
+		}
+		biggerBefore := j - smallerBefore[nums[j]]
+		biggerAfterJ := (n - nums[j]) - biggerBefore // values above nums[j] that come after j
+		biggerSoFar := 0                             // of those, how many sit in (j, k]
+		for k := j + 1; k < n-1; k++ {
+			if nums[k] > nums[j] {
+				biggerSoFar++
+			} else { // nums[k] < nums[j]: k plays the "2"
+				left := smallerBefore[nums[k]]      // i < j with nums[i] < nums[k]
+				right := biggerAfterJ - biggerSoFar // l > k with nums[l] > nums[j]
+				total += left * right
+			}
+		}
+	}
+	return int64(total)
 }
 ```
 
 **Complexity:** O(n²) time, O(n) space.
 
-**Trap:** A full n × n count table is 4000² ints (64 MB): too much memory. Rebuilding one prefix array per j keeps O(n) space at the same O(n²) time. The answer can exceed 2³¹, so `long`.
+**Trap:** A full n × n count table is 4000² `int`s (128 MB): far more than needed. Rebuilding one prefix array per j keeps O(n) space at the same O(n²) time. The answer can exceed 2³¹, which is why the signature returns an `int64`.
 
 </details>
 
@@ -705,55 +752,62 @@ public long countQuadruplets(int[] nums) {
 
 **Idea.** The brute force rescans the whole string after each update. A segment tree keeps, per node, the run at its left end, the run at its right end and the best run inside. Merging two children: the best is the larger of theirs, or the left's suffix run + the right's prefix run when the two middle characters match. An update re-merges one root path.
 
-```java
-private char[] s;
-private int[] pre, suf, best;   // per node: run at its left end, run at its right end, best run inside
-
-public int[] longestRepeating(String str, String queryCharacters, int[] queryIndices) {
-    s = str.toCharArray();
-    int n = s.length;
-    pre = new int[4 * n];
-    suf = new int[4 * n];
-    best = new int[4 * n];
-    build(1, 0, n - 1);
-    int[] answer = new int[queryIndices.length];
-    for (int q = 0; q < answer.length; q++) {
-        s[queryIndices[q]] = queryCharacters.charAt(q);
-        update(1, 0, n - 1, queryIndices[q]);
-        answer[q] = best[1];                    // the root covers the whole string
-    }
-    return answer;
+```go
+type runTree struct {
+	s              []byte
+	pre, suf, best []int // per node: run at its left end, run at its right end, best run inside
 }
 
-private void build(int node, int lo, int hi) {
-    if (lo == hi) {                             // one character: a run of 1
-        pre[node] = suf[node] = best[node] = 1;
-        return;
-    }
-    int mid = (lo + hi) / 2;
-    build(2 * node, lo, mid);
-    build(2 * node + 1, mid + 1, hi);
-    pull(node, lo, mid, hi);
+func longestRepeating(s string, queryCharacters string, queryIndices []int) []int {
+	n := len(s)
+	t := runTree{[]byte(s), make([]int, 4*n), make([]int, 4*n), make([]int, 4*n)}
+	t.build(1, 0, n-1)
+	answer := make([]int, len(queryIndices))
+	for q, pos := range queryIndices {
+		t.s[pos] = queryCharacters[q]
+		t.update(1, 0, n-1, pos)
+		answer[q] = t.best[1] // the root covers the whole string
+	}
+	return answer
 }
 
-private void update(int node, int lo, int hi, int pos) {
-    if (lo == hi) return;                       // a leaf is always a run of 1
-    int mid = (lo + hi) / 2;
-    if (pos <= mid) update(2 * node, lo, mid, pos);
-    else update(2 * node + 1, mid + 1, hi, pos);
-    pull(node, lo, mid, hi);                    // re-merge on the way back up
+func (t runTree) build(node, lo, hi int) {
+	if lo == hi { // one character: a run of 1
+		t.pre[node], t.suf[node], t.best[node] = 1, 1, 1
+		return
+	}
+	mid := (lo + hi) / 2
+	t.build(2*node, lo, mid)
+	t.build(2*node+1, mid+1, hi)
+	t.pull(node, lo, mid, hi)
 }
 
-private void pull(int node, int lo, int mid, int hi) {
-    int l = 2 * node, r = 2 * node + 1;
-    pre[node] = pre[l];
-    suf[node] = suf[r];
-    best[node] = Math.max(best[l], best[r]);
-    if (s[mid] == s[mid + 1]) {                         // the two middle runs join
-        if (pre[l] == mid - lo + 1) pre[node] += pre[r];  // the left half is one single run
-        if (suf[r] == hi - mid) suf[node] += suf[l];      // the right half is one single run
-        best[node] = Math.max(best[node], suf[l] + pre[r]);
-    }
+func (t runTree) update(node, lo, hi, pos int) {
+	if lo == hi { // a leaf is always a run of 1
+		return
+	}
+	mid := (lo + hi) / 2
+	if pos <= mid {
+		t.update(2*node, lo, mid, pos)
+	} else {
+		t.update(2*node+1, mid+1, hi, pos)
+	}
+	t.pull(node, lo, mid, hi) // re-merge on the way back up
+}
+
+func (t runTree) pull(node, lo, mid, hi int) {
+	l, r := 2*node, 2*node+1
+	t.pre[node], t.suf[node] = t.pre[l], t.suf[r]
+	t.best[node] = max(t.best[l], t.best[r])
+	if t.s[mid] == t.s[mid+1] { // the two middle runs join
+		if t.pre[l] == mid-lo+1 { // the left half is one single run
+			t.pre[node] += t.pre[r]
+		}
+		if t.suf[r] == hi-mid { // the right half is one single run
+			t.suf[node] += t.suf[l]
+		}
+		t.best[node] = max(t.best[node], t.suf[l]+t.pre[r])
+	}
 }
 ```
 
@@ -767,40 +821,38 @@ private void pull(int node, int lo, int mid, int hi) {
 
 **Idea.** Let a ≤ b. If a = b, or `heights[a] < heights[b]`, they meet at b. Otherwise the answer is the leftmost building after b that is taller than `heights[a]`. Answer those queries offline, sweeping from the right. A monotonic stack holds exactly the buildings that could be "first taller to the right", and a binary search on it finds the one for each query.
 
-```java
-public int[] leftmostBuildingQueries(int[] heights, int[][] queries) {
-    int n = heights.length;
-    int[] answer = new int[queries.length];
-    List<List<int[]>> waiting = new ArrayList<>();   // waiting.get(b) = {query id, height to beat}, needing a building after b
-    for (int i = 0; i < n; i++) waiting.add(new ArrayList<>());
-    for (int q = 0; q < queries.length; q++) {
-        int a = Math.min(queries[q][0], queries[q][1]), b = Math.max(queries[q][0], queries[q][1]);
-        if (a == b || heights[a] < heights[b]) answer[q] = b;    // they meet at b directly
-        else waiting.get(b).add(new int[]{q, heights[a]});      // heights[a] >= heights[b]: beat heights[a]
-    }
-    // Sweep from the right. The stack holds the candidate buildings after i: going from the
-    // bottom (index 0) to the top, positions get smaller and heights strictly decrease.
-    List<Integer> stack = new ArrayList<>();
-    for (int i = n - 1; i >= 0; i--) {
-        for (int[] w : waiting.get(i)) {             // stack now holds the candidates after i
-            int lo = 0, hi = stack.size() - 1, found = -1;
-            while (lo <= hi) {                       // the entry nearest the top that is taller than w[1]
-                int mid = (lo + hi) >>> 1;
-                if (heights[stack.get(mid)] > w[1]) {
-                    found = stack.get(mid);
-                    lo = mid + 1;
-                } else {
-                    hi = mid - 1;
-                }
-            }
-            answer[w[0]] = found;
-        }
-        while (!stack.isEmpty() && heights[stack.get(stack.size() - 1)] <= heights[i]) {
-            stack.remove(stack.size() - 1);          // hidden behind building i: never the leftmost answer
-        }
-        stack.add(i);
-    }
-    return answer;
+```go
+func leftmostBuildingQueries(heights []int, queries [][]int) []int {
+	type wait struct{ id, height int } // a query that needs a building taller than height
+	n := len(heights)
+	answer := make([]int, len(queries))
+	waiting := make([][]wait, n) // waiting[b] = the queries that need a building after b
+	for i, q := range queries {
+		a, b := min(q[0], q[1]), max(q[0], q[1])
+		if a == b || heights[a] < heights[b] { // they meet at b directly
+			answer[i] = b
+		} else { // heights[a] >= heights[b]: beat heights[a]
+			waiting[b] = append(waiting[b], wait{i, heights[a]})
+		}
+	}
+	// Sweep from the right. The stack holds the candidate buildings after i: going from the
+	// bottom (index 0) to the top, positions get smaller and heights strictly decrease.
+	stack := []int{}
+	for i := n - 1; i >= 0; i-- {
+		for _, w := range waiting[i] { // stack now holds the candidates after i
+			// the entries taller than w.height are a prefix of the stack: take the one nearest the top
+			taller := sort.Search(len(stack), func(p int) bool { return heights[stack[p]] <= w.height })
+			answer[w.id] = -1
+			if taller > 0 {
+				answer[w.id] = stack[taller-1]
+			}
+		}
+		for len(stack) > 0 && heights[stack[len(stack)-1]] <= heights[i] {
+			stack = stack[:len(stack)-1] // hidden behind building i: never the leftmost answer
+		}
+		stack = append(stack, i)
+	}
+	return answer
 }
 ```
 
@@ -812,45 +864,49 @@ public int[] leftmostBuildingQueries(int[] heights, int[][] queries) {
 
 <details><summary>Solution 20 · Minimum Number of Visited Cells in a Grid</summary>
 
-**Idea.** A plain BFS scans up to `grid[r][c]` cells from every cell, which is O(mn(m + n)). The waste is re-scanning cells that were already visited. Keep, per row and per column, a TreeSet of the cells not yet visited. `ceiling` jumps straight to the next unvisited one, and each cell is removed once.
+**Idea.** A plain BFS scans up to `grid[r][c]` cells from every cell, which is O(mn(m + n)). The waste is re-scanning cells that were already visited. Keep, per row and per column, an ordered set (Ch 4 §6's `TreeMap`) of the cells not yet visited. `Ceiling` jumps straight to the next unvisited one, and each cell is removed once.
 
-```java
-public int minimumVisitedCells(int[][] grid) {
-    int m = grid.length, n = grid[0].length;
-    List<TreeSet<Integer>> rowLeft = new ArrayList<>();   // rowLeft.get(r) = unvisited columns in row r
-    List<TreeSet<Integer>> colLeft = new ArrayList<>();   // colLeft.get(c) = unvisited rows in column c
-    for (int r = 0; r < m; r++) {
-        TreeSet<Integer> set = new TreeSet<>();
-        for (int c = 0; c < n; c++) set.add(c);
-        rowLeft.add(set);
-    }
-    for (int c = 0; c < n; c++) {
-        TreeSet<Integer> set = new TreeSet<>();
-        for (int r = 0; r < m; r++) set.add(r);
-        colLeft.add(set);
-    }
-    ArrayDeque<int[]> queue = new ArrayDeque<>();
-    queue.add(new int[]{0, 0, 1});                         // {row, col, cells visited so far}
-    rowLeft.get(0).remove(0);
-    colLeft.get(0).remove(0);
-    while (!queue.isEmpty()) {
-        int[] cur = queue.poll();
-        int r = cur[0], c = cur[1], dist = cur[2], reach = grid[r][c];
-        if (r == m - 1 && c == n - 1) return dist;
-        TreeSet<Integer> row = rowLeft.get(r);             // unvisited cells to the right, within reach
-        for (Integer nc = row.ceiling(c + 1); nc != null && nc <= c + reach; nc = row.ceiling(c + 1)) {
-            row.remove(nc);
-            colLeft.get(nc).remove(r);                     // visited: remove it from both sets
-            queue.add(new int[]{r, nc, dist + 1});
-        }
-        TreeSet<Integer> col = colLeft.get(c);             // unvisited cells below, within reach
-        for (Integer nr = col.ceiling(r + 1); nr != null && nr <= r + reach; nr = col.ceiling(r + 1)) {
-            col.remove(nr);
-            rowLeft.get(nr).remove(c);
-            queue.add(new int[]{nr, c, dist + 1});
-        }
-    }
-    return -1;
+```go
+// uses TreeMap (Ch 4 §6)
+func minimumVisitedCells(grid [][]int) int {
+	m, n := len(grid), len(grid[0])
+	fullSet := func(size int) *TreeMap[int, bool] { // the ordered set {0, ..., size - 1}
+		set := NewTreeMap[int, bool](cmp.Compare[int])
+		for i := range size {
+			set.Put(i, true)
+		}
+		return set
+	}
+	rowLeft := make([]*TreeMap[int, bool], m) // rowLeft[r] = unvisited columns in row r
+	colLeft := make([]*TreeMap[int, bool], n) // colLeft[c] = unvisited rows in column c
+	for r := range rowLeft {
+		rowLeft[r] = fullSet(n)
+	}
+	for c := range colLeft {
+		colLeft[c] = fullSet(m)
+	}
+	queue := [][3]int{} // {row, col, cells visited so far}
+	visit := func(r, c, dist int) {
+		rowLeft[r].Delete(c) // visited: remove it from both sets
+		colLeft[c].Delete(r)
+		queue = append(queue, [3]int{r, c, dist})
+	}
+	visit(0, 0, 1)
+	for len(queue) > 0 {
+		r, c, dist := queue[0][0], queue[0][1], queue[0][2]
+		queue = queue[1:]
+		if r == m-1 && c == n-1 {
+			return dist
+		}
+		reach := grid[r][c]
+		for e := rowLeft[r].Ceiling(c + 1); e != nil && e.Key <= c+reach; e = rowLeft[r].Ceiling(c + 1) {
+			visit(r, e.Key, dist+1) // unvisited cells to the right, within reach
+		}
+		for e := colLeft[c].Ceiling(r + 1); e != nil && e.Key <= r+reach; e = colLeft[c].Ceiling(r + 1) {
+			visit(e.Key, c, dist+1) // unvisited cells below, within reach
+		}
+	}
+	return -1
 }
 ```
 
@@ -864,65 +920,64 @@ public int minimumVisitedCells(int[][] grid) {
 
 **Idea.** This is House Robber with point updates. Each segment-tree node stores 4 answers, one for each choice of whether its first and last elements may be taken. When two children merge, their middle elements are neighbours, so at least one must be skipped. An update rebuilds one leaf and re-merges its path to the root.
 
-```java
-private static final int MOD = 1_000_000_007;
-private long[][] tree;   // tree[node][2 * a + b]: best sum in the segment, where a = 1 lets its first element be taken
-                         // and b = 1 lets its last element be taken (a = 0 / b = 0 means that end is NOT taken)
+```go
+// t[node][a][b] = the best sum in the segment, where a = 1 lets its first element be taken
+// and b = 1 lets its last element be taken (a = 0 / b = 0 means that end is NOT taken).
+type pickTree [][2][2]int
 
-public int maximumSumSubsequence(int[] nums, int[][] queries) {
-    int n = nums.length;
-    tree = new long[4 * n][4];
-    build(nums, 1, 0, n - 1);
-    long total = 0;
-    for (int[] q : queries) {
-        update(1, 0, n - 1, q[0], q[1]);
-        total = (total + tree[1][3]) % MOD;         // root, both ends free
-    }
-    return (int) total;
+func maximumSumSubsequence(nums []int, queries [][]int) int {
+	const mod = 1_000_000_007
+	n := len(nums)
+	t := make(pickTree, 4*n)
+	t.build(1, 0, n-1, nums)
+	total := 0
+	for _, q := range queries {
+		t.update(1, 0, n-1, q[0], q[1])
+		total = (total + t[1][1][1]) % mod // root, both ends free
+	}
+	return total
 }
 
-private void setLeaf(int node, int value) {
-    tree[node][0] = tree[node][1] = tree[node][2] = 0;   // an end that may not be taken: the element is skipped
-    tree[node][3] = Math.max(0, value);                  // free: take it only if it helps
+func (t pickTree) pull(node int) {
+	left, right := t[2*node], t[2*node+1]
+	for a := range 2 {
+		for b := range 2 {
+			// the two middle elements are neighbours: at most one of them may be taken
+			t[node][a][b] = max(left[a][0]+right[1][b], // left's last element skipped
+				left[a][1]+right[0][b]) // right's first element skipped
+		}
+	}
 }
 
-private void pull(int node) {
-    long[] left = tree[2 * node], right = tree[2 * node + 1], res = tree[node];
-    for (int a = 0; a < 2; a++) {
-        for (int b = 0; b < 2; b++) {
-            // the two middle elements are neighbours: at most one of them may be taken
-            res[2 * a + b] = Math.max(left[2 * a] + right[2 + b],    // left's last element skipped
-                                      left[2 * a + 1] + right[b]);   // right's first element skipped
-        }
-    }
+func (t pickTree) build(node, lo, hi int, nums []int) {
+	if lo == hi {
+		t[node][1][1] = max(0, nums[lo]) // free: take it only if it helps; the other three stay 0
+		return
+	}
+	mid := (lo + hi) / 2
+	t.build(2*node, lo, mid, nums)
+	t.build(2*node+1, mid+1, hi, nums)
+	t.pull(node)
 }
 
-private void build(int[] nums, int node, int lo, int hi) {
-    if (lo == hi) {
-        setLeaf(node, nums[lo]);
-        return;
-    }
-    int mid = (lo + hi) / 2;
-    build(nums, 2 * node, lo, mid);
-    build(nums, 2 * node + 1, mid + 1, hi);
-    pull(node);
-}
-
-private void update(int node, int lo, int hi, int pos, int value) {
-    if (lo == hi) {
-        setLeaf(node, value);
-        return;
-    }
-    int mid = (lo + hi) / 2;
-    if (pos <= mid) update(2 * node, lo, mid, pos, value);
-    else update(2 * node + 1, mid + 1, hi, pos, value);
-    pull(node);
+func (t pickTree) update(node, lo, hi, pos, value int) {
+	if lo == hi {
+		t[node][1][1] = max(0, value)
+		return
+	}
+	mid := (lo + hi) / 2
+	if pos <= mid {
+		t.update(2*node, lo, mid, pos, value)
+	} else {
+		t.update(2*node+1, mid+1, hi, pos, value)
+	}
+	t.pull(node)
 }
 ```
 
 **Complexity:** O(n + q log n) time, O(n) space.
 
-**Trap:** The answers reach 5·10⁹, so store `long` and only take the modulo when adding to the total. The empty subsequence is allowed, so a leaf is `max(0, value)`. Test `[0, −1]` with the update `[0, −5]` → 0.
+**Trap:** Only take the modulo when adding to the total. The empty subsequence is allowed, so a leaf is `max(0, value)`. Test `[0, −1]` with the update `[0, −5]` → 0.
 
 </details>
 
@@ -930,18 +985,22 @@ private void update(int node, int lo, int hi, int pos, int value) {
 
 **Idea.** All copies of a value must be in the same part, so the span from each value's first to last index cannot be cut. Merging the overlapping spans gives m blocks that can never be split. Each of the m − 1 boundaries between blocks is cut or not, so the answer is 2^(m − 1).
 
-```java
-public int numberOfGoodPartitions(int[] nums) {
-    final long MOD = 1_000_000_007;
-    Map<Integer, Integer> last = new HashMap<>();     // value -> its last index
-    for (int i = 0; i < nums.length; i++) last.put(nums[i], i);
-    long ways = 1;
-    int reach = 0;                                    // the current block must stretch at least to here
-    for (int i = 0; i < nums.length; i++) {
-        if (i > reach) ways = ways * 2 % MOD;         // a new block starts: cut here or not
-        reach = Math.max(reach, last.get(nums[i]));
-    }
-    return (int) ways;                                // 2^(blocks - 1)
+```go
+func numberOfGoodPartitions(nums []int) int {
+	const mod = 1_000_000_007
+	last := map[int]int{} // value -> its last index
+	for i, x := range nums {
+		last[x] = i
+	}
+	ways := 1
+	reach := 0 // the current block must stretch at least to here
+	for i, x := range nums {
+		if i > reach { // a new block starts: cut here or not
+			ways = ways * 2 % mod
+		}
+		reach = max(reach, last[x])
+	}
+	return ways // 2^(blocks - 1)
 }
 ```
 

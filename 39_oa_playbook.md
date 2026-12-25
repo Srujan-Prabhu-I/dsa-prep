@@ -1,6 +1,6 @@
 # Chapter 39 — The OA Playbook
 
-> **Read §1–6 before your first contest; reread everything before the mock OAs** · Prerequisites: Ch 3 (program shapes, FastReader), Ch 5 §6 (stress testing); Ch 38 for the mock OAs
+> **Read §1–6 before your first contest; reread everything before the mock OAs** · Prerequisites: Ch 3 (program shapes, fast input), Ch 5 §6 (stress testing); Ch 38 for the mock OAs
 > **Drill:** 6 timed mock OAs with post-mortems
 
 An online assessment (OA) is the first filter at most companies, and at college placements it's often the only coding round before the interviews. It differs from an interview in three ways that change how you should play it:
@@ -17,15 +17,15 @@ This chapter is the procedure for those conditions. It doesn't teach new techniq
 ## 1. Before the OA
 
 **Know the format.** Check, or ask the recruiter or seniors who took it last year:
-* the platform, and its **Java version**;
+* the platform, whether it **supports Go**, and which version;
 * the number of problems and the total time;
 * **the program shape** (Ch 3 §1): a function stub you fill in, or a full program reading standard input. Some platforms give a stub with the input already parsed;
 * **how it's scored**: by the fraction of tests passed (the most common), with correctness and performance reported separately, or with time spent as a factor. The instructions page states it; read it.
 
 **Prepare the environment.**
 * **Practise in a plain editor**, without autocomplete, before your OAs. Some platforms' editors only highlight syntax.
-* Know your **imports** by heart: `java.util.*` and `java.io.*` cover everything in this handbook.
-* Have **FastReader** (Ch 3 §2.2) memorised; rewrite it from memory now and then. For stub-style platforms, it's not needed.
+* Know your **imports** by heart: `bufio`, `fmt`, `os`, `slices`, `cmp`, `math`, `strings`, `strconv` and `container/heap` cover almost everything in this handbook. An unused import is a compile error in Go, so add each one only when you use it.
+* Have the **buffered input/output skeleton** (Ch 3 §2–3) and the **`Heap` type** (Ch 4 §4) memorised; rewrite them from memory now and then. For stub-style platforms, the skeleton isn't needed, but `Heap` still is.
 * Decide in advance what you'll do if the platform allows a local IDE: test there, then paste back. If it doesn't, the plain-editor drills (§8) are what make that comfortable.
 
 **The night before:** no new topics. Re-read your log's signal lines for your three weakest chapters.
@@ -91,15 +91,15 @@ Run this list **before every submission**. It takes about 60 seconds and catches
 
 | Check | The bug it catches |
 | :--- | :--- |
-| **Overflow:** products, sums of many values, counts of pairs. Is anything near 2·10⁹? | `int` wraparound (Ch 3) |
+| **Overflow:** products, sums of many values, counts of pairs. Is anything near 9·10¹⁸, or stored in an `int32`? | Silent wraparound (Ch 3 §9) |
 | **Edge sizes:** n = 0, n = 1, all elements equal, the maximum n | Empty loops, index −1, off-by-one at the end |
 | **Negative values, zeros, duplicates** | Wrong comparisons; a sliding window that assumed positives |
 | **Division and mod:** integer division rounding, `%` of a negative number, mod after subtraction | `(a − b) % M < 0` (Ch 18) |
 | **The output format:** spaces vs newlines, trailing spaces, upper/lower case, "−1" vs "NO" | A correct answer marked wrong |
-| **Multiple test cases:** is every static array and counter **reset** between tests? | State leaking from test 1 into test 2 |
+| **Multiple test cases:** is every package-level slice, map and counter **reset** between tests? | State leaking from test 1 into test 2 |
 | **Reading:** is the whole input consumed, in the right order? | Misaligned reads after a skipped line |
 | **Complexity at the maximum n:** recompute it with the real numbers (Ch 2 §8) | Time limit exceeded on the big tests |
-| **Recursion depth** at the maximum n | `StackOverflowError` on a path-shaped input (Ch 3 §16) |
+| **Recursion depth** at the maximum n | Memory use on a path-shaped input: Go's stack grows, but depth isn't free (Ch 3 §16) |
 | **Debug output removed** | Extra lines in the output |
 
 ---
@@ -119,8 +119,8 @@ In a local IDE, this takes 5–7 minutes and finds almost every wrong-answer bug
 | :--- | :--- |
 | Wrong answer on early tests | A misread statement: reread it, slowly, against your restatement |
 | Wrong answer on late tests only | Overflow, an edge case at large n, or a greedy that fails on some structure |
-| Time limit on late tests | Wrong complexity, `HashMap` with boxed keys in a hot loop, slow input or output (use FastReader and a StringBuilder), string concatenation in a loop |
-| Runtime error | An index out of bounds at an edge size, recursion depth, or a null from a map lookup |
+| Time limit on late tests | Wrong complexity, a map in a hot loop where a slice would do, unbuffered input or output (use `bufio`), string concatenation in a loop |
+| Runtime error | An index out of bounds at an edge size, a write to a `nil` map, or a `nil` pointer |
 | Memory limit | An n × n table where n is 10⁵: roll the DP (Ch 27), or store less |
 
 ---
@@ -128,18 +128,18 @@ In a local IDE, this takes 5–7 minutes and finds almost every wrong-answer bug
 ## 7. Platform notes
 
 Platforms differ in their editors and scoring, and change both over time, so treat these as things to **check**, not facts to rely on:
-* **Stub vs full program.** Some give a function to complete with the parsing done for you; others give an empty `main`. Check whether you may change the class name or the method signature (usually not).
+* **Stub vs full program.** Some give a function to complete with the parsing done for you; others give an empty `main`. Check whether you may change the function signature (usually not).
 * **Custom input.** Most let you run your code on input you type. Use it for the tiny and edge cases before submitting.
 * **Submission limits and penalties.** Some count every submission, some only the last. Read the instructions.
 * **Scoring.** By tests passed, by correctness and performance separately, or including time. If performance is scored separately, a correct but slow solution still earns its correctness share, which is another reason to submit the brute force first.
-* **Language version.** Older Java versions lack some newer methods and syntax (records, `var`, `List.of`). If the platform's Java is old, avoid them; Ch 3 §18 lists what to check.
+* **Language version.** Older Go versions lack newer features: generics need Go 1.18; `min`, `max`, `clear`, `slices` and `maps` need 1.21; `for i := range n` needs 1.22. If the platform's Go is old, avoid them; Ch 3 §18 lists what to check.
 
 ---
 
 ## 8. Plain-editor drills
 
 Before your OAs, in an editor with no autocomplete and a 10-minute timer each, write from memory and run:
-* FastReader plus a program that reads T test cases of an array and prints their sums;
+* the buffered input/output skeleton plus a program that reads T test cases of an array and prints their sums;
 * BFS on a grid, Dijkstra with a priority queue, and DSU;
 * binary search on the answer, with its feasibility function;
 * a Fenwick tree *(S)*, and a 1D DP with reconstruction.

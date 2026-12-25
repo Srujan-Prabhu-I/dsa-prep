@@ -18,7 +18,7 @@ Companies word their rubrics differently, but almost all of them assess these fi
 | **Understanding** | Restates the problem; asks the questions that matter; works an example | Starts coding from a misreading |
 | **Problem solving** | Brute force first, names the bottleneck, derives the better approach with a reason | Jumps to a memorised solution and can't explain it |
 | **Correctness** | States why the approach works, and checks a counterexample | "I think it works" |
-| **Code** | Clear names, small helpers, handles edges, idiomatic Java | One long method, cryptic variables, dead code |
+| **Code** | Clear names, small helpers, handles edges, idiomatic Go | One long function, cryptic variables, dead code |
 | **Verification** | Traces the code on an example, tests edge cases, finds their own bugs | Declares it done; the interviewer finds the bug |
 
 **Communication** runs through all five rows. It isn't a separate act: it's how the interviewer sees the other four.
@@ -49,7 +49,7 @@ A typical slot: about 5 minutes of introductions, 35 of problem, and 5 for your 
 
 Ask only the questions whose answers change your solution. The constraints usually decide the approach (Ch 38 §2), so start there:
 * **Sizes:** "How large can n get?" "How many queries?"
-* **Values:** "Can values be negative? Zero? How large?" (This decides between a sliding window and prefix sums, and between `int` and `long`.)
+* **Values:** "Can values be negative? Zero? How large?" (This decides between a sliding window and prefix sums, and tells you whether a product can pass 64 bits.)
 * **Duplicates:** "Can there be repeated values?" "Are the IDs unique?"
 * **Shape:** "Is the input sorted?" "Is the graph connected? Directed?" "Can the tree be unbalanced?"
 * **Output:** "If there are several answers, any one?" "What should I return if there's none?"
@@ -80,10 +80,10 @@ A script that follows Appendix C's protocol:
 
 ## 5. Code
 
-* **Structure first.** Write the method signature and the main loop, then fill in the helpers. Name the helpers by what they compute (`firstGreater`, `isFeasible`).
+* **Structure first.** Write the function signature and the main loop, then fill in the helpers. Name the helpers by what they compute (`firstGreater`, `isFeasible`).
 * **Names that carry meaning:** `left`, `windowSum`, `best`, `prefixCount`. Not `a`, `t`, `tmp2`.
 * **Edge cases** you listed in §3: handle them at the top, or explain why the general code already handles them.
-* **Idiomatic Java:** `ArrayDeque` for stacks and queues, `Map.getOrDefault` and `merge`, `Integer.compare` in comparators (Ch 3–4). Interviewers notice `Stack` and `a - b` comparators.
+* **Idiomatic Go:** slices for stacks and queues, `count[x]++` on a map, the `v, ok :=` form when "missing" matters, `cmp.Compare` in comparators, early returns instead of nested `else` (Ch 3–4). Interviewers notice hand-written `max` functions and `a - b` comparators.
 * **Keep talking, briefly.** Say what each block is for as you start it: "Now the shrinking step: while the window is invalid, move left."
 * **Don't optimise prematurely.** Clean O(n log n) beats a tangled O(n) unless O(n) was asked for.
 * **If you realise mid-code that the approach is wrong,** stop and say so. Explain the counterexample, and go back to the approach phase. Discovering it yourself is good evidence; hiding it isn't.
