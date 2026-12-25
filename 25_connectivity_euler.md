@@ -105,7 +105,7 @@ func criticalConnections(n int, connections [][]int) [][]int {
 
 That's **O(V + E)**. Skip the parent **edge** by id, not the parent **vertex**: if there are two parallel edges between u and its parent, the second one is a genuine back edge, and neither edge is a bridge.
 
-**Recursion depth** can reach V, which is 10⁵ here. LeetCode's environment usually copes. In an OA, run the solver in a thread with a big stack (Ch 3 §16), or rewrite the DFS with an explicit stack of (vertex, next-edge index).
+**Recursion depth** can reach V, which is 10⁵ here. Go's growing stack handles that (Ch 3 §16). If memory is tight, or in Java or Python, rewrite the DFS with an explicit stack of (vertex, next-edge index).
 
 ---
 

@@ -70,7 +70,7 @@ func main() {
 func solve(a []int) int { return 0 }
 ```
 
-**When:** every stdin/stdout OA and CSES problem. Space-separated output: `fmt.Fprint(out, x, " ")` in a loop, never `fmt.Println(slice)`, which prints brackets. More than about 10⁶ numbers: use the `FastReader` of Ch 3 §2.2.
+**When:** every stdin/stdout OA and CSES problem. Space-separated output: `fmt.Fprint(out, x, " ")` in a loop, never `fmt.Println(slice)`, which prints brackets. More than about 10⁶ numbers: use the `FastReader` of Ch 3 §21.1.
 
 ## A2 · Rooting a tree without recursion (Ch 31 §0)
 

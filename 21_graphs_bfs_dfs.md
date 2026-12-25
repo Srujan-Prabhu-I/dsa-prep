@@ -89,7 +89,7 @@ func adjacencyMatrix(n int, edges [][]int, directed bool) [][]bool {
 }
 ```
 
-(Weighted graphs store a small struct, `type edge struct{ to, w int }`, in the lists. Input is often 1-indexed, so subtract 1 on reading, as in Ch 3 §2.3.)
+(Weighted graphs store a small struct, `type edge struct{ to, w int }`, in the lists. Input is often 1-indexed, so subtract 1 on reading, as in Ch 3 §21.2.)
 
 ### 0.3 Breadth-first search: layer by layer
 

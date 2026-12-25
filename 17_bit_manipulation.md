@@ -1,6 +1,6 @@
 # Chapter 17 — Bit Manipulation
 
-> **Part III** · Prerequisites: Ch 2 §5 (counting subsets), Ch 3 §12 (Go's shift rules), Ch 7, Ch 12 §4 (contribution)
+> **Part III** · Prerequisites: Ch 2 §5 (counting subsets), Ch 3 §21.5 (Go's shift rules), Ch 7, Ch 12 §4 (contribution)
 > **Problems:** 6 worked (1 ★) · 8 practice · 3 stretch
 
 A Go `int` is 64 yes/no switches. Bit manipulation means working on those switches directly. That gives you three things: **compact sets** (a set of up to 64 small items fits in one integer, and union or intersection is one instruction), **algebraic tricks** (XOR cancels pairs; `x & −x` isolates the lowest set bit), and a powerful way of thinking, which is to **handle each bit position independently**. The last one is the important one, because many problems about sums, ANDs, ORs or XORs of numbers fall apart into 32 (or 64) easy problems once you look at one bit at a time.
@@ -38,7 +38,7 @@ check:      0000 0101 + 1111 1011 = 1 0000 0000 → the 9th bit falls off, leavi
 
 Two consequences:
 * **The top bit is the sign bit** (bit 63 of an `int`, bit 31 of an `int32`). It's 1 for every negative number.
-* `int` ranges from −2⁶³ to 2⁶³ − 1, so **`math.MinInt` has no positive twin** (Ch 3 §9). Its negation is itself.
+* `int` ranges from −2⁶³ to 2⁶³ − 1, so **`math.MinInt` has no positive twin** (Ch 3 §21.3). Its negation is itself.
 
 ### 0.3 The operators
 
@@ -52,7 +52,7 @@ Two consequences:
 | `a >> k` | shift right, copying the sign bit = divide by 2ᵏ, rounding *down* | — |
 | `a &^ b` | clear in `a` every bit that is 1 in `b` ("and not") | `0100` |
 
-The Go rules from Ch 3 §12 apply. Shifting an `int` by 64 or more gives 0 (or −1 for `>>` of a negative number); there's no wrap-around. A right shift that fills with 0 needs an unsigned type: `uint(a) >> k`. In Go `&`, `<<` and `>>` bind as tightly as `*`, so `x&1 == 0` means what it looks like. In Java and C it doesn't, so use parentheses there: `(x & 1) == 0`.
+The Go rules from Ch 3 §21.5 apply. Shifting an `int` by 64 or more gives 0 (or −1 for `>>` of a negative number); there's no wrap-around. A right shift that fills with 0 needs an unsigned type: `uint(a) >> k`. In Go `&`, `<<` and `>>` bind as tightly as `*`, so `x&1 == 0` means what it looks like. In Java and C it doesn't, so use parentheses there: `(x & 1) == 0`.
 
 ### 0.4 The idioms
 

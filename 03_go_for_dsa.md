@@ -1,16 +1,17 @@
 # Chapter 3 — Go for DSA: Essentials and Traps
 
 > **Part 0** · Prerequisites: basic Go (variables, loops, `if`, functions, structs) · Used by: every chapter
-> **Problems:** 2 worked · 22-item predict-the-output lab · 3 practice · 2 stretch
+> **Problems:** 2 worked · 22-item predict-the-output lab · 3 practice · 2 stretch (Pow and the stretch problems are in §21)
 
 This chapter covers the Go you need for DSA, and the places where Go **silently** gives a wrong answer: no panic, no warning, just a wrong value that fails one hidden test out of fifty. Those bugs cost more OA points than wrong algorithms do. The aim is that from Ch 5 on, every mistake you make is a mistake of reasoning, never of language.
 
 * **Part A — Essentials (§1–§8):** program shapes, input/output, types, slices, strings, functions, generics.
-* **Part B — Where Go silently goes wrong (§9–§16):** overflow, division, floating point, bits, equality, comparators, map keys, recursion depth.
+* **Part B — Where Go silently goes wrong (§9–§16):** overflow, division, floating point, equality, comparators, map keys, recursion depth.
+* **Look up later (§21):** rare cases and competitive-programming extras. **Skip it on the first read.**
 
 The containers (slices as lists, stacks and queues, heaps, maps, ordered maps) get their own chapter, Ch 4.
 
-The code in this book sticks to features available in **Go 1.22**, because coding platforms are often a few versions behind the newest release. §18 lists the features to check before you rely on them.
+The code in this book sticks to features available in **Go 1.22**, because coding platforms are often a few versions behind the newest release. §21.7 lists the features to check before you rely on them.
 
 ---
 
@@ -72,36 +73,11 @@ fmt.Fscan(in, &n, &word) // several at once
 
 > **Never read straight from `os.Stdin`.** `fmt.Scan(&n)` works, but it is unbuffered: it asks the operating system for one byte at a time, and 10⁵ numbers can already be too slow. Always wrap `os.Stdin` in a `bufio.NewReader` and use `fmt.Fscan`.
 
-With the buffer, `Fscan` is comfortable up to a few times 10⁵ numbers. Around 10⁶, use the faster reader below.
+With the buffer, `Fscan` is comfortable up to a few times 10⁵ numbers. Around 10⁶, use the faster reader in §21.1.
 
-### 2.2 `FastReader`: for large inputs
+### 2.2 Very large inputs
 
-`bufio.Scanner` can split its input into words, and `strconv.Atoi` turns a word into a number. Together they are several times faster than `Fscan`. Memorise this type; rebuilding it from a blank file is an exit-gate item.
-
-```go
-type FastReader struct{ sc *bufio.Scanner }
-
-func NewFastReader(r io.Reader) *FastReader {
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 1<<16), 1<<25) // allow tokens up to 32 MB; the default limit is 64 KB
-	sc.Split(bufio.ScanWords)             // tokens are separated by any whitespace
-	return &FastReader{sc}
-}
-
-// Next returns the next token, or false at the end of the input.
-func (f *FastReader) Next() (string, bool) {
-	ok := f.sc.Scan()
-	return f.sc.Text(), ok
-}
-
-func (f *FastReader) Int() int {
-	f.sc.Scan()
-	x, _ := strconv.Atoi(f.sc.Text())
-	return x
-}
-```
-
-> **The 64 KB trap.** Without the `sc.Buffer` line, a `Scanner` stops with an error at any single token longer than 64 KB. `Scan()` just returns `false`, so a string of 10⁵ characters silently reads as empty.
+For about 10⁶ values or more, there is a faster reader in §21.1. You don't need it now.
 
 ### 2.3 The input formats you'll meet
 
@@ -142,42 +118,9 @@ for r := range board {
 	fmt.Fscan(in, &row)
 	board[r] = []byte(row)
 }
-
-// (e) a line that contains spaces (a sentence, a name)
-sentence, _ := in.ReadString('\n')
-sentence = strings.TrimSpace(sentence)
-
-// (f) read numbers until the input ends
-for {
-	var x int
-	if _, err := fmt.Fscan(in, &x); err != nil {
-		break // end of input
-	}
-	// ...
-}
-
-// (g) an edge list with 1-indexed vertices: convert to 0-indexed immediately
-var vertices, edges int
-fmt.Fscan(in, &vertices, &edges)
-for i := 0; i < edges; i++ {
-	var u, v int
-	fmt.Fscan(in, &u, &v)
-	u, v = u-1, v-1
-	// add edge u-v
-}
-
-// (h) an array written as "[1, 2, 3]" on one line (some company OAs)
-raw, _ := in.ReadString('\n')
-raw = strings.Trim(strings.TrimSpace(raw), "[]") // "1, 2, 3"
-parsed := []int{}
-for _, part := range strings.Split(raw, ",") {
-	if x, err := strconv.Atoi(strings.TrimSpace(part)); err == nil {
-		parsed = append(parsed, x)
-	}
-}
 ```
 
-> **The leftover-newline trap.** `Fscan` reads the number but leaves the newline after it. If a sentence (format (e) or (h)) comes after a number, the first `ReadString('\n')` returns only that leftover line end. Call it once to throw away the rest of the line, then read the sentence.
+Four rarer formats (sentences, reading to the end of the input, edge lists, `[1, 2, 3]` on one line) are in §21.2.
 
 ## 3. Writing output
 
@@ -245,7 +188,7 @@ func solve(a []int) int {
 }
 ```
 
-Keep `solve` separate from the I/O. It lets you test `solve` directly, and that is exactly what the stress harness in Ch 5 does. For very large inputs, swap `Fscan` for the `FastReader` of §2.2.
+Keep `solve` separate from the I/O. It lets you test `solve` directly, and that is exactly what the stress harness in Ch 5 does. For very large inputs, swap `Fscan` for the `FastReader` of §21.1.
 
 ### Worked J0 · [CSES Weird Algorithm](https://cses.fi/problemset/task/1068)
 
@@ -517,9 +460,7 @@ gap := x - y             // 254, not -2: a byte can't be negative
 fixed := int(x) - int(y) // -2
 ```
 
-4. **Unsigned numbers never go below zero.** `for i := uint(5); i >= 0; i--` never ends. `len()` returns an `int`, so `len(a) - 1` is safely `-1` for an empty slice.
-5. **`math.MinInt` has no positive twin:** negating it gives `math.MinInt` again.
-6. **Problems that say "32-bit integer".** The result must be checked against `math.MaxInt32` and `math.MinInt32` yourself, because Go's `int` won't wrap there. See Worked J1.
+4. **Problems that say "32-bit integer".** The result must be checked against `math.MaxInt32` and `math.MinInt32` yourself, because Go's `int` won't wrap there. See Worked J1.
 
 For a guard like "is `a * b > limit`?" with positive values that might overflow, test `a > limit/b` instead.
 
@@ -564,28 +505,11 @@ A `float64` has about 15–16 significant decimal digits and can't represent mos
 * **Never compare floats with `==`.** Use `math.Abs(x-y) < 1e-9`. For large magnitudes, use a relative tolerance.
 * **Avoid floats when integers will do.** To compare fractions `a/b < c/d` with `b, d > 0`, compare `a*d < c*b`. For slopes, store the reduced pair `(dy / g, dx / g)` (Ch 7, Max Points on a Line).
 * **`math.Pow` takes and returns `float64`.** Don't use it for integer powers like 10¹⁸, because large results lose precision. Multiply in a loop, or use fast power (Ch 18).
-* **Integer square root:** `math.Sqrt` can be off by one for large inputs. Correct it:
-
-  ```go
-  r := int(math.Sqrt(float64(x))) // x up to ~10^18
-  for r*r > x {
-  	r--
-  }
-  for (r+1)*(r+1) <= x {
-  	r++
-  }
-  ```
 * `math.Floor`, `math.Ceil` and `math.Round` return `float64`. `math.Round` rounds halves **away from zero** (`math.Round(-2.5)` is `-3`).
 
 ## 12. Bits and shifts: the Go-specific parts
 
-Ch 17 covers bit manipulation properly. These are the parts where Go itself surprises people:
-
-* **Shifting too far gives 0**, not a wrap-around: for an `int` variable `x`, `x << 64 == 0`. Shifting by a negative amount panics.
-* **`>>` copies the sign bit for signed types** and shifts in zeros for unsigned types. There is no `>>>`: convert first, `uint32(x) >> k`.
-* **Precedence is friendlier than in C or Java.** `&` and `<<` bind as tightly as `*`, so `x&1 == 0` means `(x&1) == 0`, and `1<<n - 1` means `(1<<n) - 1`. Note that Java and C++ read that last one as `1 << (n-1)`.
-* **`^` is both XOR and NOT:** `a ^ b` is XOR, and `^a` flips every bit (other languages write `~a`). **`a &^ b`** clears in `a` the bits that are set in `b`.
-* Useful functions, all in `math/bits` and all on unsigned types: `bits.OnesCount(uint(x))`, `bits.TrailingZeros(uint(x))`, `bits.Len(uint(x))`. `strconv.FormatInt(int64(x), 2)` prints the binary form.
+Only needed for bit problems, so it is in §21.5. Read it together with Ch 17.
 
 ## 13. Equality
 
@@ -683,33 +607,13 @@ func reverse(x int) int {
 }
 ```
 
-**Without 64-bit integers,** check *before* each step that `result * 10 + digit` will stay in range. `math.MaxInt32 = 2147483647`, so `MaxInt32 / 10 = 214748364` with last digit 7. `math.MinInt32 = -2147483648`, so `MinInt32 / 10 = -214748364` (truncated toward zero) with last digit −8.
-
-```go
-func reverse32(x int32) int32 {
-	var result int32
-	for x != 0 {
-		digit := x % 10 // in [-9, 9], same sign as x
-		x /= 10
-		if result > math.MaxInt32/10 || (result == math.MaxInt32/10 && digit > 7) {
-			return 0
-		}
-		if result < math.MinInt32/10 || (result == math.MinInt32/10 && digit < -8) {
-			return 0
-		}
-		result = result*10 + digit // proven in range by the two checks
-	}
-	return result
-}
-```
-
-The technique here, **guarding the next operation instead of detecting overflow afterwards**, also solves String to Integer (atoi) and Divide Two Integers in the practice set.
+The interview twist, without 64-bit integers, is in §21.6.
 
 ---
 
 ## 17. Predict-the-output lab
 
-For each snippet, write down the exact output (or "compile error" / the panic) **before** running it.
+For each snippet, write down the exact output (or "compile error" / the panic) **before** running it. Snippets 5, 6 and 7 use §21, so skip them the first time.
 
 ```go
 /* 1 */  var a int32 = 1_000_000; b := int64(a * a); fmt.Println(b)
@@ -744,9 +648,9 @@ For each snippet, write down the exact output (or "compile error" / the panic) *
 | 2 | `1000000000000` | Converted first, so the multiplication is 64-bit |
 | 3 | `-3 -1` | Truncation toward zero; `%` takes the dividend's sign (§10) |
 | 4 | `2` | The non-negative remainder idiom (§10) |
-| 5 | `-2147483648` | The smallest value has no positive twin (§9) |
-| 6 | `0 4611686018427387904` | Shifting an `int` by 64 or more gives 0 (§12) |
-| 7 | `7` | `<<` binds tighter than `-` in Go: `(1<<3) - 1`. In Java it's 4 (§12) |
+| 5 | `-2147483648` | The smallest value has no positive twin (§21.3) |
+| 6 | `0 4611686018427387904` | Shifting an `int` by 64 or more gives 0 (§21.5) |
+| 7 | `7` | `<<` binds tighter than `-` in Go: `(1<<3) - 1`. In Java it's 4 (§21.5) |
 | 8 | `195` | Characters are numbers: 97 + 98 |
 | 9 | `ab 97` | `+` joins strings; a lone character prints as its code |
 | 10 | `97 a bc` | `s[0]` is a `byte`, so it prints as a number (§6) |
@@ -768,16 +672,7 @@ For each snippet, write down the exact output (or "compile error" / the panic) *
 
 ## 18. Version check for OA platforms
 
-| Feature | Needs Go |
-| :--- | :-: |
-| Generics (`func f[T any]`) | 1.18 |
-| Built-in `min`, `max`, `clear`; packages `slices`, `maps`, `cmp` | 1.21 |
-| `for i := range n` over an integer; `cmp.Or`; a fresh loop variable per iteration | 1.22 |
-| `slices.Sorted`, `slices.Collect`, `maps.Keys` as an iterator | 1.23 *(not used in this book)* |
-
-Print `runtime.Version()` on an unfamiliar platform before you start. If it shows something older than 1.21, use `sort.Slice` and `sort.Ints` instead of the `slices` package, write your own `min` and `max`, and write `for i := 0; i < n; i++`. Below 1.18, write the heap template (Ch 4 §4) for one concrete type instead of `T`.
-
-> **The loop-variable trap in old Go.** Before 1.22, all iterations of a `for` loop shared **one** variable, so closures and `&x` taken in a loop all saw its last value. On an old platform, write `x := x` at the top of the loop body.
+Only needed when a platform runs an old Go. The table is in §21.7.
 
 ---
 
@@ -785,24 +680,20 @@ Print `runtime.Version()` on an unfamiliar platform before you start. If it show
 
 Easiest first. Each problem exercises a trap from this chapter, and the key names it.
 
-1. **[Sqrt(x)](https://leetcode.com/problems/sqrtx/)** *(Easy)*
-2. **[Pow(x, n)](https://leetcode.com/problems/powx-n/)** *(Medium)*
-3. **[String to Integer (atoi)](https://leetcode.com/problems/string-to-integer-atoi/)** *(Medium)*
+1. **[Sqrt(x)](https://leetcode.com/problems/sqrtx/)** *(Easy; uses binary search, so leave it until Ch 10 if that is new to you)*
+2. **[String to Integer (atoi)](https://leetcode.com/problems/string-to-integer-atoi/)** *(Medium)*
 
-**Stretch:** **[Divide Two Integers](https://leetcode.com/problems/divide-two-integers/)** *(Medium)* · **[Fraction to Recurring Decimal](https://leetcode.com/problems/fraction-to-recurring-decimal/)** *(Medium)*
+Pow(x, n) and the two stretch problems are in §21.8.
 
 <details><summary>Nudges</summary>
 
 1. Sqrt: binary search on the answer. How big can `mid * mid` get, and does it fit in your type?
-2. Pow: multiplying |n| times is too slow (|n| can be 2·10⁹). Halve the exponent instead: xⁿ = (x · x)^(n/2) when n is even, and x · (x · x)^(n/2) when n is odd, so about log₂ |n| ≈ 31 steps (Ch 18 §4 proves and generalises this "fast power"). For negative n, work with 1 / x and |n|.
-3. atoi: skip spaces, read an optional sign, read digits, and clamp to the 32-bit range **inside** the loop. The input can have 200 digits, so waiting until the end overflows even 64 bits.
-4. Stretch, Divide: the only answer outside the 32-bit range is `-2³¹ / -1`. Then subtract doubled multiples of the divisor.
-5. Stretch, Fraction: work with absolute values and handle the sign separately. Store each remainder's position in the output in a map (Ch 4 §5) so you can tell where the repetition starts.
+2. atoi: skip spaces, read an optional sign, read digits, and clamp to the 32-bit range **inside** the loop. The input can have 200 digits, so waiting until the end overflows even 64 bits.
 </details>
 
 <details><summary>Key</summary>
 
-Sqrt → bound `mid * mid` (§9) · Pow → halve the exponent · atoi → J1 guarded accumulation · Divide → J1 edge case `-2³¹ / -1` · Fraction → signs (§10) + hashing remainders
+Sqrt → bound `mid * mid` (§9) · atoi → J1 guarded accumulation
 </details>
 
 ### Solutions
@@ -835,35 +726,7 @@ func mySqrt(x int) int {
 
 </details>
 
-<details><summary>Solution 2 · Pow(x, n)</summary>
-
-**Idea.** Fast power. Each loop step halves the exponent: if it is odd, one `x` goes into the result; then the base is squared. That is xⁿ = (x · x)^(n/2), times one extra `x` when n is odd, so about 31 steps instead of 2·10⁹. A negative exponent becomes a positive one with base `1 / x`.
-
-```go
-func myPow(x float64, n int) float64 {
-	if n < 0 {
-		x = 1 / x // x^(-n) = (1/x)^n
-		n = -n    // safe: |n| <= 2^31 fits easily in a 64-bit int
-	}
-	result := 1.0
-	for n > 0 {
-		if n%2 == 1 {
-			result *= x // odd exponent: take one x out
-		}
-		x *= x // x^n = (x·x)^(n/2)
-		n /= 2
-	}
-	return result
-}
-```
-
-**Complexity:** O(log |n|) time, O(1) space.
-
-**Trap:** Forgetting to make `n` positive: `n%2` is `-1` for a negative odd `n` and the loop condition fails at once, so the answer would be 1. In a 32-bit language, negating `n = -2³¹` overflows as well; mention it in an interview. Test `myPow(1.0, -2147483648)` → 1 and `myPow(2.0, -2147483648)` → 0.
-
-</details>
-
-<details><summary>Solution 3 · String to Integer (atoi)</summary>
+<details><summary>Solution 2 · String to Integer (atoi)</summary>
 
 **Idea.** Three plain steps: skip the spaces, read one optional sign, read digits until the first non-digit. After each digit, check whether the magnitude has passed the 32-bit limit. If it has, clamp at once.
 
@@ -902,7 +765,205 @@ func myAtoi(s string) int {
 
 </details>
 
-<details><summary>Solution Stretch 1 · Divide Two Integers</summary>
+---
+
+## 20. Ready to move on when
+
+- [ ] I score at least 17 of 19 on the lab (§17, without snippets 5, 6 and 7) without running anything.
+- [ ] I can write the **OA skeleton** (§3.1) from a blank file in under 5 minutes, compiling first try.
+- [ ] I can explain, without notes, what goes wrong with each of these: `int64(a * b)` on `int32` values · `b := a[:2]; b = append(b, x)` · saving `cur` instead of `slices.Clone(cur)` · `x%2 == 1` for odd · `best := …` inside an `if` · package-level memo tables on LeetCode.
+
+---
+
+## 21. Look up later
+
+Nothing here is needed to start DSA. Skip it on the first read, and come back when a problem sends you.
+
+### 21.1 `FastReader`: for very large inputs
+
+`bufio.Scanner` can split its input into words, and `strconv.Atoi` turns a word into a number. Together they are several times faster than `Fscan`. You don't need to memorise it; copy it from here when an input is really that large.
+
+```go
+type FastReader struct{ sc *bufio.Scanner }
+
+func NewFastReader(r io.Reader) *FastReader {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 1<<16), 1<<25) // allow tokens up to 32 MB; the default limit is 64 KB
+	sc.Split(bufio.ScanWords)             // tokens are separated by any whitespace
+	return &FastReader{sc}
+}
+
+// Next returns the next token, or false at the end of the input.
+func (f *FastReader) Next() (string, bool) {
+	ok := f.sc.Scan()
+	return f.sc.Text(), ok
+}
+
+func (f *FastReader) Int() int {
+	f.sc.Scan()
+	x, _ := strconv.Atoi(f.sc.Text())
+	return x
+}
+```
+
+> **The 64 KB trap.** Without the `sc.Buffer` line, a `Scanner` stops with an error at any single token longer than 64 KB. `Scan()` just returns `false`, so a string of 10⁵ characters silently reads as empty.
+
+### 21.2 More input formats
+
+These continue the list in §2.3, with the same reader `in`.
+
+```go
+// (e) a line that contains spaces (a sentence, a name)
+sentence, _ := in.ReadString('\n')
+sentence = strings.TrimSpace(sentence)
+
+// (f) read numbers until the input ends
+for {
+	var x int
+	if _, err := fmt.Fscan(in, &x); err != nil {
+		break // end of input
+	}
+	// ...
+}
+
+// (g) an edge list with 1-indexed vertices: convert to 0-indexed immediately
+var vertices, edges int
+fmt.Fscan(in, &vertices, &edges)
+for i := 0; i < edges; i++ {
+	var u, v int
+	fmt.Fscan(in, &u, &v)
+	u, v = u-1, v-1
+	// add edge u-v
+}
+
+// (h) an array written as "[1, 2, 3]" on one line (some company OAs)
+raw, _ := in.ReadString('\n')
+raw = strings.Trim(strings.TrimSpace(raw), "[]") // "1, 2, 3"
+parsed := []int{}
+for _, part := range strings.Split(raw, ",") {
+	if x, err := strconv.Atoi(strings.TrimSpace(part)); err == nil {
+		parsed = append(parsed, x)
+	}
+}
+```
+
+> **The leftover-newline trap.** `Fscan` reads the number but leaves the newline after it. If a sentence (format (e) or (h)) comes after a number, the first `ReadString('\n')` returns only that leftover line end. Call it once to throw away the rest of the line, then read the sentence.
+
+### 21.3 Two rare overflow cases
+
+1. **Unsigned numbers never go below zero.** `for i := uint(5); i >= 0; i--` never ends. `len()` returns an `int`, so `len(a) - 1` is safely `-1` for an empty slice.
+2. **`math.MinInt` has no positive twin:** negating it gives `math.MinInt` again.
+
+### 21.4 Exact integer square root
+
+**Integer square root:** `math.Sqrt` can be off by one for large inputs. Correct it:
+
+```go
+r := int(math.Sqrt(float64(x))) // x up to ~10^18
+for r*r > x {
+	r--
+}
+for (r+1)*(r+1) <= x {
+	r++
+}
+```
+
+### 21.5 Bits and shifts: the Go-specific parts
+
+Ch 17 covers bit manipulation properly. These are the parts where Go itself surprises people:
+
+* **Shifting too far gives 0**, not a wrap-around: for an `int` variable `x`, `x << 64 == 0`. Shifting by a negative amount panics.
+* **`>>` copies the sign bit for signed types** and shifts in zeros for unsigned types. There is no `>>>`: convert first, `uint32(x) >> k`.
+* **Precedence is friendlier than in C or Java.** `&` and `<<` bind as tightly as `*`, so `x&1 == 0` means `(x&1) == 0`, and `1<<n - 1` means `(1<<n) - 1`. Note that Java and C++ read that last one as `1 << (n-1)`.
+* **`^` is both XOR and NOT:** `a ^ b` is XOR, and `^a` flips every bit (other languages write `~a`). **`a &^ b`** clears in `a` the bits that are set in `b`.
+* Useful functions, all in `math/bits` and all on unsigned types: `bits.OnesCount(uint(x))`, `bits.TrailingZeros(uint(x))`, `bits.Len(uint(x))`. `strconv.FormatInt(int64(x), 2)` prints the binary form.
+
+### 21.6 Reverse Integer without 64-bit integers
+
+This is the interview twist of Worked J1.
+
+**Without 64-bit integers,** check *before* each step that `result * 10 + digit` will stay in range. `math.MaxInt32 = 2147483647`, so `MaxInt32 / 10 = 214748364` with last digit 7. `math.MinInt32 = -2147483648`, so `MinInt32 / 10 = -214748364` (truncated toward zero) with last digit −8.
+
+```go
+func reverse32(x int32) int32 {
+	var result int32
+	for x != 0 {
+		digit := x % 10 // in [-9, 9], same sign as x
+		x /= 10
+		if result > math.MaxInt32/10 || (result == math.MaxInt32/10 && digit > 7) {
+			return 0
+		}
+		if result < math.MinInt32/10 || (result == math.MinInt32/10 && digit < -8) {
+			return 0
+		}
+		result = result*10 + digit // proven in range by the two checks
+	}
+	return result
+}
+```
+
+The technique here, **guarding the next operation instead of detecting overflow afterwards**, also solves String to Integer (atoi) and Divide Two Integers in the practice set.
+
+### 21.7 Version check for OA platforms
+
+| Feature | Needs Go |
+| :--- | :-: |
+| Generics (`func f[T any]`) | 1.18 |
+| Built-in `min`, `max`, `clear`; packages `slices`, `maps`, `cmp` | 1.21 |
+| `for i := range n` over an integer; `cmp.Or`; a fresh loop variable per iteration | 1.22 |
+| `slices.Sorted`, `slices.Collect`, `maps.Keys` as an iterator | 1.23 *(not used in this book)* |
+
+Print `runtime.Version()` on an unfamiliar platform before you start. If it shows something older than 1.21, use `sort.Slice` and `sort.Ints` instead of the `slices` package, write your own `min` and `max`, and write `for i := 0; i < n; i++`. Below 1.18, write the heap template (Ch 4 §4) for one concrete type instead of `T`.
+
+> **The loop-variable trap in old Go.** Before 1.22, all iterations of a `for` loop shared **one** variable, so closures and `&x` taken in a loop all saw its last value. On an old platform, write `x := x` at the top of the loop body.
+
+### 21.8 Three more practice problems
+
+1. **[Pow(x, n)](https://leetcode.com/problems/powx-n/)** *(Medium; easier after Ch 18 §4)*
+2. **[Divide Two Integers](https://leetcode.com/problems/divide-two-integers/)** *(Medium, stretch)*
+3. **[Fraction to Recurring Decimal](https://leetcode.com/problems/fraction-to-recurring-decimal/)** *(Medium, stretch)*
+
+<details><summary>Nudges</summary>
+
+1. Pow: multiplying |n| times is too slow (|n| can be 2·10⁹). Halve the exponent instead: xⁿ = (x · x)^(n/2) when n is even, and x · (x · x)^(n/2) when n is odd, so about log₂ |n| ≈ 31 steps (Ch 18 §4 proves and generalises this "fast power"). For negative n, work with 1 / x and |n|.
+2. Divide: the only answer outside the 32-bit range is `-2³¹ / -1`. Then subtract doubled multiples of the divisor.
+3. Fraction: work with absolute values and handle the sign separately. Store each remainder's position in the output in a map (Ch 4 §5) so you can tell where the repetition starts.
+</details>
+
+<details><summary>Key</summary>
+
+Pow → halve the exponent · Divide → J1 edge case `-2³¹ / -1` · Fraction → signs (§10) + hashing remainders
+</details>
+
+<details><summary>Solution 1 · Pow(x, n)</summary>
+
+**Idea.** Fast power. Each loop step halves the exponent: if it is odd, one `x` goes into the result; then the base is squared. That is xⁿ = (x · x)^(n/2), times one extra `x` when n is odd, so about 31 steps instead of 2·10⁹. A negative exponent becomes a positive one with base `1 / x`.
+
+```go
+func myPow(x float64, n int) float64 {
+	if n < 0 {
+		x = 1 / x // x^(-n) = (1/x)^n
+		n = -n    // safe: |n| <= 2^31 fits easily in a 64-bit int
+	}
+	result := 1.0
+	for n > 0 {
+		if n%2 == 1 {
+			result *= x // odd exponent: take one x out
+		}
+		x *= x // x^n = (x·x)^(n/2)
+		n /= 2
+	}
+	return result
+}
+```
+
+**Complexity:** O(log |n|) time, O(1) space.
+
+**Trap:** Forgetting to make `n` positive: `n%2` is `-1` for a negative odd `n` and the loop condition fails at once, so the answer would be 1. In a 32-bit language, negating `n = -2³¹` overflows as well; mention it in an interview. Test `myPow(1.0, -2147483648)` → 1 and `myPow(2.0, -2147483648)` → 0.
+
+</details>
+
+<details><summary>Solution 2 · Divide Two Integers</summary>
 
 **Idea.** Handle the single out-of-range answer, `-2³¹ / -1`, first. Then work with absolute values. Repeatedly double the divisor while it still fits in what's left, subtract that biggest chunk, and add the matching power of two to the quotient. This is long division in base 2, using only addition and subtraction.
 
@@ -936,7 +997,7 @@ func divide(dividend int, divisor int) int {
 
 </details>
 
-<details><summary>Solution Stretch 2 · Fraction to Recurring Decimal</summary>
+<details><summary>Solution 3 · Fraction to Recurring Decimal</summary>
 
 **Idea.** Do long division by hand. After the integer part, each step multiplies the remainder by 10 and writes one digit. The digits depend only on the remainder, so the first time a remainder comes back, everything from its first appearance repeats. A map from remainder to the position of its digit tells you where to put the `(`.
 
@@ -975,11 +1036,3 @@ func fractionToDecimal(numerator int, denominator int) string {
 **Trap:** Work out the sign separately. With a negative remainder, `'0' + remainder/den` isn't a digit at all. Return `"0"` early so that `0 / -5` doesn't print `"-0"`. Use the two-value map read (`start, ok`), because a plain read returns 0 for a missing key. Test `-50 / 8` → `"-6.25"`, `1 / 6` → `"0.1(6)"` and `-2147483648 / -1` → `"2147483648"`.
 
 </details>
-
----
-
-## 20. Ready to move on when
-
-- [ ] I score at least 20 of 22 on the lab (§17) without running anything.
-- [ ] I can write the **OA skeleton** (§3.1) and the **`FastReader`** (§2.2) from a blank file in under 5 minutes, compiling first try.
-- [ ] I can explain, without notes, what goes wrong with each of these: `int64(a * b)` on `int32` values · `b := a[:2]; b = append(b, x)` · saving `cur` instead of `slices.Clone(cur)` · `x%2 == 1` for odd · `best := …` inside an `if` · package-level memo tables on LeetCode.

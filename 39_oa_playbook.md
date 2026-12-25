@@ -132,7 +132,7 @@ Platforms differ in their editors and scoring, and change both over time, so tre
 * **Custom input.** Most let you run your code on input you type. Use it for the tiny and edge cases before submitting.
 * **Submission limits and penalties.** Some count every submission, some only the last. Read the instructions.
 * **Scoring.** By tests passed, by correctness and performance separately, or including time. If performance is scored separately, a correct but slow solution still earns its correctness share, which is another reason to submit the brute force first.
-* **Language version.** Older Go versions lack newer features: generics need Go 1.18; `min`, `max`, `clear`, `slices` and `maps` need 1.21; `for i := range n` needs 1.22. If the platform's Go is old, avoid them; Ch 3 §18 lists what to check.
+* **Language version.** Older Go versions lack newer features: generics need Go 1.18; `min`, `max`, `clear`, `slices` and `maps` need 1.21; `for i := range n` needs 1.22. If the platform's Go is old, avoid them; Ch 3 §21.7 lists what to check.
 
 ---
 

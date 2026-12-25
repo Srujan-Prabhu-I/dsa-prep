@@ -242,7 +242,7 @@ Move on only when you can:
 
 ## 6. Conventions
 
-* **Go 1.22+** (range over an integer needs 1.22; `slices`, `maps`, `min` and `max` need 1.21). Ch 3 §18 lists what to check when an OA platform has an older version. CSES has no Go judge: test those programs on your machine.
+* **Go 1.22+** (range over an integer needs 1.22; `slices`, `maps`, `min` and `max` need 1.21). Ch 3 §21.7 lists what to check when an OA platform has an older version. CSES has no Go judge: test those programs on your machine.
 * **Intervals are half-open `[l, r)`** unless stated otherwise. Prefix arrays have length `n + 1` with `pre[0] = 0`.
 * **Complexities** are stated as worst-case unless marked *amortised* or *expected*.
 * **Problem references** are LeetCode titles unless marked `CSES` (cses.fi/problemset). Search the exact title on the site; titles are unique.

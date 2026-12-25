@@ -515,7 +515,7 @@ Then multiply by the work done at each leaf (often copying an answer: O(n)).
 | The same sub-search repeats | Fibonacci; "can the rest of the string be split into dictionary words?" asked again and again from the same position | **Memoisation / DP** (Ch 27): remember each sub-answer |
 | You need a *count* or an *optimum*, not a list, and n is large | Number of ways to climb 1000 stairs | **DP** (Ch 27–28): counting doesn't require enumerating |
 | n is around 40 for subsets | Closest subset sum with 40 numbers: 2⁴⁰ ≈ 10¹² | **Meet in the middle** (Ch 37): 2 × 2²⁰ |
-| The recursion is too deep | DFS on a path-shaped input of 10⁵ nodes | An **explicit stack** (Ch 19, Ch 21), or a bigger thread stack in an OA (Ch 3 §16) |
+| The recursion is too deep | DFS on a path-shaped input of 10⁶ or more nodes under a tight memory limit | An **explicit stack** (Ch 19, Ch 21; Ch 3 §16) |
 
 The first row is the important one. **If the same arguments reach your recursive function many times, it's a DP problem in disguise.** You'll see that turned into a method in Ch 27.
 
