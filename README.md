@@ -1,6 +1,8 @@
-# Data Structures & Algorithms Handbook: The Derivation Protocol
+# DSA Handbook in Go
 
-A comprehensive, zero-to-advanced handbook for mastering Data Structures, Algorithms, and Technical Interview Problem Solving in **Go**.
+Data structures, algorithms and interview problem solving in Go, from the basics to advanced topics. 40 chapters plus a warm-up.
+
+Put together with the help of AI tools, as my own study material.
 
 ---
 
@@ -89,3 +91,8 @@ The handbook is divided into **40 chapters**, plus a **Warm-Up**, **6 Mixed Prac
 
 ## ⚡ Direct Problem Links
 Every worked example, practice problem, self-test, and mixed set includes direct clickable links to **LeetCode**, **CSES**, and **Codeforces** (1,378 verified problem mappings).
+
+## Related
+
+- [Go Handbook](https://github.com/Srujan-Prabhu-I/go-prep)
+- [Backend Engineering Handbook](https://github.com/Srujan-Prabhu-I/backend-prep)
